@@ -737,7 +737,7 @@
         "relative_rpaths": {
           "type": "boolean",
           "description": "Link executables with relative RPATHs (ENABLE_RELATIVE_RPATHS=ON)",
-          "default": false
+          "default": true
         }
       }
     },

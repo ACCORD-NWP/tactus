@@ -187,7 +187,7 @@ class TactusBundleBuild(Task):
         self.forecast_only_flag = "--forecast-only " if forecast_only else ""
 
         # Get flag for linking executables with relative RPATHs
-        relative_rpaths = self.config.get("compile.relative_rpaths", False)
+        relative_rpaths = self.config.get("compile.relative_rpaths", True)
         self.relative_rpaths_flag = (
             ' --cmake="ENABLE_RELATIVE_RPATHS=ON"' if relative_rpaths else ""
         )

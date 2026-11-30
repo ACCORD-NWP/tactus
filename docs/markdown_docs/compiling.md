@@ -305,7 +305,7 @@ Builds an ECBundle source tree, either as a local per-experiment install or into
 | `compile.skip_build`     | Skip build if install already exists (defaults to `false`)                                       |
 | `compile.clean_build`    | Clean build directory before compiling (defaults to `false`)                                     |
 | `compile.forecast_only`  | Do not compile assimilation related binaries (defaults to `false`)                               |
-| `compile.relative_rpaths`| Link executables with relative RPATHs, making the install relocatable (defaults to `false`)      |
+| `compile.relative_rpaths`| Link executables with relative RPATHs, making the install relocatable (defaults to `true`)       |
 | `submission.arch`        | Build architecture configuration (defaults to `@COMPILER@/default`)                              |
 | `submission.compiler`    | Compiler used to build IAL: `intel`, `gnu`, or `""` (defaults to `intel`)                         |
 | `task.args.prec`         | Precision selector: `prec` (double) or `R32` (single). Defaults to `prec`.                       |
@@ -415,13 +415,13 @@ cd <bundle_dir>; ecbundle build \
 
 Optional flags:
 
-| Option                                | Trigger                         |
-| ------------------------------------- | ------------------------------- |
-| `--ninja`                             | `compile.ninja=True`            |
-| `--forecast-only`                     | `compile.forecast_only=True`    |
-| `--clean`                             | `compile.clean_build=True`      |
-| `--without-double-precision`          | `precision == "R32"`            |
-| `--cmake="ENABLE_RELATIVE_RPATHS=ON"` | `compile.relative_rpaths=True`  |
+| Option                                | Trigger                                  |
+| ------------------------------------- | ---------------------------------------- |
+| `--ninja`                             | `compile.ninja=True`                     |
+| `--forecast-only`                     | `compile.forecast_only=True`             |
+| `--clean`                             | `compile.clean_build=True`               |
+| `--without-double-precision`          | `precision == "R32"`                     |
+| `--cmake="ENABLE_RELATIVE_RPATHS=ON"` | `compile.relative_rpaths=True` (default) |
 
 ---
 
