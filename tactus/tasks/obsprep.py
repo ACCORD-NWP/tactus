@@ -112,8 +112,7 @@ class ObsPrep(Task):
         obstypes_file = f"obstypes_{ymdhh}"
         with open(obstypes_file, "w") as fh:
             fh.write("\n".join(available_types) + "\n")
-        out_dir = os.path.join(
-            self.platform.substitute(self.da_dir), f"{self.obs.family}/obsprep"
+        out_dir = os.path.join(self.da_dir, f"{self.obs.family}/obsprep"
         )
         tactusmakedirs(out_dir)
         logger.info(

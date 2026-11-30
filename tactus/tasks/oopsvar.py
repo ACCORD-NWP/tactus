@@ -60,9 +60,8 @@ class OopsVar(Task):
     def execute(self):
         """Run OOVAR and archive the analysis and VarBC coefficients."""
         (yyyy, mm, dd, hh) = split_date(self.basetime)
-        da_dir = self.platform.substitute(self.da_dir)
-        odb_dir = os.path.join(da_dir, self.obs.family, "odbmerge")
-        out_dir = os.path.join(da_dir, self.obs.family, "oopsvar")
+        odb_dir = os.path.join(self.da_dir, self.obs.family, "odbmerge")
+        out_dir = os.path.join(self.da_dir, self.obs.family, "oopsvar")
         nproc = int(os.environ.get("NPROC", self.obs.nbpool))
 
         self.oovar = self.get_binary("ifs4dvar.DP")
@@ -81,7 +80,7 @@ class OopsVar(Task):
 
         # --- background: the blended surface analysis ---
         background = os.path.join(
-            da_dir, "surface", "blendsur", "ICMSHANAL+0000_updated_surface"
+            self.da_dir, "surface", "blendsur", "ICMSHANAL+0000_updated_surface"
         )
         # OOVAR writes the analysis into a copy of the background
         self.fmanager.input(background, "ICMSHOOPS+0000", provider_id="copy")
