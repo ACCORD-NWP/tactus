@@ -43,8 +43,7 @@ class BlendSur(Task):
 
     def execute(self):
         """Run the two BLENDSUR steps and archive the blended analysis."""
-        da_dir = self.platform.substitute(self.da_dir)
-        canari_dir = os.path.join(da_dir, self.obs.family, "canari")
+        canari_dir = os.path.join(self.da_dir, self.obs.family, "canari")
 
         # BLENDSUR writes into its output file, which must already exist
         lbc = self.platform.substitute(
@@ -68,7 +67,7 @@ class BlendSur(Task):
                     )
 
         # --- archive output ---
-        out_dir = os.path.join(da_dir, self.obs.family, "blendsur")
+        out_dir = os.path.join(self.da_dir, self.obs.family, "blendsur")
         tactusmakedirs(out_dir)
         output_file = os.path.join(out_dir, "ICMSHANAL+0000_updated_surface")
         self.fmanager.output("AL_A", output_file, provider_id="copy")
