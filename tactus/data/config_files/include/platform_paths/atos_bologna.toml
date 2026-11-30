@@ -38,5 +38,4 @@
   tree_height_dir = "@CLIMDATA@/ECOCLIMAP-SG/HT"
   unix_group = "accord"
   uv_cache_dir = "/perm/@USER@/.cache/uv"
-  varbc_init_dir = "/perm/sis/da/varbc_init"
   windfarm_path = "@STATIC_DATA@/WFP_input_files/"

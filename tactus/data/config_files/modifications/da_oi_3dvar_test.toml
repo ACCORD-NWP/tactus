@@ -6,6 +6,7 @@
 
 [platform]
   obs_dir = "/scratch/sis/da/obs/@YYYY@/@MM@/@DD@"
+  varbc_init_dir = "/perm/sis/da/varbc_init"
   #da_const_dir = "/perm/sis/da/const"
 
 [da]
