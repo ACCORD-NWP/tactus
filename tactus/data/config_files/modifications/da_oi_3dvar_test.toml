@@ -4,6 +4,10 @@
   cycle_length = "PT3H"
   forecast_range = "PT3H"
 
+[platform]
+  obs_dir = "/scratch/sis/da/obs/@YYYY@/@MM@/@DD@"
+  #da_const_dir = "/perm/sis/da/const"
+
 [da]
   bgcycle = "2025020900"
 
