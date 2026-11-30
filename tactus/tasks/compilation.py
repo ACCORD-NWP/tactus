@@ -186,6 +186,12 @@ class TactusBundleBuild(Task):
         forecast_only = self.config.get("compile.forecast_only", False)
         self.forecast_only_flag = "--forecast-only " if forecast_only else ""
 
+        # Get flag for linking executables with relative RPATHs
+        relative_rpaths = self.config.get("compile.relative_rpaths", False)
+        self.relative_rpaths_flag = (
+            ' --cmake="ENABLE_RELATIVE_RPATHS=ON"' if relative_rpaths else ""
+        )
+
     def get_install_subpath(self):
         """Build install subpath by using the location of the env.sh file.
 
@@ -256,6 +262,7 @@ class TactusBundleBuild(Task):
                 + f" {self.rebuild_args} {self.prec_arg} -j{nthreads} "
                 + f"--install-dir={self.install_dir} --install "
                 + f"--build-dir={self.exp_builddir}"
+                + f"{self.relative_rpaths_flag}"
             )
             logger.info("Installed bundle at  {}", {self.install_dir})
 

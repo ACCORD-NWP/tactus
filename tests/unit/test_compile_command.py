@@ -149,3 +149,56 @@ def test_get_install_subpath_resolves_default_symlink(tmp_path):
     task = _make_bundle_build_task(tmp_path, "myarch/default", "gnu")
 
     assert task.get_install_subpath() == Path("opt")
+
+
+def _run_bundle_build(tmp_path, monkeypatch, relative_rpaths_flag):
+    """Run TactusBundleBuild.execute with a mocked BatchJob and return the command."""
+    task = _make_bundle_build_task(tmp_path, "intel/myarch")
+    task.config = {"compile.install": False}
+    task.skip_build = False
+    task.local_install_dir = str(tmp_path / "install" / "prec")
+    task.install_dir = task.local_install_dir
+    task.exp_builddir = str(tmp_path / "build" / "prec")
+    task.ecbundle_bin = "ecbundle"
+    task.ninja_arg = ""
+    task.forecast_only_flag = ""
+    task.rebuild_args = ""
+    task.prec_arg = ""
+    task.relative_rpaths_flag = relative_rpaths_flag
+
+    ran = []
+    monkeypatch.setattr(
+        "tactus.tasks.compilation.BatchJob.run", lambda _self, cmd: ran.append(cmd)
+    )
+    task.execute()
+
+    assert len(ran) == 1
+    return ran[0]
+
+
+def test_bundle_build_with_relative_rpaths(tmp_path, monkeypatch):
+    """Check the relative RPATHs cmake option is passed to ecbundle when enabled."""
+    cmd = _run_bundle_build(tmp_path, monkeypatch, ' --cmake="ENABLE_RELATIVE_RPATHS=ON"')
+
+    assert '--cmake="ENABLE_RELATIVE_RPATHS=ON"' in cmd
+
+
+def test_bundle_build_without_relative_rpaths(tmp_path, monkeypatch):
+    """Check the relative RPATHs cmake option is not passed by default."""
+    cmd = _run_bundle_build(tmp_path, monkeypatch, "")
+
+    assert "ENABLE_RELATIVE_RPATHS" not in cmd
+
+
+def test_bundle_build_reads_relative_rpaths_from_config(default_config, tmp_path):
+    """Check `compile.relative_rpaths` sets the relative RPATHs flag."""
+    for enabled, expected in [
+        (True, ' --cmake="ENABLE_RELATIVE_RPATHS=ON"'),
+        (False, ""),
+    ]:
+        config = default_config.copy(
+            update={"compile": {"dir": str(tmp_path), "relative_rpaths": enabled}}
+        )
+        task = TactusBundleBuild(config)
+
+        assert task.relative_rpaths_flag == expected
