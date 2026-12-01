@@ -17,6 +17,33 @@ from tactus.tasks.base import Task
 from tactus.toolbox import Platform
 
 
+def get_extraction_list(config):
+    """Return the ExtractSQLite extraction lists (parameter + station files).
+
+    An empty ``extractsqlite.parameter_list`` is replaced by the eps or
+    deterministic default list.
+
+    Args:
+        config (ParsedConfig): Configuration
+
+    Returns:
+        list: Entries with ``param_file`` and ``location_file``.
+    """
+    extraction_list = config["extractsqlite.parameter_list"]
+    # NOTE: If you provide an empty list, it is replaced by the default!
+    #       If you don't want SQLite extraction, turn off the switch in stead.
+    #       Not a perfect situation, but I think its OK for now.
+    if len(extraction_list) == 0:
+        is_ensemble = len(config["eps.general.members"]) > 1
+        if is_ensemble:
+            logger.info("Using default eps parameter extraction.")
+            extraction_list = config["extractsqlite.parameter_list_default_eps"]
+        else:
+            logger.info("Using default deterministic parameter extraction.")
+            extraction_list = config["extractsqlite.parameter_list_default_det"]
+    return extraction_list
+
+
 class ExtractSQLite(Task):
     """Extract sqlite point files."""
 
@@ -50,18 +77,7 @@ class ExtractSQLite(Task):
             self.config["extractsqlite.sqlite_model_name"]
         )
 
-        extraction_list = self.config["extractsqlite.parameter_list"]
-        # NOTE: If you provide an empty list, it is replaced by the default!
-        #       If you don't want SQLite extraction, turn off the switch in stead.
-        #       Not a perfect situation, but I think its OK for now.
-        if len(extraction_list) == 0:
-            is_ensemble = len(self.config["eps.general.members"]) > 1
-            if is_ensemble:
-                logger.info("Using default eps parameter extraction.")
-                extraction_list = self.config["extractsqlite.parameter_list_default_eps"]
-            else:
-                logger.info("Using default deterministic parameter extraction.")
-                extraction_list = self.config["extractsqlite.parameter_list_default_det"]
+        extraction_list = get_extraction_list(self.config)
 
         self.n_list = len(extraction_list)
         logger.info("Found {} extraction lists.", self.n_list)
@@ -142,16 +158,7 @@ class MergeSQLites(Task):
             self.config["extractsqlite.sqlite_model_name"]
         )
 
-        extraction_list = self.config["extractsqlite.parameter_list"]
-        if len(extraction_list) == 0:
-            is_ensemble = len(self.config["eps.general.members"]) > 1
-            if is_ensemble:
-                # NOTE: in this context, we expect eps data, of course.
-                logger.info("Using default eps parameter extraction.")
-                extraction_list = self.config["extractsqlite.parameter_list_default_eps"]
-            else:
-                logger.info("Using default deterministic parameter extraction.")
-                extraction_list = self.config["extractsqlite.parameter_list_default_det"]
+        extraction_list = get_extraction_list(self.config)
 
         n_list = len(extraction_list)
         logger.info("Found {} extraction lists.", n_list)
