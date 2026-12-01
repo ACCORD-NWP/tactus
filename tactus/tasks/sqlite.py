@@ -9,10 +9,13 @@ from typing import Dict
 import pandas as pd
 from grib2sqlite import logger as sqlite_logger
 from grib2sqlite import parse_grib_file
+from synop2obstable import logger as obstable_logger
+from synop2obstable import parse_obs_file, to_wide, write_obstable
 
 from tactus.datetime_utils import as_datetime, oi2dt_list
 from tactus.eps.eps_setup import get_member_config
 from tactus.logs import LogDefaults, logger
+from tactus.obs_utils import Observations
 from tactus.tasks.base import Task
 from tactus.toolbox import Platform
 
@@ -249,3 +252,121 @@ class MergeSQLites(Task):
                     logger.info(f"Merged file written to: {merged_sqlite_file_path}")
                 else:
                     logger.warning(f"No data merged for parameter {harp_param}")
+
+
+def obs_parameter_list(param_list):
+    """Return the observation parameters of an ExtractSQLite parameter list.
+
+    An entry with ``obs_params`` is replaced by those parameters (e.g. ``Pcp``
+    by the observed accumulations). Other entries are kept as they are;
+    synop2obstable skips those without an id for the input format.
+
+    Args:
+        param_list (list): ExtractSQLite parameter descriptors
+
+    Returns:
+        list: parameter descriptors for synop2obstable
+    """
+    obs_list = []
+    for param in param_list:
+        obs_list.extend(param.get("obs_params", [param]))
+    return obs_list
+
+
+class ObsSQLite(Task):
+    """Convert staged observations to harp OBSTABLE sqlite files."""
+
+    def __init__(self, config):
+        """Construct ObsSQLite object.
+
+        Args:
+            config (ParsedConfig): Configuration
+
+        Raises:
+            RuntimeError: task.args.obstype is not set
+            ValueError: The obs type format can not be converted
+            FileNotFoundError: Required file not found
+        """
+        Task.__init__(self, config, __class__.__name__)
+        self.obs = Observations(config)
+        self.obstype = config.get("task.args.obstype", "")
+        if not self.obstype:
+            raise RuntimeError("ObsSQLite: task.args.obstype is not set.")
+        self.da_dir = self.platform.get_system_value("dadir")
+
+        obstable = f"da.{self.obs.family}.obstable"
+        self.obstable_path = self.platform.substitute(config[f"{obstable}.path"]).format(
+            obstype=self.obstype
+        )
+        self.table = config.get(f"{obstable}.table", "SYNOP")
+        self.snap_minutes = config.get(f"{obstable}.snap_minutes")
+
+        spec = self.obs.obstypes.get(self.obstype, {})
+        self.local_name = f"{spec.get('format', '')}.{self.obstype}"
+        self.obs_format = spec.get("format", "").lower()
+        if self.obs_format not in ("obsoul", "bufr"):
+            raise ValueError(
+                f"ObsSQLite: format '{spec.get('format')}' of obs type "
+                f"'{self.obstype}' is not supported (OBSOUL or BUFR)."
+            )
+
+        self.param_file = []
+        self.station_file = []
+        for extraction in get_extraction_list(config):
+            station_file = self.platform.substitute(extraction["location_file"])
+            if not os.path.isfile(station_file):
+                raise FileNotFoundError(f" missing {station_file}")
+            self.station_file.append(station_file)
+
+            param_file = self.platform.substitute(extraction["param_file"])
+            if not os.path.isfile(param_file):
+                raise FileNotFoundError(f" missing {param_file}")
+            self.param_file.append(param_file)
+
+    def execute(self):
+        """Write the obs type's ObsPrep file to OBSTABLE sqlite files."""
+        obsfile = os.path.join(
+            self.platform.substitute(self.da_dir),
+            self.obs.family,
+            "obsprep",
+            self.local_name,
+        )
+        if not os.path.isfile(obsfile):
+            logger.warning(
+                "ObsSQLite: no obs file {} for obs type {} — nothing to do.",
+                obsfile,
+                self.obstype,
+            )
+            return
+
+        loglevel = self.config.get("general.loglevel", LogDefaults.LEVEL).upper()
+        obstable_logger.setLevel(loglevel)
+        id_key = f"{self.obs_format}_id"
+        frames = []
+        obs_params = []
+        for param_file, station_file in zip(self.param_file, self.station_file):
+            with open(param_file, "r", encoding="utf-8") as pf:
+                param_list = obs_parameter_list(json.load(pf))
+            if not any(id_key in param for param in param_list):
+                logger.info("OBSTABLE: no {} in {}, skipped", id_key, param_file)
+                continue
+            logger.info("OBSTABLE: parameter file {}", param_file)
+            logger.info("OBSTABLE: station file {}", station_file)
+            station_list = pd.read_csv(station_file, skipinitialspace=True)
+            frames.append(
+                parse_obs_file(
+                    obsfile,
+                    self.obs_format,
+                    param_list=param_list,
+                    station_list=station_list,
+                )
+            )
+            obs_params += param_list
+
+        if not frames:
+            logger.warning("ObsSQLite: no parameters with {} — nothing to do.", id_key)
+            return
+
+        wide = to_wide(pd.concat(frames, ignore_index=True), self.snap_minutes)
+        logger.info("OBSTABLE: writing {} table to {}", self.table, self.obstable_path)
+        write_obstable(wide, self.obstable_path, param_list=obs_params, table=self.table)
