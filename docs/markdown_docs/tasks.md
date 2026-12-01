@@ -36,6 +36,7 @@ These task handles the generation of the non-SURFEX related static data required
  * {class}`tactus.tasks.creategrib.CreateGrib` converts FA files to GRIB files.
 
  * {class}`tactus.tasks.sqlite.ExtractSQLite` extracts data for point verification with harp. Options defined in [config.extractsqlite](#property-config-extractsqlite) and in the parameter lists under `tactus/data/sqlite`
+ * {class}`tactus.tasks.sqlite.ObsSQLite` writes the observations staged by ObsPrep to harp OBSTABLE sqlite files with [synop2obstable](https://github.com/pardallio/obs2sqlite), one task per obs type in the optional `SQLite` family next to `Odb`. It uses the ExtractSQLite parameter and station lists; parameters are taken if they have an `obsoul_id` or `bufr_id` (matching the obs type's provider `format`), and an entry's `obs_params` replaces it (e.g. `Pcp` by the observed accumulations). Activated with `config.da.surface.obstable.active`; the output directory is `config.da.surface.obstable.path`, where `{obstype}` is replaced by the obs type.
  * {class}`tactus.tasks.sqlite.MergeSQLites` Merge multiple sqlite files into a single sqlite file in the cases of an ensemble. Options defined in [config.extractsqlite](#property-config-extractsqlite). The task is only active in case of more than 1 ensemble member and if the suite control setting `config.suite_control.do_mergesqlite` is `True`.
 
 ## Archiving

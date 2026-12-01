@@ -1,11 +1,17 @@
 """unit tests for extractsqlite."""
 
 import datetime
+import json
 import os
+import sqlite3
+from pathlib import Path
 
 import grib2sqlite as sqlite
 import pandas as pd
 import pytest
+
+from tactus.config_parser import GeneralConstants
+from tactus.tasks.sqlite import ObsSQLite, obs_parameter_list
 
 
 class MockObject(object):
@@ -125,3 +131,84 @@ class TestExtractSQLite:
         assert ni == 2
         # check that sqlite file was created
         assert os.path.isfile(tmp_sqlite_path + "/FCTABLE_T_202309_00.sqlite")
+
+
+OBSOUL_REPORT = (
+    "  57  1  10000014  47.71472   16.66583   '12805   ' 20250209 000000"
+    "  2.39000E+02     3    1111  100000"
+    "    1 -1.03100E+05  1.70000E+38  0.00000E+00        2064"
+    "   39  1.01580E+05  1.70000E+38  2.72950E+02        2048"
+    "   80  1.01580E+05  2.16000E+04  1.50000E+00        2060\n"
+)
+
+
+class TestObsSQLite:
+    """Test the OBSTABLE part of the sqlite tasks."""
+
+    param_list = [
+        {"harp_param": "T2m", "units": "K", "obsoul_id": {"varno": 39}},
+        {"harp_param": "Gmax", "grib_id": {"shortName": "max_10efg"}},
+        {
+            "harp_param": "Pcp",
+            "obs_params": [
+                {
+                    "harp_param": "AccPcp6h",
+                    "units": "kg/m^2",
+                    "accum_hours": 6,
+                    "obsoul_id": {"varno": 80, "obs_2": 21600},
+                }
+            ],
+        },
+    ]
+
+    def test_obs_parameter_list(self):
+        names = [p["harp_param"] for p in obs_parameter_list(self.param_list)]
+        assert names == ["T2m", "Gmax", "AccPcp6h"]
+
+    def test_default_param_lists_have_obs_ids(self):
+        sqlite_dir = Path(GeneralConstants.PACKAGE_DIRECTORY) / "data" / "sqlite"
+        for param_file in sqlite_dir.glob("param_list_sfc_*.json"):
+            with open(param_file, encoding="utf-8") as pf:
+                param_list = json.load(pf)
+            assert all("grib_id" in p for p in param_list)
+            obs_list = obs_parameter_list(param_list)
+            assert any("obsoul_id" in p for p in obs_list)
+            assert any("bufr_id" in p for p in obs_list)
+
+    def test_execute(self, tmp_path):
+        da_dir = tmp_path / "da"
+        (da_dir / "surface" / "obsprep").mkdir(parents=True)
+        with open(da_dir / "surface" / "obsprep" / "OBSOUL.synop", "w") as fh:
+            fh.write("    20250209\t000000\n" + OBSOUL_REPORT)
+        param_file = tmp_path / "params.json"
+        param_file.write_text(json.dumps(self.param_list))
+        station_file = tmp_path / "stations.csv"
+        station_file.write_text(
+            '"SID","lat","lon","elev","name"\n12805,47.7,16.7,239,"X"\n'
+        )
+
+        task = ObsSQLite.__new__(ObsSQLite)
+        task.config = {}
+        task.platform = MockObject()
+        task.platform.substitute = lambda x: x
+        task.da_dir = str(da_dir)
+        task.obs = MockObject()
+        task.obs.family = "surface"
+        task.obstype = "synop"
+        task.local_name = "OBSOUL.synop"
+        task.obs_format = "obsoul"
+        task.obstable_path = str(tmp_path / "OBSTABLE" / "synop")
+        task.table = "SYNOP"
+        task.snap_minutes = None
+        task.param_file = [str(param_file)]
+        task.station_file = [str(station_file)]
+        task.execute()
+
+        sqlite_file = tmp_path / "OBSTABLE" / "synop" / "OBSTABLE_2025.sqlite"
+        with sqlite3.connect(sqlite_file) as con:
+            obs = pd.read_sql("SELECT * FROM SYNOP", con)
+            units = pd.read_sql("SELECT * FROM SYNOP_params", con)
+        assert obs["SID"].tolist() == [12805]
+        assert obs["T2m"].tolist() == [272.95]
+        assert obs["AccPcp6h"].tolist() == [1.5]
+        assert sorted(units["parameter"]) == ["AccPcp6h", "T2m"]
