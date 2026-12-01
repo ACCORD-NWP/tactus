@@ -20,6 +20,7 @@ from tactus.suites.base import (
 )
 from tactus.suites.compilation import CompilationSuiteDefinition
 from tactus.suites.discover_suite import get_suite
+from tactus.suites.obsproc import ObsprocSuiteDefinition
 from tactus.suites.suite_utils import (
     Cycles,
     combine_triggers,
@@ -273,13 +274,6 @@ class TestSuite:
             },
             # Data assimilation: surface OI chain only (da.upper_air.active defaults False).
             {"suite_control": {"do_assimilation": True}},
-            # Data assimilation: surface OI chain with the OBSTABLE SQLite family.
-            {
-                "suite_control": {"do_assimilation": True},
-                "da": {
-                    "surface": {"obstable": {"active": True}},
-                },
-            },
             # Data assimilation: surface OI chain + 3D-Var upper-air chain.
             {
                 "suite_control": {"do_assimilation": True},
@@ -340,6 +334,49 @@ class TestSuite:
         )
         def_file = f"{tmp_directory}/{suite_name}.def"
         defs.save_as_defs(def_file)
+
+
+@pytest.mark.usefixtures("_module_mockers")
+class TestObsprocSuite:
+    """Test the optional SQLite family of the obsproc suite."""
+
+    @pytest.mark.parametrize(
+        ("surface_active", "do_obstable", "expected", "absent"),
+        [
+            (True, False, ["Obsconvert_synop"], ["ObsSQLite_synop"]),
+            (True, True, ["Obsconvert_synop", "ObsSQLite_synop"], []),
+            (False, True, ["ObsPrep", "ObsSQLite_synop"], ["Obsconvert_synop"]),
+        ],
+    )
+    def test_obstable_family(
+        self, default_config, tmp_path, surface_active, do_obstable, expected, absent
+    ):
+        ecf_files = tmp_path / "ecf_files"
+        config = default_config.copy(
+            update={
+                "general": {"case": "test_obsproc"},
+                "scheduler": {
+                    "ecfvars": {
+                        "ecf_files": str(ecf_files),
+                        "ecf_jobout": str(tmp_path / "jobout"),
+                    }
+                },
+                "platform": {
+                    "tactus_home": f"{os.path.dirname(__file__)}/../..",
+                    "unix_group": "",
+                },
+                "suite_control": {"do_obstable": do_obstable},
+                "da": {
+                    "surface": {"active": surface_active},
+                    "upper_air": {"active": False},
+                },
+            }
+        )
+        config = config.copy(update=set_times(config))
+        ObsprocSuiteDefinition(config, dry_run=True)
+        tasks = {f.stem for f in ecf_files.rglob("*.bash")}
+        assert set(expected) <= tasks
+        assert not set(absent) & tasks
 
 
 class TestCombineTriggers:
