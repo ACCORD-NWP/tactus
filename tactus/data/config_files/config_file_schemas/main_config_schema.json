@@ -451,7 +451,7 @@
           "type": "boolean"
         },
         "do_obstable": {
-          "description": "Obsproc suite: add the SQLite family writing surface observations to harp OBSTABLE sqlite files, independent of da.surface.active. Options in da.surface.obstable.",
+          "description": "Obsproc suite: add the SQLite family writing surface observations to harp OBSTABLE sqlite files, independent of da.surface.active. Options in the obstable section.",
           "type": "boolean"
         },
         "create_static_data": {

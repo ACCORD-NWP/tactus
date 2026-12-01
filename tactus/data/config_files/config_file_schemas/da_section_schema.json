@@ -92,30 +92,6 @@
           "description": "Number of ODB pools.",
           "type": "integer",
           "default": 16
-        },
-        "obstable": {
-          "description": "OBSTABLE sqlite files written by the optional SQLite family of the obsproc suite (enabled with suite_control.do_obstable), using the ExtractSQLite parameter and station lists.",
-          "type": "object",
-          "properties": {
-            "path": {
-              "description": "Directory of the OBSTABLE_{YYYY}.sqlite files. {obstype} is replaced by the obs type.",
-              "type": "string",
-              "default": "@ARCHIVE_ROOT@/sqlite/OBSTABLE/{obstype}"
-            },
-            "table": {
-              "description": "OBSTABLE table the observations are written to.",
-              "type": "string",
-              "default": "SYNOP",
-              "enum": [
-                "SYNOP"
-              ]
-            },
-            "snap_minutes": {
-              "description": "Snap report times to the nearest full hour if within this many minutes. Unset: no snapping.",
-              "type": "integer",
-              "minimum": 0
-            }
-          }
         }
       }
     },

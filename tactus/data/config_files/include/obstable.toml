@@ -1,0 +1,6 @@
+[obstable]
+  # OBSTABLE sqlite files written by the optional SQLite family of the
+  # obsproc suite, enabled with suite_control.do_obstable.
+  # {obstype} is replaced by the obs type
+  path = "@ARCHIVE_ROOT@/sqlite/OBSTABLE/{obstype}"
+  table = "SYNOP"
