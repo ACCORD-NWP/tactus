@@ -308,8 +308,8 @@ class OdbIngestionTask(Task):
         lat0 = float(self.config.get("domain.xlat0", latc))
         lon0 = float(self.config.get("domain.xlon0", lonc))
 
-        redzone = float(self.config.get("da.bator_redzone", 50.0))
-        canzone = float(self.config.get("da.bator_canzone", 1500.0))
+        redzone = float(self.config.get("da.upper_air.bator_redzone"))
+        canzone = float(self.config.get("da.surface.bator_canzone"))
 
         proj = pyproj.CRS.from_string(
             f"+proj=lcc +lat_0={lat0} +lon_0={lon0} "

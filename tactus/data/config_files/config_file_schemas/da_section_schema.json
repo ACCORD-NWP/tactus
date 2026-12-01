@@ -60,6 +60,11 @@
             "minItems": 1
           }
         },
+        "bator_canzone": {
+          "description": "?",
+          "type": "number",
+          "default": 1500.0
+        },
         "bator_window_len": {
           "description": "Observation window length.",
           "type": "string",
@@ -145,6 +150,11 @@
           },
           "uniqueItems": false,
           "minItems": 1
+        },
+        "bator_redzone": {
+          "description": "?",
+          "type": "number",
+          "default": 50.0
         },
         "bator_window_len": {
           "description": "Observation window length.",
