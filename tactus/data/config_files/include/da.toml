@@ -18,10 +18,8 @@
   canari_halo = false
 
 [da.surface.obstable]
-  # Optional SQLite family next to Odb: writes the observations staged by
-  # ObsPrep to harp OBSTABLE files, one task per obs type, using the
-  # ExtractSQLite parameter and station lists.
-  active = false
+  # OBSTABLE sqlite files written by the optional SQLite family of the
+  # obsproc suite, enabled with suite_control.do_obstable.
   # {obstype} is replaced by the obs type
   path = "@ARCHIVE_ROOT@/sqlite/OBSTABLE/{obstype}"
   table = "SYNOP"

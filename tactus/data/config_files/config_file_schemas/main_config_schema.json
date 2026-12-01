@@ -450,6 +450,10 @@
           "description": "Activates merging of extracted sqlite files. Requires do_extractsqlite to be true, and number of ensemble members to be greater than 1, to have an effect.",
           "type": "boolean"
         },
+        "do_obstable": {
+          "description": "Obsproc suite: add the SQLite family writing surface observations to harp OBSTABLE sqlite files, independent of da.surface.active. Options in da.surface.obstable.",
+          "type": "boolean"
+        },
         "create_static_data": {
           "description": "Activate the generation of PGD and monthly climate files in the suite",
           "type": "boolean"

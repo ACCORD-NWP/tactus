@@ -47,9 +47,14 @@ class ObsprocSuiteDefinition(SuiteDefinition):
             ecf_files_remotely=self.ecf_files_remotely,
         )
 
+        # OBSTABLE sqlite files are independent of the DA activation and are
+        # only supported for the surface stream.
+        do_obstable = config.get("suite_control.do_obstable", False)
         obs_trigger = []
         for da_stream in ("surface", "upper_air"):
-            if config.get(f"da.{da_stream}.active", False):
+            do_odb = config.get(f"da.{da_stream}.active", False)
+            do_sqlite = do_obstable and da_stream == "surface"
+            if do_odb or do_sqlite:
                 obs_family = ObservationFamily(
                     self.suite,
                     config,
@@ -59,6 +64,8 @@ class ObsprocSuiteDefinition(SuiteDefinition):
                     trigger=prep_run,
                     da_stream=da_stream,
                     ecf_files_remotely=self.ecf_files_remotely,
+                    odb=do_odb,
+                    obstable=do_sqlite,
                 )
                 obs_trigger.append(obs_family)
 

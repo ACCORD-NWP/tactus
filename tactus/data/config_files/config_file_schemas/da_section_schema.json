@@ -94,14 +94,9 @@
           "default": 16
         },
         "obstable": {
-          "description": "Optional SQLite family next to Odb: writes the observations staged by ObsPrep to harp OBSTABLE files with the ExtractSQLite parameter and station lists.",
+          "description": "OBSTABLE sqlite files written by the optional SQLite family of the obsproc suite (enabled with suite_control.do_obstable), using the ExtractSQLite parameter and station lists.",
           "type": "object",
           "properties": {
-            "active": {
-              "description": "If true, add the SQLite family with one ObsSQLite task per obs type.",
-              "type": "boolean",
-              "default": false
-            },
             "path": {
               "description": "Directory of the OBSTABLE_{YYYY}.sqlite files. {obstype} is replaced by the obs type.",
               "type": "string",

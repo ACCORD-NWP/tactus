@@ -132,6 +132,7 @@
   do_interpolsstsic = true
   do_marsprep = true
   do_mergesqlite = true
+  do_obstable = false
   do_pgd = true
   do_soil = true
   interpolate_boundaries = true
