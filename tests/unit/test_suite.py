@@ -273,6 +273,13 @@ class TestSuite:
             },
             # Data assimilation: surface OI chain only (da.upper_air.active defaults False).
             {"suite_control": {"do_assimilation": True}},
+            # Data assimilation: surface OI chain with the OBSTABLE SQLite family.
+            {
+                "suite_control": {"do_assimilation": True},
+                "da": {
+                    "surface": {"obstable": {"active": True}},
+                },
+            },
             # Data assimilation: surface OI chain + 3D-Var upper-air chain.
             {
                 "suite_control": {"do_assimilation": True},

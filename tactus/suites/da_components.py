@@ -100,6 +100,69 @@ class OdbFamily(EcflowSuiteFamily):
 
 
 # ---------------------------------------------------------------------------
+# SQLiteFamily — OBSTABLE sqlite files per obs type
+# ---------------------------------------------------------------------------
+
+
+class SQLiteFamily(EcflowSuiteFamily):
+    """ecFlow family that writes OBSTABLE sqlite files per obs type.
+
+    Each obs type gets its own ``ObsSQLite_<obstype>`` task, run on the
+    files staged by ObsPrep, side by side with the Odb family.
+    """
+
+    def __init__(
+        self,
+        parent,
+        config,
+        task_settings: TaskSettings,
+        input_template,
+        ecf_files,
+        obs_types: List[str],
+        da_stream: str = "surface",
+        family_name: str = "SQLite",
+        trigger=None,
+        ecf_files_remotely=None,
+    ):
+        """Construct SQLiteFamily.
+
+        Args:
+            parent: Parent ecFlow node.
+            config: Experiment config.
+            task_settings: Submission configuration / task settings.
+            input_template: ecFlow job template.
+            ecf_files: Local path prefix for ecf scripts.
+            obs_types: List of observation type names to process.
+            da_stream (str) : Assimilation part identifier.
+            family_name: Name of this family node (default ``SQLite``).
+            trigger: Optional trigger for the whole family.
+            ecf_files_remotely: Remote path prefix for ecf scripts.
+        """
+        super().__init__(
+            family_name,
+            parent,
+            ecf_files,
+            trigger=trigger,
+            ecf_files_remotely=ecf_files_remotely,
+        )
+
+        for obstype in obs_types:
+            EcflowSuiteTask(
+                f"ObsSQLite_{obstype}",
+                self,
+                config,
+                task_settings,
+                ecf_files,
+                input_template=input_template,
+                variables={
+                    "TACTUS_TASK": "ObsSQLite",
+                    "ARGS": f"obstype={obstype};da_stream={da_stream}",
+                },
+                ecf_files_remotely=ecf_files_remotely,
+            )
+
+
+# ---------------------------------------------------------------------------
 # ObservationFamily
 # ---------------------------------------------------------------------------
 
@@ -167,6 +230,20 @@ class ObservationFamily(EcflowSuiteFamily):
             trigger=obsprep,
             ecf_files_remotely=ecf_files_remotely,
         )
+
+        # Optional OBSTABLE sqlite files, only configured for the surface stream
+        if config.get(f"da.{da_stream}.obstable.active", False):
+            SQLiteFamily(
+                self,
+                config,
+                task_settings,
+                input_template,
+                ecf_files,
+                obs_types=obs_types,
+                da_stream=da_stream,
+                trigger=obsprep,
+                ecf_files_remotely=ecf_files_remotely,
+            )
 
 
 # ---------------------------------------------------------------------------
