@@ -2,10 +2,11 @@
 
 Observation provider selection
 -----------------------------
-``da.obs_provider`` names the active provider convention.  All provider
-definitions live in configuration under ``da.providers.<name>``::
+``observations.provider`` names the active provider convention.  All
+provider definitions live in configuration under
+``observations.providers.<name>``::
 
-e.g. obs_provider = "LACE"
+e.g. provider = "LACE"
 
 Multi-file merging
 ------------------

@@ -5,17 +5,6 @@
   "type": "object",
   "additionalProperties": true,
   "properties": {
-    "obs_provider": {
-      "description": "Data provider schema.",
-      "type": "string",
-      "enum": [
-        "LACE",
-        "MARS",
-        "MF",
-        "RMI",
-        "UWC"
-      ]
-    },
     "bgcycle": {
       "description": "Cold-start cycle (YYYYMMDDHH). The Assimilation family is skipped for it and OopsVar may run without VarBC.",
       "type": "string"
@@ -183,53 +172,6 @@
           "description": "Number of ODB pools.",
           "type": "integer",
           "default": 128
-        }
-      }
-    },
-    "providers": {
-      "type": "object",
-      "properties": {
-        "example_institute": {
-          "type": "object",
-          "properties": {
-            "obs_step": {
-              "description": "Observation input file template time resolution.",
-              "type": "string",
-              "default": "PT1H",
-              "format": "duration"
-            },
-            "obstypes": {
-              "type": "object",
-              "properties": {
-                "example_observation_type": {
-                  "type": "object",
-                  "properties": {
-                    "obs_step": {
-                      "description": "Type specific input file template time resolution.",
-                      "type": "string",
-                      "format": "duration"
-                    },
-                    "format": {
-                      "description": "Observation format identifier.",
-                      "type": "string",
-                      "enum": [
-                        "OBSOUL",
-                        "BUFR",
-                        "NETCDF"
-                      ]
-                    },
-                    "candidates": {
-                      "description": "List of file templates.",
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
         }
       }
     }
