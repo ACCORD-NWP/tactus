@@ -227,10 +227,10 @@ def test_case_command_missing_config_file_errors():
     assert "--config-file" in stderr.getvalue()
 
 
-def test_register_plugin_from_command_line(tmp_directory, default_config):
+def test_register_plugin_from_command_line(tmp_directory):
     """Test registering a plugin from the command line."""
     plugin_name = "extension_cmd"
-    plugin_path = f"{tmp_directory}/extension_cmd"
+    plugin_path = f"{tmp_directory}/"
     output_file = f"{tmp_directory}/case_config_plugin_from_cmd_line.toml"
 
     main([
@@ -247,10 +247,10 @@ def test_register_plugin_from_command_line(tmp_directory, default_config):
         plugin_name,
     ])
 
-    config = ParsedConfig.from_file(
+    config_plg = ParsedConfig.from_file(
         output_file, json_schema=ConfigParserDefaults.MAIN_CONFIG_JSON_SCHEMA
     )
-    assert config["general.plugin_registry.plugins"] == {plugin_name: plugin_path}
+    assert config_plg["general.plugin_registry.plugins"] == {plugin_name: plugin_path}
 
 
 @pytest.mark.usefixtures("_module_mockers")
