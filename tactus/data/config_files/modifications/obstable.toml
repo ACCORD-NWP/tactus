@@ -3,6 +3,7 @@
 
 [general.times]
   start = "2025-02-09T00:00:00Z"
+  end = "2025-02-10T00:00:00Z"
 
 [observations]
   provider = "IPMA"
@@ -20,3 +21,4 @@
 [suite_control]
   suite_definition = "ObsprocSuiteDefinition"
   do_obstable = true
+  do_repeat = true
