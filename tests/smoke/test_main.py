@@ -247,9 +247,16 @@ def test_register_plugin_from_command_line(tmp_directory):
         plugin_name,
     ])
 
+    print(output_file)
+    with open(output_file, "r") as f:
+        config_content = f.read()
+        print(config_content)
+
     config_plg = ParsedConfig.from_file(
         output_file, json_schema={}
     )
+    print("general", config_plg["general"])
+    print("general.plugin_registry", config_plg["general.plugin_registry"])
     assert config_plg["general.plugin_registry.plugins"] == {plugin_name: plugin_path}
 
 
