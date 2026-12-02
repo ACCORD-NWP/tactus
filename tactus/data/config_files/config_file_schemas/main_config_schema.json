@@ -274,11 +274,7 @@
           "type": "object",
           "properties": {
             "joboutdir": {
-              "description": "Top output dir to collect logs from ",
-              "type": "string"
-            },
-            "repeat_joboutdir": {
-              "description": "Top output dir to collect logs from in a YMD repeat, where cycle families are named by time only",
+              "description": "Job output dir of the suite. The ecflow template adds the cycle family: @YYYY@@MM@@DD@/@HH@@mm@, or Cycles/@HH@@mm@ in a YMD repeat.",
               "type": "string"
             },
             "tarname": {

@@ -97,7 +97,7 @@ class TestScheduler:
 @pytest.mark.parametrize(
     ("ymd", "basetime", "bd_time", "joboutdir"),
     [
-        # no repeat: times and joboutdir are kept
+        # no repeat: times are kept
         (
             "",
             "2025-02-09T18:00:00Z",
