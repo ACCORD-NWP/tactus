@@ -11,7 +11,7 @@ from tactus.config_parser import BasicConfig, ConfigParserDefaults, ParsedConfig
 from tactus.host_actions import TactusHost
 from tactus.logs import logger
 from tactus.scheduler import EcflowServer
-from tactus.templates.ecflow.default import default_main
+from tactus.templates.ecflow.default import default_main, repeat_times
 
 logger.enable("tactus")
 
@@ -92,3 +92,27 @@ class TestScheduler:
         prev_dir = os.getcwd()
         default_main(kwargs)
         os.chdir(prev_dir)
+
+
+@pytest.mark.parametrize(
+    ("basetime", "ymd", "start", "expected"),
+    [
+        ("2025-02-09T18:00:00Z", "", "2025-02-09T00:00:00Z", "2025-02-09T18:00:00Z"),
+        ("2025-02-09T18:00:00Z", None, "2025-02-09T00:00:00Z", "2025-02-09T18:00:00Z"),
+        (
+            "2025-02-09T18:00:00Z",
+            "20250212",
+            "2025-02-09T00:00:00Z",
+            "2025-02-12T18:00:00Z",
+        ),
+        # cycle after midnight in a day starting at 21 UTC
+        (
+            "2025-02-10T00:00:00Z",
+            "20250301",
+            "2025-02-09T21:00:00Z",
+            "2025-03-02T00:00:00Z",
+        ),
+    ],
+)
+def test_repeat_times(basetime, ymd, start, expected):
+    assert repeat_times(basetime, basetime, ymd, start) == (expected, expected)

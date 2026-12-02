@@ -335,6 +335,7 @@ class TaskSettings(object):
                     "ECF_TRYNO",
                     "ECF_RID",
                     "ECF_TIMEOUT",
+                    "YMD",
                     "BASETIME",
                     "VALIDTIME",
                     "LOGLEVEL",

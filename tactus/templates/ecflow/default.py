@@ -1,6 +1,7 @@
 """Default ecflow container."""
 
 import os
+from datetime import datetime
 
 try:
     import ecflow as ecf
@@ -8,6 +9,7 @@ except ModuleNotFoundError:
     ecf = None
 
 from tactus.config_parser import ConfigParserDefaults, GeneralConstants, ParsedConfig
+from tactus.datetime_utils import as_datetime
 from tactus.derived_variables import derived_variables
 from tactus.eps.eps_setup import get_member_config
 from tactus.host_actions import TactusHost
@@ -47,6 +49,7 @@ def parse_ecflow_vars():
         "ECF_TRYNO": os.environ["ECF_TRYNO"],
         "ECF_RID": os.environ["ECF_RID"],
         "ECF_TIMEOUT": os.environ["ECF_TIMEOUT"],
+        "YMD": os.environ.get("YMD", ""),
         "BASETIME": os.environ["BASETIME"],
         "VALIDTIME": os.environ["VALIDTIME"],
         "LOGLEVEL": os.environ["LOGLEVEL"],
@@ -62,6 +65,33 @@ def parse_ecflow_vars():
         "MEMBER": os.environ["MEMBER"],
         "TACTUS_TASK": os.environ.get("TACTUS_TASK", None),
     }
+
+
+def repeat_times(basetime, validtime, ymd, start):
+    """Shift BASETIME/VALIDTIME to the current day of a YMD repeat.
+
+    In a family with a YMD repeat, BASETIME and VALIDTIME hold the times of
+    the first day of the repeat. They are moved by the number of days
+    between YMD and the start date.
+
+    Args:
+        basetime (str): BASETIME of the task
+        validtime (str): VALIDTIME of the task
+        ymd (str): Current YMD of the repeat, empty if there is none
+        start (str): general.times.start
+
+    Returns:
+        tuple: basetime and validtime strings
+    """
+    if not ymd:
+        return basetime, validtime
+    first_day = as_datetime(start).date()
+    days = datetime.strptime(str(ymd), "%Y%m%d").date() - first_day
+    fmt = "%Y-%m-%dT%H:%M:%SZ"
+    return (
+        (as_datetime(basetime) + days).strftime(fmt),
+        (as_datetime(validtime) + days).strftime(fmt),
+    )
 
 
 def default_main(kwargs: dict):
@@ -92,6 +122,13 @@ def default_main(kwargs: dict):
             else:
                 logger.debug("Could not convert ARGS:{} to dict, skip it", arg)
 
+    basetime, validtime = repeat_times(
+        kwargs.get("BASETIME"),
+        kwargs.get("VALIDTIME"),
+        kwargs.get("YMD"),
+        config["general.times.start"],
+    )
+
     # Update config based on ecflow settings
     config = config.copy(
         update={
@@ -99,8 +136,8 @@ def default_main(kwargs: dict):
             "task": {"args": args_dict},
             "general": {
                 "times": {
-                    "validtime": kwargs.get("VALIDTIME"),
-                    "basetime": kwargs.get("BASETIME"),
+                    "validtime": validtime,
+                    "basetime": basetime,
                 },
                 "keep_workdirs": bool(int(kwargs.get("KEEP_WORKDIRS"))),
                 "loglevel": loglevel,
