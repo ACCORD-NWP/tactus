@@ -101,7 +101,8 @@ def default_main(kwargs: dict):
 
     # In a family with a YMD repeat, BASETIME, VALIDTIME and bd_time hold the
     # times of the first day of the repeat: move them to the current day.
-    # The repeated cycle families are named by time only, under Cycles.
+    # Cycle families are named by date and time under Cycles, or by time only
+    # in a YMD repeat.
     if kwargs.get("YMD"):
         start_date = as_datetime(config["general.times.start"]).date()
         curr_date = datetime.strptime(str(kwargs.get("YMD")), "%Y%m%d").date()
@@ -114,12 +115,12 @@ def default_main(kwargs: dict):
             bd_time = as_datetime(args_dict["bd_time"]) + date_delta
             args_dict["bd_time"] = bd_time.strftime(time_format)
 
-        joboutdir = os.path.join(joboutdir, "Cycles", "@HH@@mm@")
+        joboutdir = os.path.join(joboutdir, "@HH@@mm@")
         logger.info(
             "YMD={}: basetime {}, validtime {}", kwargs.get("YMD"), basetime, validtime
         )
     else:
-        joboutdir = os.path.join(joboutdir, "@YYYY@@MM@@DD@", "@HH@@mm@")
+        joboutdir = os.path.join(joboutdir, "@YYYY@@MM@@DD@_@HH@@mm@")
 
     # Update config based on ecflow settings
     config = config.copy(

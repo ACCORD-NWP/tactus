@@ -44,9 +44,9 @@
 [boundaries.lam]
 
 [collectlogs.hourlogs]
-  # The ecflow template adds the cycle family: @YYYY@@MM@@DD@/@HH@@mm@,
-  # or Cycles/@HH@@mm@ in a YMD repeat
-  joboutdir = "@ECF_OUT@/@CASE@"
+  # The ecflow template adds the cycle family: @YYYY@@MM@@DD@_@HH@@mm@,
+  # or @HH@@mm@ in a YMD repeat
+  joboutdir = "@ECF_OUT@/@CASE@/Cycles"
   tarname = "@YYYY@@MM@@DD@_@HH@@mm@"
   task_logs = "@WRK@"
 

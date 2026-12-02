@@ -102,7 +102,7 @@ class TestScheduler:
             "",
             "2025-02-09T18:00:00Z",
             "2025-02-09T12:00:00Z",
-            "@ECF_OUT@/@CASE@/@YYYY@@MM@@DD@/@HH@@mm@",
+            "@ECF_OUT@/@CASE@/Cycles/@YYYY@@MM@@DD@_@HH@@mm@",
         ),
         # third day of the repeat
         (
