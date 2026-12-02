@@ -13,7 +13,11 @@ import pytest
 from tactus import GeneralConstants
 from tactus.__main__ import main
 from tactus.argparse_wrapper import get_args_parser
-from tactus.config_parser import ConfigFileValidationError, ConfigParserDefaults
+from tactus.config_parser import (
+    ConfigFileValidationError,
+    ConfigParserDefaults,
+    ParsedConfig,
+)
 from tactus.host_actions import HostNotFoundError
 from tactus.submission import NoSchedulerSubmission, TaskSettings
 from tactus.toolbox import Platform
@@ -221,6 +225,32 @@ def test_case_command_missing_config_file_errors():
     with redirect_stderr(stderr), pytest.raises(SystemExit, match="2"):
         main(["case"])
     assert "--config-file" in stderr.getvalue()
+
+
+def test_register_plugin_from_command_line(tmp_directory, default_config):
+    """Test registering a plugin from the command line."""
+    plugin_name = "extension_cmd"
+    plugin_path = f"{tmp_directory}/extension_cmd"
+    output_file = f"{tmp_directory}/case_config_plugin_from_cmd_line.toml"
+
+    main([
+        "case",
+        "--config-file",
+        ConfigParserDefaults.PACKAGE_CONFIG_PATH.as_posix(),
+        "--output",
+        output_file,
+        "--case-name",
+        "plugin_test_case",
+        "--plugin-path",
+        plugin_path,
+        "--plugin-name",
+        plugin_name,
+    ])
+
+    config = ParsedConfig.from_file(
+        output_file, json_schema=ConfigParserDefaults.MAIN_CONFIG_JSON_SCHEMA
+    )
+    assert config["general.plugin_registry.plugins"] == {plugin_name: plugin_path}
 
 
 @pytest.mark.usefixtures("_module_mockers")
