@@ -143,7 +143,7 @@ class VariationalFamily(EcflowSuiteFamily):
             input_template,
             ecf_files,
             da_stream="upper_air",
-            obs_types=config.get(f"da.surface.obs_types"),
+            obs_types=config.get(f"da.upper_air.obs_types"),
             name="Observations",
             ecf_files_remotely=ecf_files_remotely,
         )

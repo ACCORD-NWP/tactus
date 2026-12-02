@@ -223,7 +223,6 @@ class ObservationFamily(EcflowSuiteFamily):
             ecf_files_remotely=ecf_files_remotely,
         )
 
-        obs_types = config.get(f"da.{da_stream}.obs_types")
         odb_task = config.get(f"da.{da_stream}.odbconverter")
 
         obsprep = EcflowSuiteTask(
