@@ -6,9 +6,9 @@
   "additionalProperties": true,
   "properties": {
     "path": {
-      "description": "Directory of the OBSTABLE_{YYYY}.sqlite files. {obstype} is replaced by the obs type.",
+      "description": "Directory of the OBSTABLE_{YYYY}.sqlite files, shared by all obs types.",
       "type": "string",
-      "default": "@ARCHIVE_ROOT@/sqlite/OBSTABLE/{obstype}"
+      "default": "@ARCHIVE_ROOT@/sqlite/OBSTABLE"
     },
     "table": {
       "description": "OBSTABLE table the observations are written to.",

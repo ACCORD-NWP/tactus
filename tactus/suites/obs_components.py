@@ -100,10 +100,11 @@ class OdbFamily(EcflowSuiteFamily):
 
 
 class SQLiteFamily(EcflowSuiteFamily):
-    """ecFlow family that writes OBSTABLE sqlite files per obs type.
+    """ecFlow family that writes the obs types to one OBSTABLE.
 
     Each obs type gets its own ``ObsSQLite_<obstype>`` task, run on the
-    files staged by ObsPrep, side by side with the Odb family.
+    files staged by ObsPrep, side by side with the Odb family. The tasks
+    run one after the other, as they all write to the same OBSTABLE file.
     """
 
     def __init__(
@@ -141,14 +142,17 @@ class SQLiteFamily(EcflowSuiteFamily):
             ecf_files_remotely=ecf_files_remotely,
         )
 
+        # All obs types write to the same OBSTABLE file, so one at a time
+        previous = None
         for obstype in obs_types:
-            EcflowSuiteTask(
+            previous = EcflowSuiteTask(
                 f"ObsSQLite_{obstype}",
                 self,
                 config,
                 task_settings,
                 ecf_files,
                 input_template=input_template,
+                trigger=previous,
                 variables={
                     "TACTUS_TASK": "ObsSQLite",
                     "ARGS": f"obstype={obstype};da_stream={da_stream}",

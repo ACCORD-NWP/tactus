@@ -294,9 +294,7 @@ class ObsSQLite(Task):
             raise RuntimeError("ObsSQLite: task.args.obstype is not set.")
         self.da_dir = self.platform.get_system_value("dadir")
 
-        self.obstable_path = self.platform.substitute(config["obstable.path"]).format(
-            obstype=self.obstype
-        )
+        self.obstable_path = self.platform.substitute(config["obstable.path"])
         self.table = config.get("obstable.table", "SYNOP")
         self.snap_minutes = config.get("obstable.snap_minutes")
 

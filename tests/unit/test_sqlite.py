@@ -175,36 +175,41 @@ class TestObsSQLite:
             assert any("obsoul_id" in p for p in obs_list)
             assert any("bufr_id" in p for p in obs_list)
 
-    def test_execute(self, tmp_path):
-        da_dir = tmp_path / "da"
-        (da_dir / "surface" / "obsprep").mkdir(parents=True)
-        with open(da_dir / "surface" / "obsprep" / "OBSOUL.synop", "w") as fh:
-            fh.write("    20250209\t000000\n" + OBSOUL_REPORT)
+    def _task(self, tmp_path, obstype, report):
+        """Return an ObsSQLite task for an OBSOUL file with one report."""
+        obsprep = tmp_path / "da" / "surface" / "obsprep"
+        obsprep.mkdir(parents=True, exist_ok=True)
+        with open(obsprep / f"OBSOUL.{obstype}", "w") as fh:
+            fh.write("    20250209\t000000\n" + report)
         param_file = tmp_path / "params.json"
         param_file.write_text(json.dumps(self.param_list))
         station_file = tmp_path / "stations.csv"
         station_file.write_text(
-            '"SID","lat","lon","elev","name"\n12805,47.7,16.7,239,"X"\n'
+            '"SID","lat","lon","elev","name"\n'
+            '12805,47.7,16.7,239,"X"\n12806,47.8,16.8,240,"Y"\n'
         )
 
         task = ObsSQLite.__new__(ObsSQLite)
         task.config = {}
         task.platform = MockObject()
         task.platform.substitute = lambda x: x
-        task.da_dir = str(da_dir)
+        task.da_dir = str(tmp_path / "da")
         task.obs = MockObject()
         task.obs.family = "surface"
-        task.obstype = "synop"
-        task.local_name = "OBSOUL.synop"
+        task.obstype = obstype
+        task.local_name = f"OBSOUL.{obstype}"
         task.obs_format = "obsoul"
-        task.obstable_path = str(tmp_path / "OBSTABLE" / "synop")
+        task.obstable_path = str(tmp_path / "OBSTABLE")
         task.table = "SYNOP"
         task.snap_minutes = None
         task.param_file = [str(param_file)]
         task.station_file = [str(station_file)]
-        task.execute()
+        return task
 
-        sqlite_file = tmp_path / "OBSTABLE" / "synop" / "OBSTABLE_2025.sqlite"
+    def test_execute(self, tmp_path):
+        self._task(tmp_path, "synop", OBSOUL_REPORT).execute()
+
+        sqlite_file = tmp_path / "OBSTABLE" / "OBSTABLE_2025.sqlite"
         with sqlite3.connect(sqlite_file) as con:
             obs = pd.read_sql("SELECT * FROM SYNOP", con)
             units = pd.read_sql("SELECT * FROM SYNOP_params", con)
@@ -212,3 +217,15 @@ class TestObsSQLite:
         assert obs["T2m"].tolist() == [272.95]
         assert obs["AccPcp6h"].tolist() == [1.5]
         assert sorted(units["parameter"]) == ["AccPcp6h", "T2m"]
+
+    def test_obs_types_share_obstable(self, tmp_path):
+        """Two obs types, run one after the other, end up in one OBSTABLE."""
+        self._task(tmp_path, "synop", OBSOUL_REPORT).execute()
+        other = OBSOUL_REPORT.replace("'12805   '", "'12806   '")
+        self._task(tmp_path, "synop_1", other).execute()
+
+        assert os.listdir(tmp_path / "OBSTABLE") == ["OBSTABLE_2025.sqlite"]
+        with sqlite3.connect(tmp_path / "OBSTABLE" / "OBSTABLE_2025.sqlite") as con:
+            obs = pd.read_sql("SELECT SID, T2m FROM SYNOP ORDER BY SID", con)
+        assert obs["SID"].tolist() == [12805, 12806]
+        assert obs["T2m"].tolist() == [272.95, 272.95]
