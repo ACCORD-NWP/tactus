@@ -274,7 +274,7 @@
           "type": "object",
           "properties": {
             "joboutdir": {
-              "description": "Job output dir of the Cycles family. The ecflow template adds the cycle family: @YYYY@@MM@@DD@_@HH@@mm@, or @HH@@mm@ in a YMD repeat.",
+              "description": "Job output dir of the suite. The ecflow template adds the cycle family: @YYYY@@MM@@DD@/@HH@@mm@, or Cycles/@HH@@mm@ in a YMD repeat.",
               "type": "string"
             },
             "tarname": {
