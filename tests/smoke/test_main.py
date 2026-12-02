@@ -248,7 +248,7 @@ def test_register_plugin_from_command_line(tmp_directory):
     ])
 
     config_plg = ParsedConfig.from_file(
-        output_file, json_schema=ConfigParserDefaults.MAIN_CONFIG_JSON_SCHEMA
+        output_file, json_schema={}
     )
     assert config_plg["general.plugin_registry.plugins"] == {plugin_name: plugin_path}
 
