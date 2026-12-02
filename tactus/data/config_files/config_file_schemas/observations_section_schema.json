@@ -10,6 +10,7 @@
       "type": "string",
       "enum": [
         "LACE",
+        "IPMA",
         "MARS",
         "MF",
         "RMI",
@@ -21,6 +22,14 @@
       "type": "string",
       "default": "PT0H",
       "format": "duration"
+    },
+    "obs_types": {
+      "description": "List of observations to be fed.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": ["synop"]
     },
     "providers": {
       "type": "object",

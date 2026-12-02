@@ -63,6 +63,7 @@ class ObsprocSuiteDefinition(SuiteDefinition):
                     self.ecf_files,
                     trigger=prep_run,
                     da_stream=da_stream,
+                    obs_types=config.get(f"observations.obs_types"),
                     ecf_files_remotely=self.ecf_files_remotely,
                     odb=do_odb,
                     obstable=do_sqlite,
