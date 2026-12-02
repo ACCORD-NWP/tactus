@@ -110,9 +110,12 @@ def default_main(kwargs: dict):
 
         validtime = (as_datetime(validtime) + date_delta).strftime(time_format)
         basetime = (as_datetime(basetime) + date_delta).strftime(time_format)
-        if "bd_time" in args_dict:
-            bd_time = as_datetime(args_dict["bd_time"]) + date_delta
-            args_dict["bd_time"] = bd_time.strftime(time_format)
+        if "bd_index_time_dict" in args_dict:
+            bd_index_time_dict = ast.literal_eval(args_dict.get("bd_index_time_dict"))
+            for item,value in bd_index_time_dict.items():
+                bd_time =  as_datetime(value)+date_delta
+                bd_index_time_dict[item] = bd_time.strftime("%Y-%m-%dT%H:%M:%SZ")
+            args_dict["bd_index_time_dict"] = str(bd_index_time_dict)
 
         joboutdir = os.path.join(joboutdir, "Cycles", "@HH@@mm@")
         logger.info(
