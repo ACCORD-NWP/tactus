@@ -343,9 +343,9 @@ class TestObsprocSuite:
     @pytest.mark.parametrize(
         ("surface_active", "do_obstable", "expected", "absent"),
         [
-            (True, False, ["Obsconvert_synop"], ["ObsSQLite_synop"]),
-            (True, True, ["Obsconvert_synop", "ObsSQLite_synop"], []),
-            (False, True, ["ObsPrep", "ObsSQLite_synop"], ["Obsconvert_synop"]),
+            (True, False, ["OdbMerge"], ["ObsSQLite_synop"]),
+            (True, True, ["OdbMerge", "ObsSQLite_synop"], []),
+            (False, True, ["ObsPrep", "ObsSQLite_synop"], ["OdbMerge"]),
         ],
     )
     def test_obstable_family(
