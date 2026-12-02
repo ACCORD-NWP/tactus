@@ -11,25 +11,6 @@ from ..submission import TaskSettings
 from .base import EcflowSuiteFamily, EcflowSuiteTask
 from .suite_utils import combine_triggers
 
-# ---------------------------------------------------------------------------
-# Default obs-type lists
-# ---------------------------------------------------------------------------
-
-_DEFAULT_OBS_SURFACE: List[str] = ["synop"]
-
-_DEFAULT_OBS_3DVAR: List[str] = [
-    "synop",
-    "gpssol",
-    "amdar",
-    "geowind",
-    "temp",
-    "seviri",
-    "amsua",
-    "amsub",
-    "iasi",
-    "ascat",
-    "radar",
-]
 
 # ---------------------------------------------------------------------------
 # OdbFamily — parallel BATOR tasks + OdbMerge
