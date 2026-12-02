@@ -67,33 +67,6 @@ def parse_ecflow_vars():
     }
 
 
-def repeat_times(basetime, validtime, ymd, start):
-    """Shift BASETIME/VALIDTIME to the current day of a YMD repeat.
-
-    In a family with a YMD repeat, BASETIME and VALIDTIME hold the times of
-    the first day of the repeat. They are moved by the number of days
-    between YMD and the start date.
-
-    Args:
-        basetime (str): BASETIME of the task
-        validtime (str): VALIDTIME of the task
-        ymd (str): Current YMD of the repeat, empty if there is none
-        start (str): general.times.start
-
-    Returns:
-        tuple: basetime and validtime strings
-    """
-    if not ymd:
-        return basetime, validtime
-    first_day = as_datetime(start).date()
-    days = datetime.strptime(str(ymd), "%Y%m%d").date() - first_day
-    fmt = "%Y-%m-%dT%H:%M:%SZ"
-    return (
-        (as_datetime(basetime) + days).strftime(fmt),
-        (as_datetime(validtime) + days).strftime(fmt),
-    )
-
-
 def default_main(kwargs: dict):
     """Ecflow container default method."""
     config_file = kwargs.get("CONFIG")
@@ -122,12 +95,30 @@ def default_main(kwargs: dict):
             else:
                 logger.debug("Could not convert ARGS:{} to dict, skip it", arg)
 
-    basetime, validtime = repeat_times(
-        kwargs.get("BASETIME"),
-        kwargs.get("VALIDTIME"),
-        kwargs.get("YMD"),
-        config["general.times.start"],
-    )
+    joboutdir = config["collectlogs.hourlogs.joboutdir"]
+    validtime = kwargs.get("VALIDTIME")
+    basetime = kwargs.get("BASETIME")
+
+    # In a family with a YMD repeat, BASETIME, VALIDTIME and bd_time hold the
+    # times of the first day of the repeat: move them to the current day.
+    # The repeated cycle families are named by time only, so their job
+    # output is collected from collectlogs.hourlogs.repeat_joboutdir.
+    if kwargs.get("YMD"):
+        start_date = as_datetime(config["general.times.start"]).date()
+        curr_date = datetime.strptime(str(kwargs.get("YMD")), "%Y%m%d").date()
+        date_delta = curr_date - start_date
+        time_format = "%Y-%m-%dT%H:%M:%SZ"
+
+        validtime = (as_datetime(validtime) + date_delta).strftime(time_format)
+        basetime = (as_datetime(basetime) + date_delta).strftime(time_format)
+        if "bd_time" in args_dict:
+            bd_time = as_datetime(args_dict["bd_time"]) + date_delta
+            args_dict["bd_time"] = bd_time.strftime(time_format)
+
+        joboutdir = config["collectlogs.hourlogs.repeat_joboutdir"]
+        logger.info(
+            "YMD={}: basetime {}, validtime {}", kwargs.get("YMD"), basetime, validtime
+        )
 
     # Update config based on ecflow settings
     config = config.copy(
@@ -143,6 +134,7 @@ def default_main(kwargs: dict):
                 "loglevel": loglevel,
             },
             "platform": {"tactus_home": kwargs.get("TACTUS_HOME")},
+            "collectlogs": {"hourlogs": {"joboutdir": joboutdir}},
         }
     )
 

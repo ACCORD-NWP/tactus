@@ -45,6 +45,8 @@
 
 [collectlogs.hourlogs]
   joboutdir = "@ECF_OUT@/@CASE@/@YYYY@@MM@@DD@/@HH@@mm@"
+  # Used instead of joboutdir in a YMD repeat (suite_control.do_repeat)
+  repeat_joboutdir = "@ECF_OUT@/@CASE@/Cycles/@HH@@mm@"
   tarname = "@YYYY@@MM@@DD@_@HH@@mm@"
   task_logs = "@WRK@"
 

@@ -277,6 +277,10 @@
               "description": "Top output dir to collect logs from ",
               "type": "string"
             },
+            "repeat_joboutdir": {
+              "description": "Top output dir to collect logs from in a YMD repeat, where cycle families are named by time only",
+              "type": "string"
+            },
             "tarname": {
               "description": "Name of the resulting tar file",
               "type": "string"
