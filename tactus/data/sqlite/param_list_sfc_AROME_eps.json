@@ -163,7 +163,12 @@
       "typeOfLevel": "heightAboveGround",
       "level": "10"
     },
-    "function": "vector_norm"
+    "function": "vector_norm",
+    "units": "m/s",
+    "bufr_id": {
+      "key": "maximumWindGustSpeed",
+      "timePeriod": -1
+    }
   },
   {
     "harp_param": "RH2m",
