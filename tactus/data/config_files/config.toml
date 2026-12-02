@@ -136,6 +136,7 @@
   do_mergesqlite = true
   do_obstable = false
   do_pgd = true
+  do_repeat = false
   do_soil = true
   interpolate_boundaries = true
   mirror_host_case = false

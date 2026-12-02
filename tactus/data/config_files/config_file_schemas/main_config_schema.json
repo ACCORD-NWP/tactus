@@ -450,6 +450,10 @@
           "description": "Activates merging of extracted sqlite files. Requires do_extractsqlite to be true, and number of ensemble members to be greater than 1, to have an effect.",
           "type": "boolean"
         },
+        "do_repeat": {
+          "description": "Obsproc suite: define the cycles of one day in a Cycles family repeated over the dates (ecflow RepeatDate YMD) instead of one family per cycle. The cycle length must divide a day.",
+          "type": "boolean"
+        },
         "do_obstable": {
           "description": "Obsproc suite: add the SQLite family writing surface observations to harp OBSTABLE sqlite files, independent of da.surface.active. Options in the obstable section.",
           "type": "boolean"
