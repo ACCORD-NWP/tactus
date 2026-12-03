@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Dict, Generator, Iterator, List, Optional
 
+from isodate import duration_isoformat
+
 from ..datetime_utils import as_datetime, as_timedelta
 from ..logs import logger
 from .base import EcflowSuiteFamily, EcflowSuiteLimit, EcflowSuiteRepeatDate
@@ -250,6 +252,22 @@ def lbc_batch_name(bd_index_time_dict: Dict[int, str]) -> str:
     min_time = bd_index_time_dict[min(bd_index_time_dict)]
     max_time = bd_index_time_dict[max(bd_index_time_dict)]
     return f"{format_time(min_time)}to{format_time(max_time)}"
+
+
+def lbc_offsets(bd_index_time_dict: Dict[int, str], basetime: datetime) -> Dict[int, str]:
+    """Return the boundary times as offsets to the cycle basetime.
+
+    Args:
+        bd_index_time_dict (Dict[int, str]): Boundary times by index
+        basetime (datetime): Cycle basetime
+
+    Returns:
+        Dict[int, str]: ISO 8601 durations by index
+    """
+    return {
+        bd_index: duration_isoformat(as_datetime(bd_time) - basetime)
+        for bd_index, bd_time in bd_index_time_dict.items()
+    }
 
 
 def add_lbc_limit(

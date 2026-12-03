@@ -34,6 +34,7 @@ from tactus.suites.suite_utils import (
     daily_repeat,
     interpolated_lbcs,
     lbc_batch_name,
+    lbc_offsets,
     slaf_planner,
 )
 from tactus.toolbox import Platform
@@ -824,6 +825,7 @@ class CamsAerosolsFamily(EcflowSuiteFamily):
 
         # C903Cams task per batch, for the same LBCs as the C903 of the members
         self.c903_tasks = {}
+        basetime = as_datetime(cycles.current_cycle.basetime)
         for batch in cycle_lbc_batches(config, cycles):
             bd_index_time_dict = interpolated_lbcs(
                 config, batch, cycles.current_index == 0
@@ -835,6 +837,7 @@ class CamsAerosolsFamily(EcflowSuiteFamily):
                 ecf_files_remotely=ecf_files_remotely,
                 limit=limit,
             )
+            offsets = lbc_offsets(bd_index_time_dict, basetime)
             task = EcflowSuiteTask(
                 "C903Cams",
                 batch_family,
@@ -842,9 +845,7 @@ class CamsAerosolsFamily(EcflowSuiteFamily):
                 task_settings,
                 ecf_files,
                 input_template=input_template,
-                variables={
-                    "ARGS": f"bd_index_time_dict={bd_index_time_dict};prep_step=False"
-                },
+                variables={"ARGS": f"bd_index_offset_dict={offsets};prep_step=False"},
                 trigger=self.marsprep,
                 ecf_files_remotely=ecf_files_remotely,
             )
@@ -1013,9 +1014,11 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
         member=0,
         do_slaf=False,
         cams_family=None,
+        basetime: Optional[datetime] = None,
     ):
         """Class initialization."""
         self.parent = parent
+        self.basetime = basetime
         self.config = config
         self.task_settings = task_settings
         self.input_template = input_template
@@ -1061,7 +1064,10 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
                 self.config, bd_index_time_dict_sst, self.is_first_cycle
             )
 
-            args = f"bd_index_time_dict={bd_index_time_dict};prep_step=False"
+            args = (
+                f"bd_index_offset_dict={lbc_offsets(bd_index_time_dict, self.basetime)};"
+                "prep_step=False"
+            )
             variables = {"ARGS": args}
             member = self.member
 
@@ -1125,7 +1131,8 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
             if self.do_slaf:
                 addpert_args += f";doer0={doer};part0={part};me={self.member}"
             if self.config["general.upd_sst_sic"] and interpolation_task_name == "C903":
-                args = f"bd_index_time_dict={bd_index_time_dict_sst};prep_step=False"
+                offsets = lbc_offsets(bd_index_time_dict_sst, self.basetime)
+                args = f"bd_index_offset_dict={offsets};prep_step=False"
                 variables = {"ARGS": args}
                 EcflowSuiteTask(
                     "InterpolSstSic",
@@ -1326,6 +1333,7 @@ class LBCFamily(EcflowSuiteFamily):
             member=member,
             do_slaf=config["boundaries.do_slaf"],
             cams_family=cams_family,
+            basetime=as_datetime(cycles.current_cycle.basetime),
         )
         # Iterate through the LBC family generator to create the next
         # LBC families
