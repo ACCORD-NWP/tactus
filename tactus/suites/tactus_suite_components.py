@@ -1728,26 +1728,22 @@ class TimeDependentFamily(EcflowSuiteFamily):
         prev_cycle_triggers = {}
         prev_interpolation_triggers = {}
         postcycle_families = {}
-        unique_days = set()
-        day_family: EcflowSuiteFamily
+
+        cycles_family = EcflowSuiteFamily(
+            "Cycles",
+            parent,
+            ecf_files,
+            ecf_files_remotely=ecf_files_remotely,
+        )
 
         for cycle in cycles:
-            if cycle.day not in unique_days:
-                day_family = EcflowSuiteFamily(
-                    cycle.day,
-                    parent,
-                    ecf_files,
-                    ecf_files_remotely=ecf_files_remotely,
-                )
-                unique_days.add(cycle.day)
-
             time_variables = {
                 "BASETIME": cycle.basetime,
                 "VALIDTIME": cycle.validtime,
             }
             self._last_node = time_family = EcflowSuiteFamily(
-                cycle.time,
-                day_family,
+                f"{cycle.day}_{cycle.time}",
+                cycles_family,
                 ecf_files,
                 variables=time_variables,
                 ecf_files_remotely=ecf_files_remotely,
@@ -1778,10 +1774,8 @@ class TimeDependentFamily(EcflowSuiteFamily):
                     )
 
                     if self.active_mirror(config, "globalDT"):
-                        path_globaldt = "{0}/{1}/{2}/Mirrors/{3}".format(
-                            parent.path,
-                            cycle.day,
-                            cycle.time,
+                        path_globaldt = "{0}/Mirrors/{1}".format(
+                            time_family.path,
                             config["scheduler.mirror_globalDT"]["remote_path"].split("/")[
                                 -1
                             ],
@@ -1795,10 +1789,8 @@ class TimeDependentFamily(EcflowSuiteFamily):
                             }
 
                     if self.active_mirror(config, "offline"):
-                        path_offline = "{0}/{1}/{2}/Mirrors/{3}".format(
-                            parent.path,
-                            cycle.day,
-                            cycle.time,
+                        path_offline = "{0}/Mirrors/{1}".format(
+                            time_family.path,
                             config["scheduler.mirror_offline"]["remote_path"].split("/")[
                                 -1
                             ],
@@ -1811,10 +1803,8 @@ class TimeDependentFamily(EcflowSuiteFamily):
                             }
 
                     if self.active_mirror(config, "host_case"):
-                        path_offline = "{0}/{1}/{2}/Mirrors/{3}".format(
-                            parent.path,
-                            cycle.day,
-                            cycle.time,
+                        path_offline = "{0}/Mirrors/{1}".format(
+                            time_family.path,
                             config["scheduler.mirror_host_case"]["remote_path"].split(
                                 "/"
                             )[-1],
