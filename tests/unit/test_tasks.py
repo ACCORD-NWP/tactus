@@ -71,7 +71,7 @@ def task_name_and_configs(request, default_config, tmp_directory):
             joboutdir = "foo"
             tarname= "foo"
             task_logs = "foo"
-            bd_index_time_dict = "{{0: \\"{basetime}\\"}}"
+            bd_index_offset_dict = "{{0: 'P0D'}}"
             bd_index = 0
             bd_time = "{basetime}"
             basetime = "{basetime}"

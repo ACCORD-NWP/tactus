@@ -914,9 +914,11 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
         limit: Optional[EcflowSuiteLimit] = None,
         member=0,
         do_slaf=False,
+        basetime: Optional[datetime] = None,
     ):
         """Class initialization."""
         self.parent = parent
+        self.basetime = basetime
         self.config = config
         self.task_settings = task_settings
         self.input_template = input_template
@@ -963,7 +965,9 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
             ):
                 del bd_index_time_dict[0]
 
-            args = f"bd_index_time_dict={bd_index_time_dict};prep_step=False"
+            args = (
+                f"bd_index_offset_dict={self.offsets(bd_index_time_dict)};prep_step=False"
+            )
             variables = {"ARGS": args}
             member = self.member
 
@@ -1036,7 +1040,10 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
                 self.config["suite_control.do_interpolsstsic"]
                 and interpolation_task_name == "C903"
             ):
-                args = f"bd_index_time_dict={bd_index_time_dict_sst};prep_step=False"
+                args = (
+                    f"bd_index_offset_dict={self.offsets(bd_index_time_dict_sst)};"
+                    "prep_step=False"
+                )
                 variables = {"ARGS": args}
                 EcflowSuiteTask(
                     "InterpolSstSic",
@@ -1103,6 +1110,20 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
                     )
 
             yield self
+
+    def offsets(self, bd_index_time_dict):
+        """Return the boundary times as offsets to the cycle basetime.
+
+        Args:
+            bd_index_time_dict (dict): Boundary times by index
+
+        Returns:
+            dict: ISO 8601 durations by index
+        """
+        return {
+            bd_index: duration_isoformat(as_datetime(bd_time) - self.basetime)
+            for bd_index, bd_time in bd_index_time_dict.items()
+        }
 
     def slaf_worker(
         self,
@@ -1224,6 +1245,7 @@ class LBCFamily(EcflowSuiteFamily):
             limit=lbc_limit if not dry_run else None,
             member=member,
             do_slaf=config["boundaries.do_slaf"],
+            basetime=basetime,
         )
         # Iterate through the LBC family generator to create the next
         # LBC families

@@ -95,20 +95,18 @@ class TestScheduler:
 
 
 @pytest.mark.parametrize(
-    ("ymd", "basetime", "bd_time", "joboutdir"),
+    ("ymd", "basetime", "joboutdir"),
     [
-        # no repeat: times are kept
+        # no repeat
         (
             "",
             "2025-02-09T18:00:00Z",
-            "2025-02-09T12:00:00Z",
             "@ECF_OUT@/@CASE@/Cycles/@YYYY@@MM@@DD@_@HH@@mm@",
         ),
         # third day of the repeat: ecflow sets BASETIME and VALIDTIME from YMD
         (
             "20250211",
             "2025-02-11T18:00:00Z",
-            "2025-02-11T12:00:00Z",
             "@ECF_OUT@/@CASE@/Cycles/@HH@@mm@",
         ),
     ],
@@ -118,7 +116,7 @@ class TestScheduler:
 @patch("tactus.templates.ecflow.default.EcflowServer")
 @patch("tactus.templates.ecflow.default.EcflowTask", FakeTask)
 def test_ymd_repeat(
-    mock_server, mock_client, mock_get_task, tmp_path, ymd, basetime, bd_time, joboutdir
+    mock_server, mock_client, mock_get_task, tmp_path, ymd, basetime, joboutdir
 ):
     config = ParsedConfig(
         BasicConfig.from_file(ConfigParserDefaults.CONFIG_DIRECTORY / "config.toml"),
@@ -146,7 +144,7 @@ def test_ymd_repeat(
         "BASETIME": basetime,
         "VALIDTIME": basetime,
         "LOGLEVEL": "INFO",
-        "ARGS": "bd_index_time_dict={0: '2025-02-09T12:00:00Z'}",
+        "ARGS": "bd_index_offset_dict={0: 'PT6H'}",
         "WRAPPER": "",
         "CONFIG": config_file,
         "TACTUS_HOME": str(GeneralConstants.PACKAGE_DIRECTORY),
@@ -157,5 +155,6 @@ def test_ymd_repeat(
     task_config = mock_get_task.call_args[0][1]
     assert task_config["general.times.basetime"] == basetime
     assert task_config["general.times.validtime"] == basetime
-    assert task_config["task.args.bd_index_time_dict"] == str({0: bd_time})
+    # The boundary offsets are passed on unchanged
+    assert task_config["task.args.bd_index_offset_dict"] == "{0: 'PT6H'}"
     assert task_config["collectlogs.hourlogs.joboutdir"] == joboutdir
