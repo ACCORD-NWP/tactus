@@ -450,7 +450,7 @@
           "type": "boolean"
         },
         "do_repeat": {
-          "description": "Define the cycles of one day in the Cycles family and repeat it over the dates (ecflow RepeatDate YMD), instead of one family per cycle. The cycle length must divide a day. Not supported with mirror families.",
+          "description": "Define the cycles of one day in the Cycles family and repeat it over the dates (ecflow RepeatDate YMD), instead of one family per cycle. BASETIME and VALIDTIME take their date from YMD, so the cycles of a day must start at 00 UTC, and the cycle length must divide a day. Not supported with mirror families.",
           "type": "boolean"
         },
         "create_static_data": {
