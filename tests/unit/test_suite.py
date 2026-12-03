@@ -340,8 +340,23 @@ class TestSuite:
     @pytest.mark.parametrize(
         ("do_repeat", "families"),
         [
-            (False, {"20220502_0000", "20220502_1200", "20220503_0000", "20220503_1200"}),
-            (True, {"0000", "1200"}),
+            (
+                False,
+                {
+                    "20220502_0000": "2022-05-02T00:00:00Z",
+                    "20220502_1200": "2022-05-02T12:00:00Z",
+                    "20220503_0000": "2022-05-03T00:00:00Z",
+                    "20220503_1200": "2022-05-03T12:00:00Z",
+                },
+            ),
+            # ecflow fills the date from the YMD repeat
+            (
+                True,
+                {
+                    "0000": "%YMD_YYYY%-%YMD_MM%-%YMD_DD%T00:00:00Z",
+                    "1200": "%YMD_YYYY%-%YMD_MM%-%YMD_DD%T12:00:00Z",
+                },
+            ),
         ],
     )
     def test_cycles_family(self, default_config, tmp_path, mocker, do_repeat, families):
@@ -371,13 +386,43 @@ class TestSuite:
         config = config.copy(update=set_times(config))
         spy = mocker.spy(EcflowSuiteFamily, "__init__")
         TactusSuiteDefinition(config, dry_run=True)
-        # The families created directly under Cycles
-        names = set()
+        # The families created directly under Cycles, with their BASETIME
+        basetimes = {}
         for call in spy.call_args_list:
             args = dict(zip(("self", "name", "parent"), call.args), **call.kwargs)
             if getattr(args.get("parent"), "name", None) == "Cycles":
-                names.add(args["name"])
-        assert names == families
+                variables = args["variables"]
+                assert variables["VALIDTIME"] == variables["BASETIME"]
+                basetimes[args["name"]] = variables["BASETIME"]
+        assert basetimes == families
+
+    def test_repeat_day_must_start_at_midnight(self, default_config, tmp_path):
+        config = default_config.copy(
+            update={
+                "general": {
+                    "case": "test_cycles",
+                    "times": {
+                        "start": "2022-05-02T12:00:00Z",
+                        "end": "2022-05-03T12:00:00Z",
+                        "cycle_length": "PT12H",
+                    },
+                },
+                "scheduler": {
+                    "ecfvars": {
+                        "ecf_files": str(tmp_path / "ecf_files"),
+                        "ecf_jobout": str(tmp_path / "jobout"),
+                    }
+                },
+                "platform": {
+                    "tactus_home": f"{os.path.dirname(__file__)}/../..",
+                    "unix_group": "",
+                },
+                "suite_control": {"do_repeat": True},
+            }
+        )
+        config = config.copy(update=set_times(config))
+        with pytest.raises(ValueError, match="start at 00 UTC"):
+            TactusSuiteDefinition(config, dry_run=True)
 
 
 class TestDailyRepeat:

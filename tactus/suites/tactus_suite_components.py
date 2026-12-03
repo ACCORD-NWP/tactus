@@ -1849,6 +1849,12 @@ class TimeDependentFamily(EcflowSuiteFamily):
             repeat, day_cycles = daily_repeat(
                 list(cycles), as_timedelta(config["general.times.cycle_length"])
             )
+            # The cycle dates come from YMD, so a day must not cross midnight
+            if any(cycle.day != day_cycles[0].day for cycle in day_cycles):
+                raise ValueError(
+                    "suite_control.do_repeat needs the cycles of a day to start at "
+                    f"00 UTC, but the first cycle is at {day_cycles[0].time}"
+                )
 
         cycles_family = EcflowSuiteFamily(
             "Cycles",
@@ -1865,11 +1871,22 @@ class TimeDependentFamily(EcflowSuiteFamily):
                 break
 
             # The date is in YMD when repeating, so only the time names the family
-            name = cycle.time if repeat is not None else f"{cycle.day}_{cycle.time}"
-            time_variables = {
-                "BASETIME": cycle.basetime,
-                "VALIDTIME": cycle.validtime,
-            }
+            # and ecflow fills the date of the times from the YMD repeat
+            if repeat is None:
+                name = f"{cycle.day}_{cycle.time}"
+                time_variables = {
+                    "BASETIME": cycle.basetime,
+                    "VALIDTIME": cycle.validtime,
+                }
+            else:
+                name = cycle.time
+                cycle_time = datetime.strptime(cycle.time, "%H%M").strftime(
+                    "%%YMD_YYYY%%-%%YMD_MM%%-%%YMD_DD%%T%H:%M:%SZ"
+                )
+                time_variables = {
+                    "BASETIME": cycle_time,
+                    "VALIDTIME": cycle_time,
+                }
             self._last_node = time_family = EcflowSuiteFamily(
                 name,
                 cycles_family,

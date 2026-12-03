@@ -104,7 +104,7 @@ class TestScheduler:
             "2025-02-09T12:00:00Z",
             "@ECF_OUT@/@CASE@/Cycles/@YYYY@@MM@@DD@_@HH@@mm@",
         ),
-        # third day of the repeat
+        # third day of the repeat: ecflow sets BASETIME and VALIDTIME from YMD
         (
             "20250211",
             "2025-02-11T18:00:00Z",
@@ -143,8 +143,8 @@ def test_ymd_repeat(
         "ECF_RID": None,
         "ECF_TIMEOUT": 20,
         "YMD": ymd,
-        "BASETIME": "2025-02-09T18:00:00Z",
-        "VALIDTIME": "2025-02-09T18:00:00Z",
+        "BASETIME": basetime,
+        "VALIDTIME": basetime,
         "LOGLEVEL": "INFO",
         "ARGS": "bd_index_time_dict={0: '2025-02-09T12:00:00Z'}",
         "WRAPPER": "",
