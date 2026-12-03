@@ -277,7 +277,7 @@
           "type": "object",
           "properties": {
             "joboutdir": {
-              "description": "Top output dir to collect logs from ",
+              "description": "Job output dir of the suite. The ecflow template adds the cycle family: Cycles/@YYYY@@MM@@DD@_@HH@@mm@, or Cycles/@HH@@mm@ in a YMD repeat.",
               "type": "string"
             },
             "tarname": {
@@ -447,6 +447,10 @@
         },
         "do_mergesqlite": {
           "description": "Activates merging of extracted sqlite files. Requires do_extractsqlite to be true, and number of ensemble members to be greater than 1, to have an effect.",
+          "type": "boolean"
+        },
+        "do_repeat": {
+          "description": "Define the cycles of one day in the Cycles family and repeat it over the dates (ecflow RepeatDate YMD), instead of one family per cycle. The cycle length must divide a day. Not supported with mirror families.",
           "type": "boolean"
         },
         "create_static_data": {
