@@ -13,6 +13,9 @@
 [da]
   bgcycle = "2025020900"
 
+[da.surface]
+  active = true
+
 [da.upper_air]
   active = true
 
