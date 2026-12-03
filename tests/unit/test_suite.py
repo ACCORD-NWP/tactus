@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from tactus.config_parser import ParsedConfig
+from tactus.datetime_utils import as_timedelta
 from tactus.derived_variables import set_times
 from tactus.submission import TaskSettings
 from tactus.suites.base import (
@@ -24,6 +25,7 @@ from tactus.suites.discover_suite import get_suite
 from tactus.suites.suite_utils import (
     Cycles,
     combine_triggers,
+    daily_repeat,
     lbc_times_generator,
     slaf_planner,
 )
@@ -335,7 +337,14 @@ class TestSuite:
         def_file = f"{tmp_directory}/{suite_name}.def"
         defs.save_as_defs(def_file)
 
-    def test_cycles_family(self, default_config, tmp_path, mocker):
+    @pytest.mark.parametrize(
+        ("do_repeat", "families"),
+        [
+            (False, {"20220502_0000", "20220502_1200", "20220503_0000", "20220503_1200"}),
+            (True, {"0000", "1200"}),
+        ],
+    )
+    def test_cycles_family(self, default_config, tmp_path, mocker, do_repeat, families):
         config = default_config.copy(
             update={
                 "general": {
@@ -356,6 +365,7 @@ class TestSuite:
                     "tactus_home": f"{os.path.dirname(__file__)}/../..",
                     "unix_group": "",
                 },
+                "suite_control": {"do_repeat": do_repeat},
             }
         )
         config = config.copy(update=set_times(config))
@@ -367,12 +377,38 @@ class TestSuite:
             args = dict(zip(("self", "name", "parent"), call.args), **call.kwargs)
             if getattr(args.get("parent"), "name", None) == "Cycles":
                 names.add(args["name"])
-        assert names == {
-            "20220502_0000",
-            "20220502_1200",
-            "20220503_0000",
-            "20220503_1200",
-        }
+        assert names == families
+
+
+class TestDailyRepeat:
+    """Test the daily YMD repeat of the Cycles family."""
+
+    @pytest.mark.parametrize(
+        ("start", "end", "cycle_length", "times", "last_date"),
+        [
+            ("2025-02-09T00:00:00Z", "2025-02-12T18:00:00Z", "PT6H",
+             ["0000", "0600", "1200", "1800"], 20250212),
+            # the day crosses midnight
+            ("2025-02-09T21:00:00Z", "2025-02-11T18:00:00Z", "PT3H",
+             ["2100", "0000", "0300", "0600", "0900", "1200", "1500", "1800"],
+             20250210),
+            # the end is not a whole day: the last day is run completely
+            ("2025-02-09T00:00:00Z", "2025-02-11T06:00:00Z", "PT6H",
+             ["0000", "0600", "1200", "1800"], 20250211),
+            ("2025-02-09T00:00:00Z", "2025-02-11T00:00:00Z", "P1D", ["0000"], 20250211),
+        ],
+    )  # fmt: skip
+    def test_daily_repeat(self, start, end, cycle_length, times, last_date):
+        cycles = list(Cycles(start, end, cycle_length))
+        repeat, day_cycles = daily_repeat(cycles, as_timedelta(cycle_length))
+        assert [c.time for c in day_cycles] == times
+        assert repeat.start == int(start[:10].replace("-", ""))
+        assert repeat.end == last_date
+
+    def test_cycle_length_must_divide_a_day(self):
+        cycles = list(Cycles("2025-02-09T00:00:00Z", "2025-02-11T00:00:00Z", "PT7H"))
+        with pytest.raises(ValueError, match="divides a day"):
+            daily_repeat(cycles, as_timedelta("PT7H"))
 
 
 class TestCombineTriggers:
