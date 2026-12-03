@@ -1,8 +1,6 @@
 """Default ecflow container."""
 
-import ast
 import os
-from datetime import datetime
 
 try:
     import ecflow as ecf
@@ -10,7 +8,6 @@ except ModuleNotFoundError:
     ecf = None
 
 from tactus.config_parser import ConfigParserDefaults, GeneralConstants, ParsedConfig
-from tactus.datetime_utils import as_datetime
 from tactus.derived_variables import derived_variables
 from tactus.eps.eps_setup import get_member_config
 from tactus.host_actions import TactusHost
@@ -101,22 +98,9 @@ def default_main(kwargs: dict):
     basetime = kwargs.get("BASETIME")
 
     # In a family with a YMD repeat, ecflow sets the date of BASETIME and
-    # VALIDTIME from YMD, but the boundary times (bd_index_time_dict) hold the
-    # times of the first day of the repeat: move them to the current day.
+    # VALIDTIME from YMD, and the boundaries are offsets to BASETIME.
     # The cycle families are under Cycles, named by time only when repeated.
     if kwargs.get("YMD"):
-        start_date = as_datetime(config["general.times.start"]).date()
-        curr_date = datetime.strptime(str(kwargs.get("YMD")), "%Y%m%d").date()
-        date_delta = curr_date - start_date
-        time_format = "%Y-%m-%dT%H:%M:%SZ"
-
-        if "bd_index_time_dict" in args_dict:
-            bd_index_time_dict = ast.literal_eval(args_dict["bd_index_time_dict"])
-            for bd_index, bd_time in bd_index_time_dict.items():
-                shifted = as_datetime(bd_time) + date_delta
-                bd_index_time_dict[bd_index] = shifted.strftime(time_format)
-            args_dict["bd_index_time_dict"] = str(bd_index_time_dict)
-
         joboutdir = os.path.join(joboutdir, "Cycles", "@HH@@mm@")
         logger.info(
             "YMD={}: basetime {}, validtime {}", kwargs.get("YMD"), basetime, validtime

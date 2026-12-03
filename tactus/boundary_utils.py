@@ -49,11 +49,15 @@ class Boundary:
         basetime = as_datetime(config["general.times.basetime"])
         self.forecast_range = as_timedelta(config["general.times.forecast_range"])
 
-        try:
-            bd_index_time_dict = config["task.args.bd_index_time_dict"]
-            self.bd_index_time_dict = ast.literal_eval(bd_index_time_dict)
-        except KeyError:
-            self.bd_index_time_dict = {0: basetime}
+        # The boundaries are given as offsets to the basetime, so the task
+        # arguments do not depend on the date (e.g. in a YMD repeat)
+        bd_index_offset_dict = ast.literal_eval(
+            config.get("task.args.bd_index_offset_dict", "{0: 'P0D'}")
+        )
+        self.bd_index_time_dict = {
+            bd_index: (basetime + as_timedelta(offset)).isoformat("T")
+            for bd_index, offset in bd_index_offset_dict.items()
+        }
 
         self.min_index = min(self.bd_index_time_dict.keys())
         self.max_index = max(self.bd_index_time_dict.keys())

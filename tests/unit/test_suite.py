@@ -15,6 +15,7 @@ from tactus.suites.base import (
     EcflowSuite,
     EcflowSuiteFamily,
     EcflowSuiteLimit,
+    EcflowSuiteTask,
     EcflowSuiteTrigger,
     EcflowSuiteTriggers,
     SuiteDefinition,
@@ -395,6 +396,48 @@ class TestSuite:
                 assert variables["VALIDTIME"] == variables["BASETIME"]
                 basetimes[args["name"]] = variables["BASETIME"]
         assert basetimes == families
+
+    def test_boundary_args_do_not_depend_on_the_date(
+        self, default_config, tmp_path, mocker, fake_ecflow
+    ):
+        config = default_config.copy(
+            update={
+                "general": {
+                    "case": "test_cycles",
+                    "times": {
+                        "start": "2022-05-02T00:00:00Z",
+                        "end": "2022-05-04T00:00:00Z",
+                        "cycle_length": "P1D",
+                        "forecast_range": "PT30H",
+                    },
+                },
+                "scheduler": {
+                    "ecfvars": {
+                        "ecf_files": str(tmp_path / "ecf_files"),
+                        "ecf_jobout": str(tmp_path / "jobout"),
+                    }
+                },
+                "platform": {
+                    "tactus_home": f"{os.path.dirname(__file__)}/../..",
+                    "unix_group": "",
+                },
+            }
+        )
+        config = config.copy(update=set_times(config))
+        spy = mocker.spy(EcflowSuiteTask, "__init__")
+        # A (fake) ecflow node gives the tasks their path
+        assert fake_ecflow is not None
+        TactusSuiteDefinition(config, dry_run=False)
+        # The ARGS of the C903 tasks of each day
+        args = {}
+        for call in spy.call_args_list:
+            task = dict(zip(("self", "name"), call.args), **call.kwargs)
+            if task["name"] == "C903":
+                day = task["self"].path.split("/Cycles/")[1][:8]
+                args.setdefault(day, []).append(task["variables"]["ARGS"])
+        assert "bd_index_offset_dict" in args["20220503"][0]
+        assert "P1DT6H" in args["20220503"][-1]
+        assert args["20220503"] == args["20220504"]
 
     def test_repeat_day_must_start_at_midnight(self, default_config, tmp_path):
         config = default_config.copy(
