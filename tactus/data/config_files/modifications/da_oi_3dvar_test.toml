@@ -7,6 +7,8 @@
 [platform]
   obs_dir = "/scratch/sis/da/obs/@YYYY@/@MM@/@DD@"
   varbc_init_dir = "/perm/sis/da/varbc_init"
+  rttov_coefdir = "/ec/project/accord/IAL-data/data/rtcoef/rttov/"
+  install_dir = "/perm/prt2342/IAL-bins/"
 
 [da]
   bgcycle = "2025020900"
@@ -15,7 +17,6 @@
   active = true
 
 [submission]
-  bindir = "/ec/res4/scratch/sis/install/pr/intel/bin/"
   precision = "R64"
 
 [submission.task_exceptions.Canari]
