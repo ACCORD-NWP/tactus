@@ -9,6 +9,7 @@ from io import StringIO
 from unittest import mock
 
 import pytest
+import tomli
 
 from tactus import GeneralConstants
 from tactus.__main__ import main
@@ -16,7 +17,6 @@ from tactus.argparse_wrapper import get_args_parser
 from tactus.config_parser import (
     ConfigFileValidationError,
     ConfigParserDefaults,
-    ParsedConfig,
 )
 from tactus.host_actions import HostNotFoundError
 from tactus.submission import NoSchedulerSubmission, TaskSettings
@@ -247,15 +247,11 @@ def test_register_plugin_from_command_line(tmp_directory):
         plugin_name,
     ])
 
-    print(output_file)
-    with open(output_file, "r") as f:
-        config_content = f.read()
-        print(config_content)
-
-    config_plg = ParsedConfig.from_file(output_file, json_schema={})
-    print("general", config_plg["general"])
-    print("general.plugin_registry", config_plg["general.plugin_registry"])
-    assert config_plg["general.plugin_registry.plugins"] == {plugin_name: plugin_path}
+    with open(output_file, mode="rb") as fhandler:
+        config_content = tomli.load(fhandler)
+    assert config_content["general"]["plugin_registry"]["plugins"] == {
+        plugin_name: plugin_path
+    }
 
 
 @pytest.mark.usefixtures("_module_mockers")
