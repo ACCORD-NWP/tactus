@@ -31,6 +31,7 @@ from tactus.suites.suite_utils import (
     Cycles,
     add_lbc_limit,
     cycle_lbc_batches,
+    daily_repeat,
     interpolated_lbcs,
     lbc_batch_name,
     slaf_planner,
@@ -1838,20 +1839,39 @@ class TimeDependentFamily(EcflowSuiteFamily):
         postcycle_families = {}
         prev_cams_marsprep = None
 
+        # With suite_control.do_repeat, only the cycles of the first day are
+        # defined, and the Cycles family is repeated over the dates (YMD).
+        repeat = None
+        day_cycles = None
+        if config.get("suite_control.do_repeat", False):
+            if self.has_mirror_family(config):
+                raise ValueError("Mirror families do not support suite_control.do_repeat")
+            repeat, day_cycles = daily_repeat(
+                list(cycles), as_timedelta(config["general.times.cycle_length"])
+            )
+
         cycles_family = EcflowSuiteFamily(
             "Cycles",
             parent,
             ecf_files,
+            repeat=repeat,
             ecf_files_remotely=ecf_files_remotely,
         )
 
+        # Iterate over the Cycles object itself: the families below read its
+        # current cycle (e.g. InterpolationFamily for the first cycle).
         for cycle in cycles:
+            if day_cycles is not None and cycle not in day_cycles:
+                break
+
+            # The date is in YMD when repeating, so only the time names the family
+            name = cycle.time if repeat is not None else f"{cycle.day}_{cycle.time}"
             time_variables = {
                 "BASETIME": cycle.basetime,
                 "VALIDTIME": cycle.validtime,
             }
             self._last_node = time_family = EcflowSuiteFamily(
-                f"{cycle.day}_{cycle.time}",
+                name,
                 cycles_family,
                 ecf_files,
                 variables=time_variables,
