@@ -683,8 +683,20 @@ class BaseRequest:
         return replace(self, **kwargs)
 
 
-def fix_snow_layer(tag: str, steps: List[int], members_dict: Dict[str, List[int]]):
-    """Fix snow layer for snow albedo."""
+def fix_snow_layer(
+    tag: str,
+    steps: List[int],
+    members_dict: Dict[str, List[int]],
+    n_layers: int = 1,
+):
+    """Fix snow layer for snow albedo and rewrite on snowLayer levels 1..n_layers.
+
+    Args:
+        tag: File name prefix, e.g. "ICMGG".
+        steps: Forecast steps to process.
+        members_dict: Members to process, grouped by type.
+        n_layers: Number of snow layers to write the snow albedo on.
+    """
     for step in steps:
         for members in members_dict.values():
             for member in members:
@@ -714,7 +726,8 @@ def fix_snow_layer(tag: str, steps: List[int], members_dict: Dict[str, List[int]
                         # the message can't be updated in the middle of the file.
                         # Therefore, the original message is invalidated by
                         # setting paramId to an unused value (99), and the
-                        # correct message is appended at the end of the file.
+                        # correct messages (one per snow layer) are appended
+                        # at the end of the file.
 
                         try:
                             original_param_id = codes_get(grid_asn, "paramId")
@@ -726,13 +739,14 @@ def fix_snow_layer(tag: str, steps: List[int], members_dict: Dict[str, List[int]
                             file.seek(position)
                             codes_write(grid_asn, file)
 
-                            # Append the fixed message at the end of the file.
+                            # Append the fixed messages at the end of the file.
                             codes_set(grid_asn, "paramId", original_param_id)
                             codes_set(grid_asn, "edition", 2)
                             codes_set(grid_asn, "typeOfLevel", "snowLayer")
-                            codes_set(grid_asn, "level", 1)
 
                             file.seek(0, io.SEEK_END)
-                            codes_write(grid_asn, file)
+                            for level in range(1, n_layers + 1):
+                                codes_set(grid_asn, "level", level)
+                                codes_write(grid_asn, file)
                         finally:
                             codes_release(grid_asn)
