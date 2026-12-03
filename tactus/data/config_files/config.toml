@@ -44,7 +44,7 @@
 [boundaries.lam]
 
 [collectlogs.hourlogs]
-  joboutdir = "@ECF_OUT@/@CASE@/@YYYY@@MM@@DD@/@HH@@mm@"
+  joboutdir = "@ECF_OUT@/@CASE@/Cycles/@YYYY@@MM@@DD@_@HH@@mm@"
   tarname = "@YYYY@@MM@@DD@_@HH@@mm@"
   task_logs = "@WRK@"
 
