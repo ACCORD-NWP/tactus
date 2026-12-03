@@ -1,5 +1,6 @@
 """Default ecflow container."""
 
+import ast
 import os
 from datetime import datetime
 
@@ -99,8 +100,9 @@ def default_main(kwargs: dict):
     validtime = kwargs.get("VALIDTIME")
     basetime = kwargs.get("BASETIME")
 
-    # In a family with a YMD repeat, BASETIME, VALIDTIME and bd_time hold the
-    # times of the first day of the repeat: move them to the current day.
+    # In a family with a YMD repeat, BASETIME, VALIDTIME and the boundary times
+    # (bd_index_time_dict) hold the times of the first day of the repeat: move
+    # them to the current day.
     # The repeated cycle families are named by time only, under Cycles.
     if kwargs.get("YMD"):
         start_date = as_datetime(config["general.times.start"]).date()
@@ -111,10 +113,10 @@ def default_main(kwargs: dict):
         validtime = (as_datetime(validtime) + date_delta).strftime(time_format)
         basetime = (as_datetime(basetime) + date_delta).strftime(time_format)
         if "bd_index_time_dict" in args_dict:
-            bd_index_time_dict = ast.literal_eval(args_dict.get("bd_index_time_dict"))
-            for item,value in bd_index_time_dict.items():
-                bd_time =  as_datetime(value)+date_delta
-                bd_index_time_dict[item] = bd_time.strftime("%Y-%m-%dT%H:%M:%SZ")
+            bd_index_time_dict = ast.literal_eval(args_dict["bd_index_time_dict"])
+            for bd_index, bd_time in bd_index_time_dict.items():
+                shifted = as_datetime(bd_time) + date_delta
+                bd_index_time_dict[bd_index] = shifted.strftime(time_format)
             args_dict["bd_index_time_dict"] = str(bd_index_time_dict)
 
         joboutdir = os.path.join(joboutdir, "Cycles", "@HH@@mm@")

@@ -146,7 +146,7 @@ def test_ymd_repeat(
         "BASETIME": "2025-02-09T18:00:00Z",
         "VALIDTIME": "2025-02-09T18:00:00Z",
         "LOGLEVEL": "INFO",
-        "ARGS": "bd_time=2025-02-09T12:00:00Z",
+        "ARGS": "bd_index_time_dict={0: '2025-02-09T12:00:00Z'}",
         "WRAPPER": "",
         "CONFIG": config_file,
         "TACTUS_HOME": str(GeneralConstants.PACKAGE_DIRECTORY),
@@ -157,5 +157,5 @@ def test_ymd_repeat(
     task_config = mock_get_task.call_args[0][1]
     assert task_config["general.times.basetime"] == basetime
     assert task_config["general.times.validtime"] == basetime
-    assert task_config["task.args.bd_time"] == bd_time
+    assert task_config["task.args.bd_index_time_dict"] == str({0: bd_time})
     assert task_config["collectlogs.hourlogs.joboutdir"] == joboutdir
