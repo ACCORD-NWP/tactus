@@ -22,7 +22,11 @@ from .fullpos import flatten_list
 from .general_utils import ial_compile_modifs, merge_dicts, sanitize_case_name
 from .host_actions import TactusHost
 from .logs import logger
-from .reference_checker import CheckSummaryAnalysis
+from .reference_checker import (
+    CheckSummaryAnalysis,
+    init_shared_ciboulai_experiment,
+    shared_ciboulai_modifs,
+)
 from .toolbox import Platform
 
 
@@ -63,6 +67,8 @@ class TestCases:
         self.refchecks = definitions.get("refchecks", {})
         self.genchecks = definitions.get("genchecks", {})
         self.test_dir = definitions.get("test_dir", f"ttr-configs/{self.tag}_configs")
+        # file holding the Ciboulai experiment shared by all the cases
+        self.ciboulai_name_file = os.path.abspath(f"{self.test_dir}/ciboulai.cfg")
         self.ial = definitions.get("ial", {})
         self.gl = definitions.get("gl", {})
         ial_options = {
@@ -277,6 +283,9 @@ class TestCases:
 
             # Merge and replace macros
             modifs = merge_dicts(self.modifs, self.refchecks, True)
+            modifs = merge_dicts(
+                modifs, shared_ciboulai_modifs(self.ciboulai_name_file), True
+            )
             if self.generate_refs:
                 modifs = merge_dicts(modifs, self.genchecks, True)
             modifs = merge_dicts(modifs, self.cases[case].get("modifs", {}), True)
@@ -386,6 +395,15 @@ class TestCases:
             raise FileNotFoundError(msg) from err
 
         cases = flatten_list(self._build_levels())
+        if not self.dry:
+            # one Ciboulai experiment, created or reset here, for all the cases
+            init_shared_ciboulai_experiment(
+                [
+                    f"{self.test_dir}/{config_names['config_names'][case]}.toml"
+                    for case in cases
+                ],
+                self.ciboulai_name_file,
+            )
         remove_cmds = []
         start_cmds = []
         for case in cases:
@@ -597,7 +615,7 @@ class TestCases:
             validtime=case_config["general.times.start"],
         )
         json_file = platform.substitute(
-            case_config.get("reference_checker.summary.json.file"),
+            case_config.get("reference_checker.summary.ciboulai.analysis_file"),
             basetime=case_config["general.times.start"],
             validtime=case_config["general.times.start"],
         )
@@ -648,6 +666,9 @@ class TestCases:
             width = max(width, len(case_name))
 
         if len(summaries) > 0:
+            if os.path.exists(self.ciboulai_name_file):
+                with open(self.ciboulai_name_file, "r", encoding="utf8") as f:
+                    logger.info("Ciboulai experiment {}", f.read().strip())
             with contextlib.suppress(KeyError):
                 logger.info("Our version {}", self.ial["ial_hash"])
             with contextlib.suppress(KeyError):

@@ -33,7 +33,8 @@ The following comparison tools are available:
 - NormsChecker (from DAVAI), to compare norms results in NODE files
 - xtool (from gl) to compare fields store in GRIB and FA format
 
-The available formats for the summary files are `json` or `txt`.
+The available formats for the summary files are `txt` or `ciboulai`. The
+`ciboulai` format also writes the json analysis file read by `tactus test`.
 
 ## Reference checker configuration
 
@@ -109,12 +110,12 @@ The `result_folder` will contain the `.diff` files containing the detailed resul
 
 Summary files are defined as summary in `[reference_checker.summary.{SummaryName}]` where `SummaryName` is the name of the reference summary.
 
-For instance, the following code defines the `MainSummary`, that will be written in `json` format:
+For instance, the following code defines the `MainSummary`, that will be written in `txt` format:
 
 ```toml
 [reference_checker.summary.MainSummary]
-  file = "@CASEDIR@/checks/summary.json"
-  format = "json"
+  file = "@CASEDIR@/checks/summary.txt"
+  format = "txt"
 ```
 
 The summary file will be stored in the path defined in the `file` configuration field.
@@ -141,3 +142,136 @@ The list provided in `summary_active` is the list of summary that should be prod
 referenced by their name as defined in `[reference_checker.summary.{SummaryName}]`.
 
 By default, the [`reference check`] will raise an exception in the task mentionned in the 'analyze_summary' list, in case of check failure. This can be deactivated by setting `suppress_exception = true`.
+
+### Ciboulai summary stack output
+
+The `ciboulai` format produces files in the `summaries_stack` directory
+layout of the Ciboulai server (as written by the davai mtool client).
+Contrary to the `txt` format, it does not write a single aggregate file: the
+`file` field defines a *directory*, and each checked task writes one pair of
+files there:
+
+- `<task>.<suffix>.itself.json`: run status of the task (`Context`, `Status`,
+  `Updated`, and a `Listing` section pointing at the `.diff` result files).
+- `<task>.<suffix>.consistency.json`: verdict of the reference comparison, in
+  a `comparisonStatus` section:
+  - symbol `OK` when all comparisons of the task succeeded
+  - symbol `IC` when at least one comparison failed
+  - symbol `0` when there was nothing to compare (no file found, or check
+    disabled during a reference generation)
+
+  and a `details` section with the results of every compared file, grouped by
+  task and rule (`rule`, `method`, `task`, `tool` and the `items`, each with
+  `test_file`, `reference_file`, `generate_file`, `result` and `result_file`,
+  or a `warning` when no file was found).
+
+```toml
+[reference_checker]
+  summary_active = ["MainSummary", "CiboulaiSummary"]
+
+[reference_checker.summary.CiboulaiSummary]
+  file = "@CASEDIR@/checks/summaries_stack"
+  format = "ciboulai"
+  analysis_file = "@CASEDIR@/checks/summary.json"
+```
+
+The files are (re)written by the task performing the checks, each time results
+are appended to the other summaries.
+
+### Analysis file
+
+The analysis performed in the `analyze_summary` task gathers the `details` of
+all the consistency files of the stack into the json file defined by
+`analysis_file` (default `@CASEDIR@/checks/summary.json`). This file is read by
+`tactus test` to report the result of each case. It contains:
+
+- `header`: the summary version and the git information of tactus
+- `tasks`: the `details` of all the tasks, `{task: {rule: {...}}}`
+- `analysis`: the counts of the files compared, `success_count`,
+  `error_count`, `missing_count` (rules without any file found),
+  `generated_count` (references generated), `total_count`, and the verdict
+  `success` and `result` (e.g. `SUCCESS - 0 error(s), 12 success(es), 0 missing(s)`)
+
+The analysis file is created without `analysis` by the `create_summary` task, so
+that the case is reported as running. When a task appends new results after an
+analysis, the analysis is removed until the `analyze_summary` task runs again.
+
+### Publishing the summaries to the Ciboulai server
+
+The files of the stack can also be published to the
+[Ciboulai](https://www.umr-cnrm.fr/davai) server, so that the
+experiment can be followed on its dashboards. Publication is disabled by
+default: the files are then only written on disk. It is activated with
+`enabled = true` in the `[reference_checker.ciboulai]` section, which also
+configures the connection:
+
+```toml
+[reference_checker.ciboulai]
+  enabled = true
+  server = "https://www.umr-cnrm.fr/davai/"
+  token_file = "/path/to/ciboulai/token"
+  experiment_name = "ttr-{counter}-{machine}@{user}"
+  name_file = "@CASEDIR@/checks/ciboulai.cfg"
+  manage_experiment = true
+  task_prefix = "@CASE@"
+  counter_file = "@SCRATCH@/@SYS_NAME@/ciboulai/counter"
+  tries = 3
+  sleep = 3
+  timeout = 60
+```
+
+- `enabled`: master switch, `false` by default. When `false`, the summary
+  files are written on disk without any exchange with the server.
+- `server`: url of the Ciboulai server, its `api/` endpoint is used.
+- `token_file`: file whose first line holds the access token. When it is not
+  set, the platform value `ciboulai_token_file` is used (defined for
+  `atos_bologna`). Ask your Ciboulai administrator for a token.
+- `experiment_name`: pattern to build the experiment name, from the fields
+  `{counter}` (zero-padded to 4 digits), `{machine}` (the platform host) and
+  `{user}` (the unix user), e.g. `ttr-0112-atos_bologna@cvap`.
+- `name_file` (`ciboulai.cfg`): file where the resolved experiment name is
+  stored. All tasks of the experiment reuse it, so the name is built once per
+  case directory.
+- `manage_experiment`: when `true` (default), the case creates the experiment
+  and resets it in the `create_summary` task. When `false`, the case only
+  publishes to the experiment found in `name_file`, and skips the publication
+  when that file does not exist.
+- `task_prefix`: prefix of the task names sent to the server, `@CASE@` by
+  default, e.g. `<case>.Forecast.mbr000`, so that the results of several cases
+  can be told apart in one experiment. The files on disk keep their names.
+- `counter_file`: file holding the counter, protected by a file lock. Its
+  value is read and incremented the first time an experiment name is needed,
+  i.e. when a fresh case directory publishes for the first time. Keep it in a
+  location shared by all the cases, so that successive experiments get
+  successive numbers.
+- `tries`, `sleep`, `timeout`: number of tries, delay between tries and
+  timeout in seconds of one send.
+
+### Shared experiment with `tactus test`
+
+`tactus test` publishes all its cases to a single experiment:
+
+- the configuration of every case gets `name_file = <test_dir>/ciboulai.cfg`
+  and `manage_experiment = false`, so no case creates or resets the experiment;
+- when the suites are started (`-r`), `tactus test` creates the experiment,
+  using the Ciboulai settings of the first case where publication is enabled,
+  and stores its name in `<test_dir>/ciboulai.cfg`. Later runs with `-r` reuse
+  this experiment and reset it before starting the suites;
+- the task names are prefixed with the case name (`task_prefix`);
+- `tactus test` without `-m`/`-r` prints the name of the experiment along with
+  the status of the cases.
+
+To activate the publication for the test cases, set `enabled = true` in
+`[refchecks.reference_checker.ciboulai]` of the test configuration.
+
+The publication follows the Davai client protocol: the experiment is created
+or reset (i.e. cleared of its previous task instances) by the task listed in
+`create_summary`, when the stack directory is created, and then every task
+publishes the files it writes, `itself` before `consistency`.
+
+Publication is best effort: a missing token, a connection problem or a server
+error is logged as a warning, and never changes the result of the reference
+check. When the server cannot be reached after all the tries, the publication
+is skipped for the rest of the task, so that an unreachable server does not
+delay the following sends. The experiment can be opened on the server with
+`https://www.umr-cnrm.fr/davai/lightView/<id>`.

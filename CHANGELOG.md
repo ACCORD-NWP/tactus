@@ -12,7 +12,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Fix leading zeros in c903 inputs. [#290](https://github.com/ACCORD-NWP/tactus/pull/290)(@kastelecn)
 - Change order of remove/start in test runner to avoid race condition. [#291](https://github.com/ACCORD-NWP/tactus/pull/291)(@uandrae)
-- Complete the missing configuration section schema [#295](https://github.com/ACCORD-NWP/tactus/pull/295) (@dhaumont)
+- Complete the missing configuration section schema [#295](https://github.com/ACCORD-NWP/tactus/pull/295)(@dhaumont)
+
+### Added
+
+- Reference checker: output results to Ciboulai server [#294](
+https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
+
+### Changed
+
+- Reference checker: the `json` summary format is removed, the json analysis file
+  read by `tactus test` is now produced by the `ciboulai` summary (`analysis_file`).
+  A `format = "json"` summary in a case configuration must be removed.
+  [#294](https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
 
 ## [1.5.0] - 2026-11-10
 

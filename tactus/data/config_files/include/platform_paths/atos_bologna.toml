@@ -6,6 +6,7 @@
   archive_root = "@SCRATCH@/@SYS_NAME@/@CASE@/archive"
   archive_types = ["compress", "copy", "ecfs", "fdb"]
   bufr_tables = "/usr/local/apps/bufrdc/tables/000424/"
+  ciboulai_token_file = "/home/acrd/public/ciboulai/token.2022-10-20"
   climdata = "@STATIC_DATA@/climate"
   da_const_dir = "@STATIC_DATA@/BATOR"
   e923_data = "@STATIC_DATA@/climate/E923_DATA"
