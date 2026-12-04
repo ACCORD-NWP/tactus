@@ -79,6 +79,7 @@ class _FakeEcflowNode:
         self.mirror = None
         self.children = []
         self.repeat = None
+        self.completes = []
 
     def add_family(self, name):
         child = _FakeEcflowNode(name, "family", f"{self.path}/{name}")
@@ -97,7 +98,7 @@ class _FakeEcflowNode:
         self.triggers.append(trigger_string)
 
     def add_complete(self, complete_string):
-        pass
+        self.completes.append(complete_string)
 
     def add_cron(self, cron):
         self.crons.append(cron)
@@ -497,6 +498,56 @@ class TestSuite:
             (trigger,) = nodes[name].triggers
             assert "Cycles == complete" in trigger
             assert "1200" not in trigger
+
+    @pytest.mark.parametrize("do_repeat", [False, True])
+    def test_start_cycle_decided_at_run_time(
+        self, default_config, tmp_path, fake_ecflow, do_repeat
+    ):
+        config = default_config.copy(
+            update={
+                "general": {
+                    "case": "test_cycles",
+                    "times": {
+                        "start": "2022-05-02T00:00:00Z",
+                        "end": "2022-05-03T12:00:00Z",
+                        "cycle_length": "PT12H",
+                    },
+                },
+                "scheduler": {
+                    "ecfvars": {
+                        "ecf_files": str(tmp_path / "ecf_files"),
+                        "ecf_jobout": str(tmp_path / "jobout"),
+                    }
+                },
+                "platform": {
+                    "tactus_home": f"{os.path.dirname(__file__)}/../..",
+                    "unix_group": "",
+                },
+                "suite_control": {"do_repeat": do_repeat, "mode": "start"},
+            }
+        )
+        config = config.copy(update=set_times(config))
+        assert fake_ecflow is not None
+        defs = TactusSuiteDefinition(config, dry_run=False)
+
+        def walk(node):
+            yield node
+            for child in node.children:
+                yield from walk(child)
+
+        nodes = list(walk(defs.suite.ecf_node))
+        # Prep is only defined for the start cycle
+        (prep,) = [n for n in nodes if n.name == "Prep" and n.node_type == "family"]
+        first = "0000" if do_repeat else "20220502_0000"
+        assert f"/Cycles/{first}/" in prep.path
+        # ... and in a repeat ecflow sets it to complete after the first date
+        expected = ["/test_cycles/Cycles:YMD > 20220502"] if do_repeat else []
+        assert prep.completes == expected
+
+        # The boundary tasks of the start cycle have index 0, which they skip
+        # when they run for a later date (see test_boundary_utils)
+        c903 = [n for n in nodes if n.name == "C903" and f"/Cycles/{first}/" in n.path]
+        assert c903[0].variables["ARGS"].startswith("bd_index_offset_dict={0: 'P0D', 1:")
 
     def test_repeat_day_must_start_at_midnight(self, default_config, tmp_path):
         config = default_config.copy(

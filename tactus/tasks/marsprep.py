@@ -287,6 +287,9 @@ class Marsprep(Task):
         else:
             if self.split_mars_by_step:
                 self.steps = [int(step) for step in self.boundary.bd_index_time_dict]
+                if not self.steps:
+                    logger.info("No boundaries to process for this cycle")
+                    return
 
             logger.info("Need steps:{}", self.steps)
 
