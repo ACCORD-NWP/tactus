@@ -175,17 +175,18 @@ success, `IC` as an error and `0` as a missing file.
 
 ### Publishing the summaries to the Ciboulai server
 
-As soon as a summary with format `ciboulai` is listed in `summary_active`, the
-files of the stack are also published to the
+The files of the stack can also be published to the
 [Ciboulai](https://www.umr-cnrm.fr/davai) server, so that the
-experiment can be followed on its dashboards. The connection is configured in
-the `[reference_checker.ciboulai]` section:
+experiment can be followed on its dashboards. Publication is disabled by
+default: the files are then only written on disk. It is activated with
+`enabled = true` in the `[reference_checker.ciboulai]` section, which also
+configures the connection:
 
 ```toml
 [reference_checker.ciboulai]
   enabled = true
   server = "https://www.umr-cnrm.fr/davai/"
-  token_file = "~/.ciboulai_token"
+  token_file = "/path/to/ciboulai/token"
   experiment_name = "ttr-{counter}-{machine}@{user}"
   name_file = "@CASEDIR@/checks/ciboulai.cfg"
   counter_file = "@SCRATCH@/@SYS_NAME@/ciboulai/counter"
@@ -194,11 +195,12 @@ the `[reference_checker.ciboulai]` section:
   timeout = 60
 ```
 
-- `enabled`: master switch. Set it to `false` to keep writing the summary files
-  on disk without any exchange with the server.
+- `enabled`: master switch, `false` by default. When `false`, the summary
+  files are written on disk without any exchange with the server.
 - `server`: url of the Ciboulai server, its `api/` endpoint is used.
-- `token_file`: file whose first line holds the access token. Ask your Ciboulai
-  administrator for a token.
+- `token_file`: file whose first line holds the access token. When it is not
+  set, the platform value `ciboulai_token_file` is used (defined for
+  `atos_bologna`). Ask your Ciboulai administrator for a token.
 - `experiment_name`: pattern to build the experiment name, from the fields
   `{counter}` (zero-padded to 4 digits), `{machine}` (the platform host) and
   `{user}` (the unix user), e.g. `ttr-0112-atos_bologna@cvap`.
@@ -220,5 +222,7 @@ publishes the files it writes, `itself` before `consistency`.
 
 Publication is best effort: a missing token, a connection problem or a server
 error is logged as a warning, and never changes the result of the reference
-check. The experiment can be opened on the server with
+check. When the server cannot be reached after all the tries, the publication
+is skipped for the rest of the task, so that an unreachable server does not
+delay the following sends. The experiment can be opened on the server with
 `https://www.umr-cnrm.fr/davai/lightView/<id>`.

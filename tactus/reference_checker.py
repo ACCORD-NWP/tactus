@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import filecmp
+import http.client
 import json
 import os
 import shutil
@@ -1110,7 +1111,6 @@ class CheckSummaryJson(CheckSummary):
             "items"
         ].append(content)
 
-
 class PublishToCiboulai:
     """Class to publish summary stack files to a Ciboulai server, like Davai."""
 
@@ -1123,14 +1123,18 @@ class PublishToCiboulai:
            stack_dir: the summary stack directory to publish
         """
         ciboulai_default_server = "https://www.umr-cnrm.fr/davai/"
-        self.enabled = bool(ciboulai_config.get("enabled", True))
+        self.enabled = bool(ciboulai_config.get("enabled", False))
         server = str(
             self._expand(platform, ciboulai_config.get("server"), ciboulai_default_server)
         )
         if not server.endswith("/api/"):
             server = "/".join([server.rstrip("/"), "api", ""])
         self.api_url = server
-        self.token_file = self._expand(platform, ciboulai_config.get("token_file"))
+        self.token_file = self._expand(
+            platform,
+            ciboulai_config.get("token_file"),
+            platform.get_platform_value("ciboulai_token_file"),
+        )
         self.name_file = self._expand(
             platform,
             ciboulai_config.get("name_file"),
@@ -1200,13 +1204,31 @@ class PublishToCiboulai:
         return None
 
     def _write_name_file(self):
-        """Store the resolved experiment name in the name file."""
-        self._makedirs(os.path.dirname(self.name_file))
-        with (
-            FileLock(self.name_file, delete_existing=True),
-            open(self.name_file, "w", encoding="utf8") as file,
-        ):
+        """Store the resolved experiment name in the name file.
+
+        Must be called while holding the lock of the name file.
+        """
+        with open(self.name_file, "w", encoding="utf8") as file:
             file.write(f"{self.xpid}\n")
+
+    def _resolve_name(self):
+        """Read the experiment name, or build and store a new one.
+
+        The name file lock is held from the read to the write, so that
+        concurrent tasks of the same case agree on a single experiment name.
+
+        Returns:
+            True when a new experiment name was created
+        """
+        self._makedirs(os.path.dirname(self.name_file))
+        with FileLock(self.name_file, timeout=LOCK_TIMEOUT, check_interval=1):
+            self.xpid = self._read_name_file()
+            if self.xpid is not None:
+                return False
+            self.xpid = self._build_name(self._next_counter())
+            self._write_name_file()
+        logger.info(f"Created the Ciboulai experiment: {self.xpid}")
+        return True
 
     def _next_counter(self):
         """Return the next experiment counter.
@@ -1216,7 +1238,7 @@ class PublishToCiboulai:
         """
         self._makedirs(os.path.dirname(self.counter_file))
         counter = 0
-        with FileLock(self.counter_file, delete_existing=True):
+        with FileLock(self.counter_file, timeout=60, check_interval=1):
             if os.path.exists(self.counter_file):
                 with open(self.counter_file, "r", encoding="utf8") as file:
                     value = file.read().strip()
@@ -1304,18 +1326,23 @@ class PublishToCiboulai:
         for attempt in range(1, self.tries + 1):
             try:
                 status, body = self._http_post_form(self.api_url, form)
-            except OSError as error:
+            except (OSError, http.client.HTTPException) as error:
                 info = {"error": f"connection to {self.api_url} failed: {error}"}
                 if attempt < self.tries:
                     logger.warning(f"Ciboulai publication: {info['error']}, retrying...")
                     time.sleep(self.sleep)
                     continue
+                # the server is unreachable: do not delay the task any further
+                logger.warning(
+                    "Ciboulai server unreachable, skipping publication for this task"
+                )
+                self._skipped = True
                 return False, info
             try:
                 answer = json.loads(body)
             except ValueError:
                 return False, {"http_status": status, "body": body[:500]}
-            if "returnCode" not in answer:
+            if not isinstance(answer, dict) or "returnCode" not in answer:
                 return False, {"http_status": status, "body": body[:500]}
             ok = answer["returnCode"] == 0
             info = {
@@ -1353,14 +1380,7 @@ class PublishToCiboulai:
             logger.warning("No ciboulai token found, skipping publication to the server")
             self._skipped = True
             return False
-        is_new = self.xpid is None
-        if is_new:
-            self.xpid = self._read_name_file()
-            is_new = self.xpid is None
-        if is_new:
-            self.xpid = self._build_name(self._next_counter())
-            self._write_name_file()
-            logger.info(f"Created the Ciboulai experiment: {self.xpid}")
+        is_new = self.xpid is None and self._resolve_name()
         if reset or is_new:
             ok, info = self._post_api(self._xpinfo_payload(), "xpinfo", token)
             if ok:
@@ -1453,7 +1473,7 @@ class CheckSummaryCiboulai(CheckSummary):
             self.rundir = platform.get_system_value("wrk") or os.getcwd()
             self.unix_group = platform.get_platform_value("unix_group")
             if self.ciboulai_config is not None and bool(
-                self.ciboulai_config.get("enabled", True)
+                self.ciboulai_config.get("enabled", False)
             ):
                 self.publisher = PublishToCiboulai(
                     self.ciboulai_config, platform, self.fullpath
@@ -1462,8 +1482,7 @@ class CheckSummaryCiboulai(CheckSummary):
     def create(self):
         """Create the summary stack directory, and initialise the experiment."""
         self._ensure_dir()
-        if self.publisher is not None:
-            self.publisher.ensure_experiment(reset=True)
+        self._best_effort(lambda publisher: publisher.ensure_experiment(reset=True))
 
     def delete(self):
         """Delete the summary stack directory and all the files it contains."""
@@ -1489,12 +1508,11 @@ class CheckSummaryCiboulai(CheckSummary):
             consistency = self._consistency_to_dict(definitions)
             self._write(f"{stem}.itself.json", itself)
             self._write(f"{stem}.consistency.json", consistency)
-            if self.publisher is not None:
-                # the server merges scopes unless 'itself' replaces the task,
-                # so itself must be published before consistency
-                self.publisher.ensure_experiment(reset=False)
-                self.publisher.publish(stem, "itself", itself)
-                self.publisher.publish(stem, "consistency", consistency)
+            self._best_effort(
+                lambda publisher, stem=stem, itself=itself, consistency=consistency: (
+                    self._publish_task(publisher, stem, itself, consistency)
+                )
+            )
 
         logger.info(
             f"Appended Ciboulai results to reference checking summary: {self.fullpath}"
@@ -1536,25 +1554,59 @@ class CheckSummaryCiboulai(CheckSummary):
         """Return False: Ciboulai files never contain an aggregate analysis."""
         return False
 
+    @staticmethod
+    def _publish_task(publisher, stem, itself, consistency):
+        """Publish the pair of summary files of one task.
+
+        Args:
+            publisher: the PublishToCiboulai
+            stem: the task stem, first level key of the payloads
+            itself: the content of the <stem>.itself.json file
+            consistency: the content of the <stem>.consistency.json file
+        """
+        publisher.ensure_experiment(reset=False)
+        # the server merges scopes unless 'itself' replaces the task,
+        # so itself must be published before consistency
+        publisher.publish(stem, "itself", itself)
+        publisher.publish(stem, "consistency", consistency)
+
+    def _best_effort(self, action):
+        """Run a publication action, never letting it fail the task.
+
+        Any unexpected error disables the publication for the rest of the task.
+
+        Args:
+            action: callable taking the PublishToCiboulai as argument
+        """
+        if self.publisher is None:
+            return
+        try:
+            action(self.publisher)
+        except Exception as error:  # noqa: BLE001
+            logger.warning(
+                f"Ciboulai publication failed, skipping it for this task: {error!r}"
+            )
+            self.publisher = None
+
     def _ensure_dir(self):
         """Create the summary stack directory if it does not exist yet."""
         if not os.path.exists(self.fullpath):
             tactusmakedirs(self.fullpath, unixgroup=self.unix_group)
 
     def _write(self, filename, content):
-        """Write a JSON file of the stack directory.
+        """Write a JSON file of the stack directory atomically.
 
         Args:
             filename: name of the file to write, relative to the stack directory
             content: dictionary to serialize
         """
         filepath = os.path.join(self.fullpath, filename)
-        with (
-            FileLock(filepath, delete_existing=True),
-            open(filepath, mode="w", encoding="utf8") as outfile,
-        ):
+        tmppath = f"{filepath}.{os.getpid()}.tmp"
+        with open(tmppath, mode="w", encoding="utf8") as outfile:
             json.dump(content, outfile, indent=2, sort_keys=True)
             outfile.write("\n")
+        # atomic replacement: readers never see a partially written file
+        os.replace(tmppath, filepath)
 
     @staticmethod
     def _stem(check_definition: CheckDefinition) -> str:

@@ -874,6 +874,7 @@ def make_ciboulai_config(tmp_path, **overrides):
     """
     (tmp_path / "token.txt").write_text("s3cr3t\n")
     config = {
+        "enabled": True,
         "server": "https://ciboulai.test/davai/",
         "token_file": str(tmp_path / "token.txt"),
         "name_file": str(tmp_path / "checks" / "ciboulai.cfg"),
@@ -1063,6 +1064,91 @@ class TestPublishToCiboulai:
         assert publisher.publish("Forecast.0001", "itself", {}) is False
         # the experiment name is still resolved and stored
         assert publisher.xpid == f"ttr-0001-{publisher.machine}@{publisher.user}"
+
+    def test_enabled_defaults_to_false(self, ciboulai_platform, tmp_path):
+        """Test that a section without 'enabled' does not publish."""
+        config = make_ciboulai_config(tmp_path)
+        del config["enabled"]
+        stack_dir = str(tmp_path / "checks" / "summaries_stack")
+        summary = CheckSummaryCiboulai("ciboulai", stack_dir, config)
+        summary.init_full_path(ciboulai_platform)
+        assert summary.publisher is None
+        assert PublishToCiboulai(config, ciboulai_platform, stack_dir).enabled is False
+
+    def test_token_file_defaults_to_platform_value(self, ciboulai_platform, tmp_path):
+        """Test that the platform value ciboulai_token_file is the default token file."""
+        token_file = str(tmp_path / "platform_token.txt")
+        ciboulai_platform.config = ciboulai_platform.config.copy(
+            update={"platform": {"ciboulai_token_file": token_file}}
+        )
+        config = make_ciboulai_config(tmp_path)
+        del config["token_file"]
+        publisher = PublishToCiboulai(config, ciboulai_platform, str(tmp_path))
+        assert publisher.token_file == token_file
+
+    @pytest.mark.usefixtures("ciboulai_server")
+    def test_existing_lock_is_respected(self, ciboulai_platform, tmp_path, monkeypatch):
+        """Test that the counter lock of another process is never deleted."""
+        monkeypatch.setattr("tactus.reference_checker.LOCK_TIMEOUT", 0)
+        publisher = make_publisher(tmp_path, ciboulai_platform)
+        os.makedirs(os.path.dirname(publisher.counter_file), exist_ok=True)
+        lockfile = f"{publisher.counter_file}.lock"
+        with open(lockfile, "w") as file:
+            file.write("held by another case")
+
+        with pytest.raises(TimeoutError):
+            publisher.ensure_experiment(reset=True)
+        assert os.path.exists(lockfile)
+        assert not os.path.exists(publisher.counter_file)
+
+    def test_unreachable_server_is_given_up(
+        self, ciboulai_platform, tmp_path, monkeypatch
+    ):
+        """Test that the publisher stops sending once the server is unreachable."""
+        calls = []
+
+        def raise_oserror(self, url, form):
+            calls.append(form["type"])
+            raise OSError("network is down")
+
+        monkeypatch.setattr(PublishToCiboulai, "_http_post_form", raise_oserror)
+        publisher = make_publisher(tmp_path, ciboulai_platform, tries=2)
+        publisher.ensure_experiment(reset=True)
+        assert publisher.publish("Forecast.0001", "itself", {}) is False
+        assert publisher.publish("Forecast.0001", "consistency", {}) is False
+        assert calls == ["xpinfo", "xpinfo"]
+
+    def test_invalid_answer_is_not_fatal(self, ciboulai_platform, tmp_path, monkeypatch):
+        """Test that a non JSON answer of the server is reported, not raised."""
+        server = FakeCiboulaiServer("<html>Bad gateway</html>")
+        monkeypatch.setattr(
+            PublishToCiboulai,
+            "_http_post_form",
+            lambda _self, url, form: server.post(url, form),
+        )
+        publisher = make_publisher(tmp_path, ciboulai_platform)
+        assert publisher.ensure_experiment(reset=True) is True
+        assert publisher.publish("Forecast.0001", "itself", {}) is False
+
+    @pytest.mark.usefixtures("ciboulai_server")
+    def test_ciboulai_summary_survives_publication_errors(
+        self, ciboulai_platform, tmp_path
+    ):
+        """Test that an unexpected publication error never fails the task."""
+        config = make_ciboulai_config(tmp_path)
+        os.makedirs(os.path.dirname(config["counter_file"]), exist_ok=True)
+        with open(config["counter_file"], "w") as file:
+            file.write("corrupted\n")
+        stack_dir = str(tmp_path / "checks" / "summaries_stack")
+        summary = CheckSummaryCiboulai("ciboulai", stack_dir, config)
+        summary.init_full_path(ciboulai_platform)
+
+        summary.create()
+        assert summary.publisher is None
+        summary.append([
+            make_ciboulai_definition("Forecast", "utlog", ["SUCCESS - identical"])
+        ])
+        assert os.path.exists(os.path.join(stack_dir, "Forecast.0001.consistency.json"))
 
     def test_ciboulai_summary_publishes_written_files(
         self, ciboulai_server, ciboulai_platform, tmp_path

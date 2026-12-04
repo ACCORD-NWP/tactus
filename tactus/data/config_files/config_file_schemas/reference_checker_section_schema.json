@@ -148,7 +148,7 @@
         "properties": {
           "file": {
             "type": "string",
-            "description": "Name of the summary file",
+            "description": "Name of the summary file, or of the summary stack directory for the ciboulai format",
             "default": "@WRK@/checks/summary.txt"
           },
           "format": {
@@ -157,10 +157,64 @@
             "enum": [
               "json",
               "txt",
-              "ciboulai",
+              "ciboulai"
             ],
             "default": "txt"
           }
+        }
+      }
+    },
+    "ciboulai": {
+      "type": "object",
+      "description": "Publication of the ciboulai summaries to a Ciboulai server",
+      "additionalProperties": true,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Publish the ciboulai summary files to the server. When false, the files are only written on disk",
+          "default": false
+        },
+        "server": {
+          "type": "string",
+          "description": "Url of the Ciboulai server, its api/ endpoint is used",
+          "default": "https://www.umr-cnrm.fr/davai/"
+        },
+        "token_file": {
+          "type": "string",
+          "description": "File whose first line holds the access token. Defaults to the platform value ciboulai_token_file"
+        },
+        "experiment_name": {
+          "type": "string",
+          "description": "Pattern of the experiment name, using the fields {counter}, {machine} and {user}",
+          "default": "ttr-{counter}-{machine}@{user}"
+        },
+        "name_file": {
+          "type": "string",
+          "description": "File storing the resolved experiment name, shared by all the tasks of the case",
+          "default": "@CASEDIR@/checks/ciboulai.cfg"
+        },
+        "counter_file": {
+          "type": "string",
+          "description": "File holding the experiment counter, shared by all the cases",
+          "default": "@SCRATCH@/@SYS_NAME@/ciboulai/counter"
+        },
+        "tries": {
+          "type": "integer",
+          "description": "Number of tries of one send",
+          "minimum": 1,
+          "default": 3
+        },
+        "sleep": {
+          "type": "integer",
+          "description": "Delay in seconds between two tries",
+          "minimum": 0,
+          "default": 3
+        },
+        "timeout": {
+          "type": "integer",
+          "description": "Timeout in seconds of one send",
+          "minimum": 1,
+          "default": 60
         }
       }
     },
