@@ -88,8 +88,7 @@ class Canari(Task):
     def execute(self):
         """Run CANARI and archive the surface analysis."""
         (yyyy, mm, dd, hh) = split_date(self.basetime)
-        da_dir = self.platform.substitute(self.da_dir)
-        odb_dir = os.path.join(da_dir, self.obs.family, "odbmerge")
+        odb_dir = os.path.join(self.da_dir, self.obs.family, "odbmerge")
 
         # --- namelists ---
         canari_namelists(self.config)
@@ -177,7 +176,7 @@ class Canari(Task):
             raise RuntimeError(f"Canari: {output_file} not produced or empty.")
 
         # --- archive output ---
-        out_dir = os.path.join(da_dir, self.obs.family, "canari")
+        out_dir = os.path.join(self.da_dir, self.obs.family, "canari")
         tactusmakedirs(out_dir)
         for fname in [output_file, f"{output_file}.sfx"]:
             self.fmanager.output(fname, os.path.join(out_dir, fname), provider_id="copy")
