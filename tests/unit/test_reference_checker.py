@@ -24,6 +24,8 @@ from tactus.reference_checker import (
     ReferenceChecker,
     ReferenceCheckManager,
     XToolChecker,
+    init_shared_ciboulai_experiment,
+    shared_ciboulai_modifs,
 )
 from tactus.toolbox import FileManager
 
@@ -1002,6 +1004,7 @@ def make_ciboulai_config(tmp_path, **overrides):
         "name_file": str(tmp_path / "checks" / "ciboulai.cfg"),
         "counter_file": str(tmp_path / "shared" / "ciboulai_counter"),
         "experiment_name": "ttr-{counter}-{machine}@{user}",
+        "task_prefix": "",
         "tries": 1,
         "sleep": 0,
         "timeout": 5,
@@ -1275,6 +1278,118 @@ class TestPublishToCiboulai:
             make_ciboulai_definition("Forecast", "utlog", ["SUCCESS - identical"])
         ])
         assert os.path.exists(os.path.join(stack_dir, "Forecast.0001.consistency.json"))
+
+    def test_task_prefix(self, ciboulai_server, ciboulai_platform, tmp_path):
+        """Test that the task name sent to the server carries the prefix."""
+        publisher = make_publisher(tmp_path, ciboulai_platform, task_prefix="case/a")
+        assert publisher.publish("Forecast.0001", "itself", {}) is True
+        assert ciboulai_server.json_data(1) == {"case.a.Forecast.0001": {"itself": {}}}
+
+    def test_task_prefix_defaults_to_case(self, ciboulai_platform, tmp_path):
+        """Test that the case name is the default prefix of the task names."""
+        config = make_ciboulai_config(tmp_path)
+        del config["task_prefix"]
+        publisher = PublishToCiboulai(config, ciboulai_platform, str(tmp_path))
+        case = ciboulai_platform.substitute("@CASE@")
+        assert publisher.task_prefix == case.replace("/", ".").strip(".")
+        assert publisher.task_prefix
+
+    def test_unmanaged_experiment_is_never_reset(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test that a case of a shared experiment only publishes to it."""
+        config = make_ciboulai_config(tmp_path, manage_experiment=False)
+        os.makedirs(os.path.dirname(config["name_file"]), exist_ok=True)
+        with open(config["name_file"], "w") as file:
+            file.write("ttr-0007-shared@user\n")
+        stack_dir = str(tmp_path / "checks" / "summaries_stack")
+        summary = CheckSummaryCiboulai(
+            "ciboulai", stack_dir, config, str(tmp_path / "summary.json")
+        )
+        summary.init_full_path(ciboulai_platform)
+
+        summary.create()
+        assert ciboulai_server.posts == []
+        summary.append([
+            make_ciboulai_definition("Forecast", "utlog", ["SUCCESS - identical"])
+        ])
+        assert ciboulai_server.types() == ["taskinfo", "taskinfo"]
+        assert {form["xpid"] for _, form in ciboulai_server.posts} == {
+            "ttr-0007-shared@user"
+        }
+        assert not os.path.exists(config["counter_file"])
+
+    def test_unmanaged_experiment_without_name_is_skipped(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test that a missing shared experiment skips the publication."""
+        publisher = make_publisher(tmp_path, ciboulai_platform, manage_experiment=False)
+        assert publisher.ensure_experiment(reset=True) is False
+        assert publisher.publish("Forecast.0001", "itself", {}) is False
+        assert ciboulai_server.posts == []
+        assert not os.path.exists(publisher.counter_file)
+        assert not os.path.exists(publisher.name_file)
+
+    def test_shared_ciboulai_modifs(self):
+        """Test the modifications applied by tactus test to its cases."""
+        assert shared_ciboulai_modifs("/tests/ciboulai.cfg") == {
+            "reference_checker": {
+                "ciboulai": {
+                    "name_file": "/tests/ciboulai.cfg",
+                    "manage_experiment": False,
+                }
+            }
+        }
+
+    @staticmethod
+    def _case_config_file(basic_config, tmp_path, name, **overrides):
+        """Write a case configuration file with the given ciboulai settings."""
+        config = basic_config.copy(
+            update={
+                "reference_checker": {
+                    "ciboulai": make_ciboulai_config(tmp_path, **overrides)
+                }
+            }
+        )
+        config_file = str(tmp_path / f"{name}.toml")
+        config.save_as(config_file)
+        return config_file
+
+    def test_init_shared_experiment(self, ciboulai_server, basic_config, tmp_path):
+        """Test the creation, then the reset, of the shared experiment."""
+        disabled = self._case_config_file(basic_config, tmp_path, "a", enabled=False)
+        enabled = self._case_config_file(
+            basic_config, tmp_path, "b", manage_experiment=False
+        )
+        name_file = str(tmp_path / "ttr" / "ciboulai.cfg")
+
+        xpid = init_shared_ciboulai_experiment([disabled, enabled], name_file)
+        assert xpid is not None
+        assert xpid.startswith("ttr-0001-")
+        with open(name_file, "r") as file:
+            assert file.read().strip() == xpid
+        assert ciboulai_server.types() == ["xpinfo"]
+
+        # a new run reuses the experiment and resets it
+        assert init_shared_ciboulai_experiment([enabled], name_file) == xpid
+        assert ciboulai_server.types() == ["xpinfo", "xpinfo"]
+        assert {form["xpid"] for _, form in ciboulai_server.posts} == {xpid}
+
+    def test_init_shared_experiment_disabled(
+        self, ciboulai_server, basic_config, tmp_path
+    ):
+        """Test that nothing happens when no case publishes to Ciboulai."""
+        disabled = self._case_config_file(basic_config, tmp_path, "a", enabled=False)
+        name_file = str(tmp_path / "ttr" / "ciboulai.cfg")
+        assert init_shared_ciboulai_experiment([disabled], name_file) is None
+        assert ciboulai_server.posts == []
+        assert not os.path.exists(name_file)
+
+    def test_init_shared_experiment_errors_are_not_fatal(self, tmp_path):
+        """Test that an unreadable configuration is reported, not raised."""
+        name_file = str(tmp_path / "ciboulai.cfg")
+        missing = str(tmp_path / "missing.toml")
+        assert init_shared_ciboulai_experiment([missing], name_file) is None
 
     def test_ciboulai_summary_publishes_written_files(
         self, ciboulai_server, ciboulai_platform, tmp_path

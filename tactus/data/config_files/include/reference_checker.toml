@@ -61,6 +61,8 @@
   server = "https://www.umr-cnrm.fr/davai/"
   experiment_name = "ttr-{counter}-{machine}@{user}"
   name_file = "@CASEDIR@/checks/ciboulai.cfg"
+  manage_experiment = true
+  task_prefix = "@CASE@"
   counter_file = "@PERM@/tactus_ciboulai/counter"
   tries = 3
   sleep = 3

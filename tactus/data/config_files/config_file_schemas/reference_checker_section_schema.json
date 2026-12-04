@@ -197,6 +197,16 @@
           "description": "File storing the resolved experiment name, shared by all the tasks of the case",
           "default": "@CASEDIR@/checks/ciboulai.cfg"
         },
+        "manage_experiment": {
+          "type": "boolean",
+          "description": "Create and reset the experiment from this case. Set to false by tactus test, which creates one experiment shared by all its cases",
+          "default": true
+        },
+        "task_prefix": {
+          "type": "string",
+          "description": "Prefix of the task names sent to the server, to identify the case in a shared experiment. Empty for no prefix",
+          "default": "@CASE@"
+        },
         "counter_file": {
           "type": "string",
           "description": "File holding the experiment counter, shared by all the cases",

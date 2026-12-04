@@ -212,6 +212,8 @@ configures the connection:
   token_file = "/path/to/ciboulai/token"
   experiment_name = "ttr-{counter}-{machine}@{user}"
   name_file = "@CASEDIR@/checks/ciboulai.cfg"
+  manage_experiment = true
+  task_prefix = "@CASE@"
   counter_file = "@SCRATCH@/@SYS_NAME@/ciboulai/counter"
   tries = 3
   sleep = 3
@@ -230,6 +232,13 @@ configures the connection:
 - `name_file` (`ciboulai.cfg`): file where the resolved experiment name is
   stored. All tasks of the experiment reuse it, so the name is built once per
   case directory.
+- `manage_experiment`: when `true` (default), the case creates the experiment
+  and resets it in the `create_summary` task. When `false`, the case only
+  publishes to the experiment found in `name_file`, and skips the publication
+  when that file does not exist.
+- `task_prefix`: prefix of the task names sent to the server, `@CASE@` by
+  default, e.g. `<case>.Forecast.mbr000`, so that the results of several cases
+  can be told apart in one experiment. The files on disk keep their names.
 - `counter_file`: file holding the counter, protected by a file lock. Its
   value is read and incremented the first time an experiment name is needed,
   i.e. when a fresh case directory publishes for the first time. Keep it in a
@@ -237,6 +246,23 @@ configures the connection:
   successive numbers.
 - `tries`, `sleep`, `timeout`: number of tries, delay between tries and
   timeout in seconds of one send.
+
+### Shared experiment with `tactus test`
+
+`tactus test` publishes all its cases to a single experiment:
+
+- the configuration of every case gets `name_file = <test_dir>/ciboulai.cfg`
+  and `manage_experiment = false`, so no case creates or resets the experiment;
+- when the suites are started (`-r`), `tactus test` creates the experiment,
+  using the Ciboulai settings of the first case where publication is enabled,
+  and stores its name in `<test_dir>/ciboulai.cfg`. Later runs with `-r` reuse
+  this experiment and reset it before starting the suites;
+- the task names are prefixed with the case name (`task_prefix`);
+- `tactus test` without `-m`/`-r` prints the name of the experiment along with
+  the status of the cases.
+
+To activate the publication for the test cases, set `enabled = true` in
+`[refchecks.reference_checker.ciboulai]` of the test configuration.
 
 The publication follows the Davai client protocol: the experiment is created
 or reset (i.e. cleared of its previous task instances) by the task listed in

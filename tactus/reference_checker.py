@@ -17,6 +17,7 @@ from datetime import datetime
 
 from arpifs_listings import norms
 
+from tactus.config_parser import ParsedConfig
 from tactus.experiment import get_git_info
 from tactus.logs import logger
 from tactus.os_utils import FileLock, Search, tactusmakedirs
@@ -1008,6 +1009,9 @@ class PublishToCiboulai:
         self.tries = int(ciboulai_config.get("tries", 3))
         self.sleep = int(ciboulai_config.get("sleep", 3))
         self.timeout = int(ciboulai_config.get("timeout", 60))
+        self.manage_experiment = bool(ciboulai_config.get("manage_experiment", True))
+        prefix = platform.substitute(str(ciboulai_config.get("task_prefix", "@CASE@")))
+        self.task_prefix = prefix.replace("/", ".").strip(".")
         self.stack_dir = stack_dir
         self.machine = platform.get_platform_value("host") or socket.gethostname()
         self.user = os.environ.get("USER", "unknown")
@@ -1073,6 +1077,8 @@ class PublishToCiboulai:
 
         The name file lock is held from the read to the write, so that
         concurrent tasks of the same case agree on a single experiment name.
+        When the experiment is not managed here (shared experiment created by
+        tactus test), the name is only read: self.xpid stays None if missing.
 
         Returns:
             True when a new experiment name was created
@@ -1081,6 +1087,13 @@ class PublishToCiboulai:
         with FileLock(self.name_file, timeout=LOCK_TIMEOUT, check_interval=1):
             self.xpid = self._read_name_file()
             if self.xpid is not None:
+                return False
+            if not self.manage_experiment:
+                logger.warning(
+                    f"No shared Ciboulai experiment found in {self.name_file}, "
+                    "skipping publication to the server"
+                )
+                self._skipped = True
                 return False
             self.xpid = self._build_name(self._next_counter())
             self._write_name_file()
@@ -1238,7 +1251,10 @@ class PublishToCiboulai:
             self._skipped = True
             return False
         is_new = self.xpid is None and self._resolve_name()
-        if reset or is_new:
+        if self.xpid is None:
+            # shared experiment not created yet
+            return False
+        if self.manage_experiment and (reset or is_new):
             ok, info = self._post_api(self._xpinfo_payload(), "xpinfo", token)
             if ok:
                 logger.info(f"Initialised the Ciboulai experiment: {info['message']}")
@@ -1263,6 +1279,8 @@ class PublishToCiboulai:
             return False
         if self.xpid is None and not self.ensure_experiment(reset=False):
             return False
+        if self.task_prefix:
+            task = f"{self.task_prefix}.{task}"
         jsondata = json.dumps({task: {scope: summary}})
         ok, info = self._post_api(jsondata, "taskinfo", self._token)
         if ok:
@@ -1270,6 +1288,77 @@ class PublishToCiboulai:
         else:
             logger.warning(f"Could not publish {task}.{scope} to Ciboulai: {info}")
         return ok
+
+
+def shared_ciboulai_modifs(name_file) -> dict:
+    """Return the modifications making a case publish to a shared experiment.
+
+    Used by tactus test: all its cases publish to the experiment whose name
+    is stored in name_file, and never create nor reset it.
+
+    Args:
+        name_file: absolute path of the file holding the shared experiment name
+
+    Returns:
+        the configuration modifications to merge into the case modifs
+    """
+    return {
+        "reference_checker": {
+            "ciboulai": {"name_file": name_file, "manage_experiment": False}
+        }
+    }
+
+
+def _shared_publisher(config_files, name_file):
+    """Return the publisher managing the experiment shared by test cases.
+
+    Args:
+        config_files: the configuration files of the test cases
+        name_file: absolute path of the file holding the shared experiment name
+
+    Returns:
+        a PublishToCiboulai built from the first case configuration where the
+        publication is enabled, or None when there is none
+    """
+    for config_file in config_files:
+        case_config = ParsedConfig.from_file(config_file, json_schema={})
+        ciboulai_config = case_config.get("reference_checker.ciboulai")
+        if ciboulai_config and ciboulai_config.get("enabled", False):
+            ciboulai_config = dict(ciboulai_config)
+            ciboulai_config.update({"name_file": name_file, "manage_experiment": True})
+            return PublishToCiboulai(
+                ciboulai_config, Platform(case_config), os.path.dirname(name_file)
+            )
+    return None
+
+
+def init_shared_ciboulai_experiment(config_files, name_file):
+    """Create, or reset, the Ciboulai experiment shared by test cases.
+
+    The Ciboulai settings (server, token, counter...) are taken from the first
+    case configuration where the publication is enabled. The experiment name is
+    read from name_file, or built from a new counter value and stored there,
+    then the experiment is (re)initialised on the server, which clears it.
+    Best effort: errors are logged, never raised.
+
+    Args:
+        config_files: the configuration files of the test cases
+        name_file: absolute path of the file holding the shared experiment name
+
+    Returns:
+        the experiment name, or None when no case publishes to Ciboulai
+    """
+    try:
+        publisher = _shared_publisher(config_files, name_file)
+        created = publisher is not None and publisher.ensure_experiment(reset=True)
+    except Exception as error:  # noqa: BLE001
+        logger.warning(f"Could not initialise the shared Ciboulai experiment: {error!r}")
+        return None
+    if not created:
+        return None
+    server = publisher.api_url.removesuffix("api/")
+    logger.info(f"Ciboulai experiment: {publisher.xpid} ({server})")
+    return publisher.xpid
 
 
 class CheckSummaryCiboulai(CheckSummary):
