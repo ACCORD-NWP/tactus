@@ -831,7 +831,7 @@ class CamsAerosolsFamily(EcflowSuiteFamily):
                 config, batch, cycles.current_index == 0
             )
             batch_family = EcflowSuiteFamily(
-                lbc_batch_name(bd_index_time_dict),
+                lbc_batch_name(bd_index_time_dict, basetime),
                 lbc_family,
                 ecf_files,
                 ecf_files_remotely=ecf_files_remotely,
@@ -1071,7 +1071,7 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
             variables = {"ARGS": args}
             member = self.member
 
-            lbc_family_name = lbc_batch_name(bd_index_time_dict)
+            lbc_family_name = lbc_batch_name(bd_index_time_dict, self.basetime)
 
             super().__init__(
                 lbc_family_name,
