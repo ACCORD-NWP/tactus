@@ -1112,6 +1112,10 @@ class CheckSummaryJson(CheckSummary):
         ].append(content)
 
 
+# Timeout in seconds when waiting for the lock of a Ciboulai name or counter file
+LOCK_TIMEOUT = 60
+
+
 class PublishToCiboulai:
     """Class to publish summary stack files to a Ciboulai server, like Davai."""
 
@@ -1222,7 +1226,7 @@ class PublishToCiboulai:
             True when a new experiment name was created
         """
         self._makedirs(os.path.dirname(self.name_file))
-        with FileLock(self.name_file, timeout=60, check_interval=1):
+        with FileLock(self.name_file, timeout=LOCK_TIMEOUT, check_interval=1):
             self.xpid = self._read_name_file()
             if self.xpid is not None:
                 return False
@@ -1239,7 +1243,7 @@ class PublishToCiboulai:
         """
         self._makedirs(os.path.dirname(self.counter_file))
         counter = 0
-        with FileLock(self.counter_file, timeout=60, check_interval=1):
+        with FileLock(self.counter_file, timeout=LOCK_TIMEOUT, check_interval=1):
             if os.path.exists(self.counter_file):
                 with open(self.counter_file, "r", encoding="utf8") as file:
                     value = file.read().strip()
