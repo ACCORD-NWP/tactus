@@ -950,7 +950,7 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
             interpolation_task_name = "GlBd"
         else:
             interpolation_task_name = "E927"
-        for bd_index_time_dict in self.lbc_time_generator:
+        for lbc_part, bd_index_time_dict in enumerate(self.lbc_time_generator, 1):
             bd_index_time_dict_sst = bd_index_time_dict.copy()
 
             mode = self.config["suite_control.mode"]
@@ -974,21 +974,9 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
             variables = {"ARGS": args}
             member = self.member
 
-            min_time, max_time = (
-                bd_index_time_dict[k]
-                for k in (min(bd_index_time_dict), max(bd_index_time_dict))
-            )
-
-            # Named by the forecast hours of its boundaries, so that the name does
-            # not depend on the date. ecflow names do not allow "+".
-            def format_time(t):
-                hours, seconds = divmod(
-                    int((as_datetime(t) - self.basetime).total_seconds()), 3600
-                )
-                minutes = f"M{seconds // 60:02d}" if seconds else ""
-                return f"H{hours}{minutes}"
-
-            lbc_family_name = f"{format_time(min_time)}to{format_time(max_time)}"
+            # Numbered, as the boundaries of a batch may be decided when the
+            # tasks run (e.g. index 0 with mode "start")
+            lbc_family_name = f"part_{lbc_part}"
 
             super().__init__(
                 lbc_family_name,
