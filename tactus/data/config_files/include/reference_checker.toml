@@ -64,7 +64,7 @@
   server = "https://www.umr-cnrm.fr/davai/"
   experiment_name = "ttr-{counter}-{machine}@{user}"
   name_file = "@CASEDIR@/checks/ciboulai.cfg"
-  counter_file = "@SCRATCH@/@SYS_NAME@/ciboulai/counter"
+  counter_file = "@PERM@/tactus_ciboulai/counter"
   tries = 3
   sleep = 3
   timeout = 60
