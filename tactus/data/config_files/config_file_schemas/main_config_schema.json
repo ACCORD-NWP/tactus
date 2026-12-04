@@ -589,7 +589,7 @@
         "dadir": {
           "description": "Data assimilation specific work area.",
           "type": "string",
-          "default": "@CASEDIR@/da/@YYYY@/@MM@/@DD@/@HH@/@MEMBER_STR@"
+          "default": "@CASEDIR@/da/@ARCHIVE_TIMESTAMP@/@MEMBER_STR@"
         },
         "wrk": {
           "type": "string",
