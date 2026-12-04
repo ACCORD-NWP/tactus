@@ -16,8 +16,6 @@ canari_base:
     LVERTFE: true
     CVFE_ETAH: CHORDAL
     NVFE_TYPE: 3
-  NAMDYNA: {}
-  NAMDYNCORE: {}
   NAMRIP:
     CSTOP: h0
     TSTEP: ${cfg:domain.tstep,75}
@@ -29,19 +27,7 @@ canari_base:
     JPXTRO: 2000
   NAMGRIB:
     NCYCLE: 47
-  NAMOPH: {}
-  NAM_DISTRIBUTED_VECTORS: {}
-  # ELAM namelists — required by suect0_/suarg_ even if empty
-  NEMCT0: {}
-  NEMDIM: {}
-  NEMDYN: {}
-  NEMELBC0A: {}
-  NEMELBC0B: {}
-  NEMFPEZO: {}
-  NEMGEO: {}
-  NEMJK: {}
-  NEMVAR: {}
-  NEMWAVELET: {}
+
   # CANARI surface OI options
   NAM901:
     LSTOPHY: false
@@ -53,11 +39,9 @@ canari_base:
     NSTPOBER: 100
 
   # ---- CANARI surface OI analysis namelists ----
-  NACIETEO: {}
   NACOBS:
     OROLIM: 10000.
     ORODIF: 10000.
-  NACTAN: {}
   NACTEX:
     LAECDS: false
     LAECHK: false
@@ -151,7 +135,35 @@ canari_base:
   NAERAD:
     LSRTM: false
     NOZOCL: 0
-  # ---- aerosol / chemistry (empty, read by init) ----
+  
+  # ---- GFL tracers ----
+  NAMGFL:
+    YQ_NL%CNAME: HUMI.SPECIFI
+    YQ_NL%LGP: true
+    YQ_NL%LREQOUT: false
+    YQ_NL%LSP: false
+    YQ_NL%NREQIN: 1
+  
+
+  NAMPAR0:
+    NOUTPUT: 1
+    NPROC: ${cfg:submission.task_exceptions.Canari.NPROC,16}
+    NPRTRW: ${cfg:submission.task_exceptions.Canari.NPROC,16}
+    NPRGPNS: ${cfg:submission.task_exceptions.Canari.NPROC,16}
+    NPRGPEW: 1
+    NPRTRV: 1
+    MP_TYPE: 2
+    MBX_SIZE: 2048000000
+  NAMPAR1:
+    LSPLIT: false
+    NSTRIN: ${cfg:submission.task_exceptions.Canari.NPROC,16}
+    NSTROUT: ${cfg:submission.task_exceptions.Canari.NPROC,16}
+    NCOMBFLEN: 1800000
+    LSLONDEM: false
+    LEQ_REGIONS: false
+
+empty:
+# ---- aerosol / chemistry (empty, read by init) ----
   NAEAEM7: {}
   NAEAER: {}
   NAECOAPHY: {}
@@ -189,13 +201,6 @@ canari_base:
   NAMFPPHY: {}
   NAMFPSC2: {}
   NAMFPSC2_DEP: {}
-  # ---- GFL tracers ----
-  NAMGFL:
-    YQ_NL%CNAME: HUMI.SPECIFI
-    YQ_NL%LGP: true
-    YQ_NL%LREQOUT: false
-    YQ_NL%LSP: false
-    YQ_NL%NREQIN: 1
   # ---- gravity wave drag ----
   NAMGWD: {}
   NAMGWDIAG: {}
@@ -333,20 +338,20 @@ canari_base:
   NAM_PARAM_MFSHALLN: {}
   NAM_TURBN: {}
   NAPHLC: {}
-
-  NAMPAR0:
-    NOUTPUT: 1
-    NPROC: ${cfg:submission.task_exceptions.Canari.NPROC,16}
-    NPRTRW: ${cfg:submission.task_exceptions.Canari.NPROC,16}
-    NPRGPNS: ${cfg:submission.task_exceptions.Canari.NPROC,16}
-    NPRGPEW: 1
-    NPRTRV: 1
-    MP_TYPE: 2
-    MBX_SIZE: 2048000000
-  NAMPAR1:
-    LSPLIT: false
-    NSTRIN: ${cfg:submission.task_exceptions.Canari.NPROC,16}
-    NSTROUT: ${cfg:submission.task_exceptions.Canari.NPROC,16}
-    NCOMBFLEN: 1800000
-    LSLONDEM: false
-    LEQ_REGIONS: false
+  NAMOPH: {}
+  NAM_DISTRIBUTED_VECTORS: {}
+  # ELAM namelists — required by suect0_/suarg_ even if empty
+  NEMCT0: {}
+  NEMDIM: {}
+  NEMDYN: {}
+  NEMELBC0A: {}
+  NEMELBC0B: {}
+  NEMFPEZO: {}
+  NEMGEO: {}
+  NEMJK: {}
+  NEMVAR: {}
+  NEMWAVELET: {}
+  NAMDYNA: {}
+  NAMDYNCORE: {}
+  NACIETEO: {}
+  NACTAN: {}

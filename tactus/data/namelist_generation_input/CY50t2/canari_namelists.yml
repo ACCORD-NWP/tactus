@@ -19,7 +19,7 @@ canari_base:
     LAPRXPK: true
   NAMDYNA:
     LSLAG: true
-  NAMDYNCORE: {}
+
   NAMRIP:
     CSTOP: h0
     TSTEP: ${cfg:domain.tstep,75}
@@ -40,23 +40,13 @@ canari_base:
     JPXTRO: 2000
   NAMGRIB:
     NCYCLE: 47
-  NAMOPH: {}
-  NAM_DISTRIBUTED_VECTORS: {}
-  # ELAM namelists — required by suect0_/suarg_ even if empty
-  NEMCT0: {}
-  NEMDIM: {}
-  NEMDYN: {}
+
   NEMELBC0A:
     NBICOU: 0
     NBICOT: 0
     NBICOP: 0
     NECRIPL: 0
-  NEMELBC0B: {}
-  NEMFPEZO: {}
-  NEMGEO: {}
-  NEMJK: {}
-  NEMVAR: {}
-  NEMWAVELET: {}
+
   # CANARI surface OI options
   NAM901:
     LSTOPHY: false
@@ -68,11 +58,11 @@ canari_base:
     NSTPOBER: 100
 
   # ---- CANARI surface OI analysis namelists ----
-  NACIETEO: {}
+
   NACOBS:
     OROLIM: 10000.
     ORODIF: 10000.
-  NACTAN: {}
+
   NACTEX:
     LAECDS: false
     LAECHK: false
@@ -167,46 +157,11 @@ canari_base:
   NAERAD:
     LSRTM: false
     NOZOCL: 0
-  # ---- aerosol / chemistry (empty, read by init) ----
-  NAEAEM7: {}
-  NAEAER: {}
-  NAECOAPHY: {}
-  NAEPHLI: {}
-  NAEPHY: {}
-  NAERCLI: {}
-  NAETLDIAG: {}
-  NAEVOL: {}
-  NAIMPO: {}
-  # ---- dynamics (empty for conf 701) ----
-  NAMDYN: {}
-  NAMDYNA_STATIC: {}
-  NAMDIMO: {}
-  NAMDIM_TRAJ: {}
-  NAMDFI: {}
+
   NAMDPHY:
     LDIRCLSMOD: true   # take T2M directly from atm FA first guess (CLAEF1k style)
     NCSNEC: 1
-  NAMDVISI: {}
-  NAMDWET: {}
-  # ---- full-pos / output (must be present, empty for CANARI) ----
-  NAMFPC: {}
-  NAMFPD: {}
-  NAMFPDY2: {}
-  NAMFPDYF: {}
-  NAMFPDYH: {}
-  NAMFPDYI: {}
-  NAMFPDYP: {}
-  NAMFPDYS: {}
-  NAMFPDYT: {}
-  NAMFPDYV: {}
-  NAMFPF: {}
-  NAMFPG: {}
-  NAMFPIOS: {}
-  NAMFPMOVE: {}
-  NAMFPOBJ: {}
-  NAMFPPHY: {}
-  NAMFPSC2: {}
-  NAMFPSC2_DEP: {}
+ 
   # ---- GFL tracers ----
   NAMGFL:
     YQ_NL%CNAME: HUMI.SPECIFI
@@ -247,6 +202,122 @@ canari_base:
     YTKE_NL%LREQOUT: false
     YTKE_NL%LT1: true
     YTKE_NL%NREQIN: 0
+
+  NAMCOK:
+    RCT2SY: 3.9
+    RCH2SY: 2.5
+
+  NAMPARAR:
+    CMICRO: NONE
+
+  NAMPHMSE:
+    LPGDFWR: false
+  NAMPHY:
+    LNEBN: false
+    LVGSN: false
+    LO3ABC: false
+    LCONDWT: false
+    LAEROSEA: false
+    LAEROLAN: false
+    LAEROSOO: false
+    LAERODES: false
+  NAMPHY0:
+    USURIC: 0.175
+    USURICE: 0.5
+    USURICL: 1.
+    USURID: 0.1
+    EDK: 1.
+    EDD: 1.
+
+  NAMPHY2:
+    LRAFTUR: false
+    XMULAF: 0.
+  
+  NAMSFXCMP:
+    CFLDNAME(1): '????????????????'
+    NBBITS(1): 24
+  
+  # ---- AROME-specific (empty for conf 701) ----
+  NAM_CANAPE:
+    REF_A_H2: 100000.
+    REF_A_T2: 100000.
+    REF_S_H2: 0.1
+    REF_S_T2: 1.6
+    REF_S_SST: 0.8
+    REF_A_SST: 200000.
+
+
+  NAMPAR0:
+    NOUTPUT: 1
+    NPROC: ${cfg:submission.task_exceptions.Canari.NPROC,16}
+    NPRGPNS: ${cfg:submission.task_exceptions.Canari.NPROC,16}
+    NPRGPEW: 1
+    NPRTRW: ${cfg:submission.task_exceptions.Canari.NPROC,16}
+    NPRTRV: 1
+    MP_TYPE: 2
+    MBX_SIZE: 2048000000
+  NAMPAR1:
+    LSPLIT: false
+    NSTRIN: ${cfg:submission.task_exceptions.Canari.NPROC,16}
+    NSTROUT: ${cfg:submission.task_exceptions.Canari.NPROC,16}
+    NCOMBFLEN: 1800000
+    LSLONDEM: false
+    LEQ_REGIONS: false
+
+empty:
+  NAMDYNCORE: {}
+  NAMOPH: {}
+  NAM_DISTRIBUTED_VECTORS: {}
+  # ELAM namelists — required by suect0_/suarg_ even if empty
+  NEMCT0: {}
+  NEMDIM: {}
+  NEMDYN: {}
+  NACIETEO: {}
+  NEMELBC0B: {}
+  NEMFPEZO: {}
+  NEMGEO: {}
+  NEMJK: {}
+  NEMVAR: {}
+  NEMWAVELET: {}
+  NACTAN: {}
+  # ---- aerosol / chemistry (empty, read by init) ----
+  NAEAEM7: {}
+  NAEAER: {}
+  NAECOAPHY: {}
+  NAEPHLI: {}
+  NAEPHY: {}
+  NAERCLI: {}
+  NAETLDIAG: {}
+  NAEVOL: {}
+  NAIMPO: {}
+  # ---- dynamics (empty for conf 701) ----
+  NAMDYN: {}
+  NAMDYNA_STATIC: {}
+  NAMDIMO: {}
+  NAMDIM_TRAJ: {}
+  NAMDFI: {}
+  NAMPHY1: {}
+  NAMDVISI: {}
+  NAMDWET: {}
+  # ---- full-pos / output (must be present, empty for CANARI) ----
+  NAMFPC: {}
+  NAMFPD: {}
+  NAMFPDY2: {}
+  NAMFPDYF: {}
+  NAMFPDYH: {}
+  NAMFPDYI: {}
+  NAMFPDYP: {}
+  NAMFPDYS: {}
+  NAMFPDYT: {}
+  NAMFPDYV: {}
+  NAMFPF: {}
+  NAMFPG: {}
+  NAMFPIOS: {}
+  NAMFPMOVE: {}
+  NAMFPOBJ: {}
+  NAMFPPHY: {}
+  NAMFPSC2: {}
+  NAMFPSC2_DEP: {}
   # ---- gravity wave drag ----
   NAMGWD: {}
   NAMGWDIAG: {}
@@ -288,9 +359,6 @@ canari_base:
   NAMCLI: {}
   NAMCLOP15: {}
   NAMCLTC: {}
-  NAMCOK:
-    RCT2SY: 3.9
-    RCH2SY: 2.5
   NAMCOM: {}
   NAMCOMPO: {}
   NAMCOSJO: {}
@@ -322,32 +390,8 @@ canari_base:
   NAMNUDGLH: {}
   NAMOOPS: {}
   NAMOPTCMEM: {}
-  NAMPARAR:
-    CMICRO: NONE
   NAMPERTOBS: {}
   NAMPERTPAR: {}
-  NAMPHMSE:
-    LPGDFWR: false
-  NAMPHY:
-    LNEBN: false
-    LVGSN: false
-    LO3ABC: false
-    LCONDWT: false
-    LAEROSEA: false
-    LAEROLAN: false
-    LAEROSOO: false
-    LAERODES: false
-  NAMPHY0:
-    USURIC: 0.175
-    USURICE: 0.5
-    USURICL: 1.
-    USURID: 0.1
-    EDK: 1.
-    EDD: 1.
-  NAMPHY1: {}
-  NAMPHY2:
-    LRAFTUR: false
-    XMULAF: 0.
   NAMPHY3: {}
   NAMPHYDS: {}
   NAMPPC: {}
@@ -370,9 +414,6 @@ canari_base:
   NAMSCM: {}
   NAMSEKF: {}
   NAMSENS: {}
-  NAMSFXCMP:
-    CFLDNAME(1): '????????????????'
-    NBBITS(1): 24
   NAMSIMPHL: {}
   NAMSPNG: {}
   NAMSPP: {}
@@ -399,33 +440,8 @@ canari_base:
   NAMACV: {}
   NAMAERDET: {}
   NAMAERO: {}
-  # ---- AROME-specific (empty for conf 701) ----
-  NAM_CANAPE:
-    REF_A_H2: 100000.
-    REF_A_T2: 100000.
-    REF_S_H2: 0.1
-    REF_S_T2: 1.6
-    REF_S_SST: 0.8
-    REF_A_SST: 200000.
   NAM_NEBN: {}
   NAM_PARAM_ICEN: {}
   NAM_PARAM_MFSHALLN: {}
   NAM_TURBN: {}
   NAPHLC: {}
-
-  NAMPAR0:
-    NOUTPUT: 1
-    NPROC: ${cfg:submission.task_exceptions.Canari.NPROC,16}
-    NPRGPNS: ${cfg:submission.task_exceptions.Canari.NPROC,16}
-    NPRGPEW: 1
-    NPRTRW: ${cfg:submission.task_exceptions.Canari.NPROC,16}
-    NPRTRV: 1
-    MP_TYPE: 2
-    MBX_SIZE: 2048000000
-  NAMPAR1:
-    LSPLIT: false
-    NSTRIN: ${cfg:submission.task_exceptions.Canari.NPROC,16}
-    NSTROUT: ${cfg:submission.task_exceptions.Canari.NPROC,16}
-    NCOMBFLEN: 1800000
-    LSLONDEM: false
-    LEQ_REGIONS: false
