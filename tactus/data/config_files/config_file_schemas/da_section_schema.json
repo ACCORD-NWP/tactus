@@ -61,8 +61,13 @@
             "minItems": 1
           }
         },
+        "canari_halo": {
+          "description": "If true, BATOR also selects observations up to bator_canzone km outside the domain for CANARI (LVAR=.F.). Keep false: CANARI aborts on them ('IWRONG1 NE 0' in MKGLOBSTAB_MODEL).",
+          "type": "boolean",
+          "default": false
+        },
         "bator_canzone": {
-          "description": "?",
+          "description": "Distance (km) outside the domain up to which BATOR selects observations for CANARI (Z_CANZONE). Only used with canari_halo = true.",
           "type": "number",
           "default": 1500.0
         },
@@ -153,7 +158,7 @@
           "minItems": 1
         },
         "bator_redzone": {
-          "description": "?",
+          "description": "BATOR REDZONE (km): zone along the domain boundary where observations are rejected. Used by both the surface and upper-air chains.",
           "type": "number",
           "default": 50.0
         },
