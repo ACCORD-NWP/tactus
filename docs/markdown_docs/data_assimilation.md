@@ -49,8 +49,20 @@ The observations are set by the provider:
 |---|---|
 | `da.obs_provider` | `LACE`, `UWC`, `RMI`, `MF` or `MARS` |
 | `da.providers.<provider>.obstypes.<obs type>` | File names (`candidates`) and `format` of each observation type |
-| `da.surface.obs_types`, `da.upper_air.obs_types` | Observation types of each chain |
-| `da.<chain>.bator_window_len`, `bator_window_shift`, `bator_slot_len`, `bator_nbslot`, `nbpool` | Observation window and ODB settings |
+
+Each chain, `da.surface` and `da.upper_air`, has its own observation settings:
+
+| Parameter | Default (surface, upper air) | Description |
+|---|---|---|
+| `odbconverter` | `"Obsconvert"` | Binary used by ObsIngestion to convert the observations to ODB: `Obsconvert` or `Bator` (`<name>.x`) |
+| `obs_types` | `["synop"]`, all upper-air types | Observation types of the chain, one ObsIngestion task each |
+| `bator_window_len` | `"PT3H"` | Length of the observation window |
+| `bator_window_shift` | `"-PT90M"` | Start of the window relative to the basetime: the window is `[basetime + shift, basetime + shift + len]`, used by ObsPrep to select the files and by OdbMerge (`ficdate`) |
+| `bator_slot_len` | `"PT0H"` | Length of the time slots in the window (`BATOR_SLOT_LEN`), `PT0H` for a single slot |
+| `bator_nbslot` | `1` | Number of time slots in the window (`BATOR_NBSLOT`) |
+| `nbpool` | `16`, `128` | Number of ODB pools written by OdbMerge (`shuffle`), and the default `ODB_IO_GRPSIZE` |
+
+The ODB I/O can also be set with `da.odb_io_method` (default `4`), `da.odb_io_filesize` (MB, default `128`) and `da.odb_io_grpsize` (default `nbpool`).
 
 ## Running
 `modifications/da_oi_3dvar_test.toml` runs a cold start and one cycle with surface OI and 3D-Var:

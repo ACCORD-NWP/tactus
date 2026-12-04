@@ -34,7 +34,7 @@
           "default": true
         },
         "odbconverter": {
-          "description": "ODB converter method.",
+          "description": "Binary used by ObsIngestion to convert the observations to ODB: Obsconvert or Bator.",
           "type": "string",
           "default": "Odbconverter"
         },
@@ -47,7 +47,7 @@
           ]
         },
         "obs_types": {
-          "description": "List of observation types handled.",
+          "description": "Observation types of the chain, one ObsIngestion task each.",
           "type": "array",
           "default": [
             "synop"
@@ -72,30 +72,30 @@
           "default": 1500.0
         },
         "bator_window_len": {
-          "description": "Observation window length.",
+          "description": "Length of the observation window.",
           "type": "string",
           "default": "PT3H",
           "format": "duration"
         },
         "bator_window_shift": {
-          "description": "Shift of observation window.",
+          "description": "Start of the observation window relative to the basetime: the window is [basetime + shift, basetime + shift + length].",
           "type": "string",
           "default": "-PT90M",
           "format": "duration"
         },
         "bator_slot_len": {
-          "description": "?",
+          "description": "Length of the time slots in the observation window (BATOR_SLOT_LEN), PT0H for a single slot.",
           "type": "string",
           "default": "PT0H",
           "format": "duration"
         },
         "bator_nbslot": {
-          "description": "?",
+          "description": "Number of time slots in the observation window (BATOR_NBSLOT).",
           "type": "integer",
           "default": 1
         },
         "nbpool": {
-          "description": "Number of ODB pools.",
+          "description": "Number of ODB pools written by OdbMerge, and the default ODB_IO_GRPSIZE.",
           "type": "integer",
           "default": 16
         }
@@ -110,7 +110,7 @@
           "default": true
         },
         "odbconverter": {
-          "description": "ODB converter method.",
+          "description": "Binary used by ObsIngestion to convert the observations to ODB: Obsconvert or Bator.",
           "type": "string",
           "default": "Odbconverter"
         },
@@ -123,7 +123,7 @@
           ]
         },
         "obs_types": {
-          "description": "List of observation types handled.",
+          "description": "Observation types of the chain, one ObsIngestion task each.",
           "type": "array",
           "default": [
             "synop",
@@ -163,30 +163,30 @@
           "default": 50.0
         },
         "bator_window_len": {
-          "description": "Observation window length.",
+          "description": "Length of the observation window.",
           "type": "string",
           "default": "PT3H",
           "format": "duration"
         },
         "bator_window_shift": {
-          "description": "Shift of observation window.",
+          "description": "Start of the observation window relative to the basetime: the window is [basetime + shift, basetime + shift + length].",
           "type": "string",
           "default": "-PT90M",
           "format": "duration"
         },
         "bator_slot_len": {
-          "description": "?",
+          "description": "Length of the time slots in the observation window (BATOR_SLOT_LEN), PT0H for a single slot.",
           "type": "string",
           "default": "PT0H",
           "format": "duration"
         },
         "bator_nbslot": {
-          "description": "?",
+          "description": "Number of time slots in the observation window (BATOR_NBSLOT).",
           "type": "integer",
           "default": 1
         },
         "nbpool": {
-          "description": "Number of ODB pools.",
+          "description": "Number of ODB pools written by OdbMerge, and the default ODB_IO_GRPSIZE.",
           "type": "integer",
           "default": 128
         }
