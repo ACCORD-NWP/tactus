@@ -1111,6 +1111,7 @@ class CheckSummaryJson(CheckSummary):
             "items"
         ].append(content)
 
+
 class PublishToCiboulai:
     """Class to publish summary stack files to a Ciboulai server, like Davai."""
 
@@ -1221,7 +1222,7 @@ class PublishToCiboulai:
             True when a new experiment name was created
         """
         self._makedirs(os.path.dirname(self.name_file))
-        with FileLock(self.name_file, timeout=LOCK_TIMEOUT, check_interval=1):
+        with FileLock(self.name_file, timeout=60, check_interval=1):
             self.xpid = self._read_name_file()
             if self.xpid is not None:
                 return False
