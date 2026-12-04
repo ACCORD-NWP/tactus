@@ -19,6 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reference checker: output results to Ciboulai server [#294](
 https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
 
+### Changed
+
+- Reference checker: the `json` summary format is removed, the json analysis file
+  read by `tactus test` is now produced by the `ciboulai` summary (`analysis_file`).
+  A `format = "json"` summary in a case configuration must be removed.
+  [#294](https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
+
 ## [1.5.0] - 2026-11-10
 
 ### Added

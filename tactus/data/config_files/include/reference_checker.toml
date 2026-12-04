@@ -10,7 +10,7 @@
   ]
   create_summary = ["PrepRun"]
   analyze_summary = ["ReferenceCheck"]
-  summary_active = ["txt", "json", "ciboulai"]
+  summary_active = ["txt", "ciboulai"]
   suppress_exception = false
   label_suffix = "@MEMBER_STR@"
 
@@ -47,10 +47,6 @@
   tolerance = "-10"
   tool = "xtool"
 
-[reference_checker.summary.json]
-  file = "@CASEDIR@/checks/summary.json"
-  format = "json"
-
 [reference_checker.summary.txt]
   file = "@CASEDIR@/checks/summary.txt"
   format = "txt"
@@ -58,6 +54,7 @@
 [reference_checker.summary.ciboulai]
   file = "@CASEDIR@/checks/summaries_stack"
   format = "ciboulai"
+  analysis_file = "@CASEDIR@/checks/summary.json"
 
 [reference_checker.ciboulai]
   enabled = false

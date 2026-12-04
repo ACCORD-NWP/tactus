@@ -155,11 +155,15 @@
             "type": "string",
             "description": "Format of the summary file",
             "enum": [
-              "json",
               "txt",
               "ciboulai"
             ],
             "default": "txt"
+          },
+          "analysis_file": {
+            "type": "string",
+            "description": "For the ciboulai format: json file holding the results of all the tasks and their analysis",
+            "default": "@CASEDIR@/checks/summary.json"
           }
         }
       }

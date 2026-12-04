@@ -581,7 +581,7 @@ class CheckSummary:
         """Creation of a CheckSummary.
 
         Args:
-           fileformat: the format of the summary file (e.g. "txt", "json", "ciboulai")
+           fileformat: the format of the summary file (e.g. "txt", "ciboulai")
            filename: the pattern defining the name of the summary file
         """
         self.fileformat = fileformat
@@ -612,13 +612,16 @@ class CheckSummary:
                 continue
             file_format = summaries[summary]["format"]
             file_name = summaries[summary]["file"]
-            if file_format == "json":
-                summary_list.append(CheckSummaryJson(file_format, file_name))
-            elif file_format == "txt":
+            if file_format == "txt":
                 summary_list.append(CheckSummaryTxt(file_format, file_name))
             elif file_format == "ciboulai":
                 summary_list.append(
-                    CheckSummaryCiboulai(file_format, file_name, config.get("ciboulai"))
+                    CheckSummaryCiboulai(
+                        file_format,
+                        file_name,
+                        config.get("ciboulai"),
+                        summaries[summary].get("analysis_file"),
+                    )
                 )
             else:
                 logger.warning(
@@ -691,6 +694,46 @@ class CheckSummaryAnalysis:
     def total_count(self):
         """Retern total number of files tested and missing."""
         return self.error_count + self.success_count + self.missing_count
+
+    @staticmethod
+    def from_tasks(tasks, check) -> CheckSummaryAnalysis:
+        """Build the analysis of the results of a summary.
+
+        Args:
+            tasks: the results, {task: {rule: {..., "items": [...]}}}, items
+                holding either a 'result' or a 'warning'
+            check: boolean indicating if the check was performed
+
+        Returns:
+            the CheckSummaryAnalysis counting the results of all the items
+        """
+        analysis = CheckSummaryAnalysis(check)
+        for rules in tasks.values():
+            for rule in rules.values():
+                for item in rule.get("items", []):
+                    if "result" in item:
+                        if check:
+                            if "SUCCESS" not in item["result"]:
+                                analysis.increment_error_count()
+                            else:
+                                analysis.increment_success_count()
+                    elif "warning" in item and "No file found" in item["warning"]:
+                        analysis.increment_missing_count()
+                    if item.get("generate_file", "N/A") != "N/A":
+                        analysis.increment_generated_count()
+        return analysis
+
+    def to_dict(self):
+        """Return the analysis section of a json summary."""
+        return {
+            "generated_count": self.generated_count,
+            "success_count": self.success_count,
+            "error_count": self.error_count,
+            "missing_count": self.missing_count,
+            "total_count": self.total_count(),
+            "success": self.success(),
+            "result": self.message(),
+        }
 
     def message(self):
         """Return a summary message."""
@@ -792,7 +835,7 @@ class CheckSummaryTxt(CheckSummary):
         """Creation of a CheckSummaryTxt object.
 
         Args:
-           fileformat: the format of the summary file (e.g. "txt", "json", "ciboulai")
+           fileformat: the format of the summary file (e.g. "txt", "ciboulai")
            filename: the pattern defining the name of the summary file
         """
         CheckSummary.__init__(self, fileformat, filename)
@@ -919,197 +962,6 @@ class CheckSummaryTxt(CheckSummary):
                 if clean_line.startswith("Task: ReferenceChecker"):
                     return True
         return False
-
-
-class CheckSummaryJson(CheckSummary):
-    """Class to generate summary File in txt format."""
-
-    def __init__(self, fileformat, filename):
-        """Creation of a CheckSummaryJson.
-
-        Args:
-           fileformat: the format of the summary file (e.g. "txt", "json", "ciboulai")
-           filename: the pattern defining the name of the summary file
-        """
-        CheckSummary.__init__(self, fileformat, filename)
-        self.version = "1.0.0"
-
-    def create(self):
-        """Create a summary file with header."""
-        complete_dict = {}
-        complete_dict["header"] = self._header_to_dict()
-        complete_dict["tasks"] = {}
-        complete_dict["tasks"]["Prep"] = {}
-        complete_dict["tasks"]["Prep"]["Create"] = {}
-        complete_dict["tasks"]["Prep"]["Create"]["description"] = (
-            f"Creation of {self.fullpath}"
-        )
-        with (
-            FileLock(self.fullpath, delete_existing=True),
-            open(self.fullpath, mode="w", encoding="utf8") as outfile,
-        ):
-            json.dump(complete_dict, outfile, indent=True)
-            outfile.write("\n")
-
-    def append(self, check_definitions: list[CheckDefinition]):
-        """Write the summary file to disk in the json format.
-
-        Args:
-            check_definitions: the input list of check definitions
-
-        Raises:
-            FileNotFoundError: First call CheckSummaryJson.create to generate
-        """
-        if not os.path.exists(self.fullpath):
-            raise FileNotFoundError(
-                f"First call CheckSummaryJson.create to generate {self.fullpath}"
-            )
-
-        complete_dict = {}
-
-        if check_definitions:
-            results_dict = {}
-            for check_definition in check_definitions:
-                for item in check_definition.items:
-                    CheckSummaryJson._to_dict(results_dict, check_definition, item)
-                if len(check_definition.items) == 0:
-                    CheckSummaryJson._to_dict(results_dict, check_definition)
-            complete_dict["tasks"] = results_dict
-
-        lines = json.dumps(complete_dict, indent=True)
-        with FileLock(self.fullpath):
-            if os.path.exists(self.fullpath):
-                # Avoid to re-read the full summary.
-                # We make the assumption that the json file ends with a list of tasks
-                # and remove the closing braces to append new tasks
-                with open(self.fullpath, "rb+") as f:
-                    f.seek(-6, os.SEEK_END)
-                    f.truncate()
-                # To merge correctly into existing "tasks" section, remove
-                # the first line and add a comma
-                header_length = len("""{\n "tasks": { """)
-                lines = f",\n{lines[header_length:]}"
-            with open(self.fullpath, "a") as outfile:
-                outfile.write(lines)
-                outfile.write("\n")
-        logger.info(f"Appended results to reference checking summary: {self.fullpath}")
-
-    def _header_to_dict(self):
-        header_dict = {}
-        header_dict["header"] = {}
-        header_dict["header"]["version"] = self.version
-        header_dict["header"]["git_info"] = get_git_info()
-
-        return header_dict
-
-    def compute_and_append_analysis(self, check):
-        """Perform an analysis of the json summary and append it at the end."""
-        analysis = CheckSummaryAnalysis(check)
-        data = {}
-        with FileLock(self.fullpath):
-            with open(self.fullpath, "r") as file:
-                data = json.load(file)
-            if "analysis" in data:
-                analysis.append_error_message(
-                    f"Summary analysis already present in {self.fullpath}."
-                )
-                return analysis
-            for task in data["tasks"]:
-                for rule in data["tasks"][task]:
-                    if "items" in data["tasks"][task][rule]:
-                        for item in data["tasks"][task][rule]["items"]:
-                            if "result" in item:
-                                result = item["result"]
-                                if check:
-                                    if "SUCCESS" not in result:
-                                        analysis.increment_error_count()
-                                    else:
-                                        analysis.increment_success_count()
-                            elif "warning" in item:
-                                result = item["warning"]
-                                if "No file found" in result:
-                                    analysis.increment_missing_count()
-                            if "generate_file" in item:
-                                generated = item["generate_file"]
-                                if generated != "N/A":
-                                    analysis.increment_generated_count()
-
-            analysis_dict = {}
-            analysis_dict["generated_count"] = analysis.generated_count
-            analysis_dict["success_count"] = analysis.success_count
-            analysis_dict["error_count"] = analysis.error_count
-            analysis_dict["missing_count"] = analysis.missing_count
-            analysis_dict["total_count"] = analysis.total_count()
-            analysis_dict["success"] = analysis.success()
-            analysis_dict["result"] = analysis.message()
-
-            # Since we had to parse the json to perform the analysis,
-            # We just append the analysis to data, and rewrite the complete summary
-
-            data["analysis"] = analysis_dict
-            with open(self.fullpath, mode="w", encoding="utf8") as outfile:
-                json.dump(data, outfile, indent=True)
-                outfile.write("\n")
-        return analysis
-
-    def contains_summary_analysis(self):
-        """Return True if the summary file contains an analysis."""
-        with FileLock(self.fullpath), open(self.fullpath, "r") as file:
-            data = json.load(file)
-            if "analysis" in data:
-                return True
-        return False
-
-    @staticmethod
-    def _to_dict(summary_dict, check_definition: CheckDefinition, item: CheckItem = None):
-        """Append the SummaryItem to an existing dictionary.
-
-        Args:
-            summary_dict: the JSON file (needs to be already opened)
-            check_definition: the check definition being processed
-            item: the check item being processed
-        """
-        if check_definition.uniquename not in summary_dict:
-            summary_dict[check_definition.uniquename] = {}
-
-        if check_definition.rulename not in summary_dict[check_definition.uniquename]:
-            summary_dict[check_definition.uniquename][check_definition.rulename] = {}
-
-            summary_dict[check_definition.uniquename][check_definition.rulename][
-                "rule"
-            ] = check_definition.rulename
-            summary_dict[check_definition.uniquename][check_definition.rulename][
-                "method"
-            ] = check_definition.method
-
-            summary_dict[check_definition.uniquename][check_definition.rulename][
-                "task"
-            ] = check_definition.taskname
-
-            summary_dict[check_definition.uniquename][check_definition.rulename][
-                "tool"
-            ] = check_definition.tool
-            summary_dict[check_definition.uniquename][check_definition.rulename][
-                "items"
-            ] = []
-
-        if item:
-            content = {
-                "test_file": item.test_file,
-                "reference_file": item.reference_file,
-                "generate_file": item.generate_file,
-                "result": item.result,
-                "result_file": item.result_file,
-            }
-        else:
-            content = {
-                "warning": f"No file found using {check_definition.files_pattern}"
-                + f" at {check_definition.inpath}\n"
-            }
-
-        summary_dict[check_definition.uniquename][check_definition.rulename][
-            "items"
-        ].append(content)
 
 
 # Timeout in seconds when waiting for the lock of a Ciboulai name or counter file
@@ -1427,7 +1279,13 @@ class CheckSummaryCiboulai(CheckSummary):
     checked task. When a [reference_checker.ciboulai] section is configured and enabled,
     the files of the stack are also published to the Ciboulai server, see
     PublishToCiboulai.
+
+    The analysis gathers the details of all the consistency files of the stack
+    into one json analysis file: {"header", "tasks", "analysis"}.
     """
+
+    VERSION = "1.0.0"
+    DEFAULT_ANALYSIS_FILE = "@CASEDIR@/checks/summary.json"
 
     STATUS_ENDED = {
         "symbol": "E",
@@ -1451,17 +1309,21 @@ class CheckSummaryCiboulai(CheckSummary):
         " in the same experiment",
     }
 
-    def __init__(self, fileformat, filename, ciboulai_config=None):
+    def __init__(self, fileformat, filename, ciboulai_config=None, analysis_file=None):
         """Creation of a CheckSummaryCiboulai.
 
         Args:
-           fileformat: the format of the summary file (e.g. "txt", "json", "ciboulai")
+           fileformat: the format of the summary file (e.g. "txt", "ciboulai")
            filename: the pattern defining the summary stack directory
            ciboulai_config: the [reference_checker.ciboulai] configuration,
                when present and enabled the files are also published to the
                Ciboulai server
+           analysis_file: the pattern defining the analysis file
+               (Default: @CASEDIR@/checks/summary.json)
         """
         CheckSummary.__init__(self, fileformat, filename)
+        self.analysis_file = analysis_file or self.DEFAULT_ANALYSIS_FILE
+        self.analysis_path = None
         self.rundir = None
         self.unix_group = None
         self.ciboulai_config = ciboulai_config
@@ -1475,6 +1337,7 @@ class CheckSummaryCiboulai(CheckSummary):
         """
         if not self.fullpath:
             self.fullpath = platform.substitute(self.filename)
+            self.analysis_path = platform.substitute(self.analysis_file)
             self.rundir = platform.get_system_value("wrk") or os.getcwd()
             self.unix_group = platform.get_platform_value("unix_group")
             if self.ciboulai_config is not None and bool(
@@ -1485,15 +1348,22 @@ class CheckSummaryCiboulai(CheckSummary):
                 )
 
     def create(self):
-        """Create the summary stack directory, and initialise the experiment."""
+        """Create the summary stack directory, and initialise the experiment.
+
+        The analysis file is initialised without analysis: the case is running.
+        """
         self._ensure_dir()
+        self._write_analysis_placeholder()
         self._best_effort(lambda publisher: publisher.ensure_experiment(reset=True))
 
     def delete(self):
-        """Delete the summary stack directory and all the files it contains."""
+        """Delete the summary stack directory and the analysis file."""
         if os.path.isdir(self.fullpath):
             logger.info(f"Delete reference checker summary: {self.fullpath}")
             shutil.rmtree(self.fullpath)
+        if self.analysis_path and os.path.exists(self.analysis_path):
+            logger.info(f"Delete reference checker analysis: {self.analysis_path}")
+            os.remove(self.analysis_path)
 
     def append(self, check_definitions: list[CheckDefinition]):
         """Write one pair of summary files per task contained in the definitions.
@@ -1502,6 +1372,9 @@ class CheckSummaryCiboulai(CheckSummary):
             check_definitions: the input list of check definitions
         """
         self._ensure_dir()
+        if self._analysis_is_stale():
+            # new results make a previous analysis obsolete
+            self._write_analysis_placeholder()
 
         tasks: dict[str, list[CheckDefinition]] = {}
         for check_definition in check_definitions:
@@ -1511,8 +1384,10 @@ class CheckSummaryCiboulai(CheckSummary):
         for stem, definitions in tasks.items():
             itself = self._itself_to_dict(definitions)
             consistency = self._consistency_to_dict(definitions)
-            self._write(f"{stem}.itself.json", itself)
-            self._write(f"{stem}.consistency.json", consistency)
+            self._write(os.path.join(self.fullpath, f"{stem}.itself.json"), itself)
+            self._write(
+                os.path.join(self.fullpath, f"{stem}.consistency.json"), consistency
+            )
             self._best_effort(
                 lambda publisher, stem=stem, itself=itself, consistency=consistency: (
                     self._publish_task(publisher, stem, itself, consistency)
@@ -1524,7 +1399,10 @@ class CheckSummaryCiboulai(CheckSummary):
         )
 
     def compute_and_append_analysis(self, check):
-        """Analyze the consistency files of the stack directory.
+        """Analyze the consistency files and write the analysis file.
+
+        The details of all the consistency files are gathered into the 'tasks'
+        section of the analysis file, followed by the 'analysis' section.
 
         Args:
             check: boolean indicating if the check was performed
@@ -1532,27 +1410,37 @@ class CheckSummaryCiboulai(CheckSummary):
         Returns:
             A CheckSummaryAnalysis built from the consistency files
         """
-        analysis = CheckSummaryAnalysis(check)
         if not os.path.isdir(self.fullpath):
+            analysis = CheckSummaryAnalysis(check)
             analysis.append_error_message(f"No Ciboulai summary found in {self.fullpath}")
             return analysis
 
+        tasks = {}
+        verdicts = []
         for filename in sorted(os.listdir(self.fullpath)):
             if not filename.endswith(".consistency.json"):
                 continue
             with open(
                 os.path.join(self.fullpath, filename), "r", encoding="utf8"
             ) as file:
-                status = json.load(file).get("comparisonStatus", {})
-            symbol = status.get("symbol")
-            text = status.get("text", "")
-            if check and symbol == "OK":
-                analysis.increment_success_count()
-            elif check and symbol != "0":
-                analysis.increment_error_count()
-            if "No file found" in text:
-                analysis.increment_missing_count()
+                consistency = json.load(file)
+            if "details" in consistency:
+                tasks.update(consistency["details"])
+            else:
+                verdicts.append(consistency.get("comparisonStatus", {}))
 
+        analysis = CheckSummaryAnalysis.from_tasks(tasks, check)
+        for status in verdicts:
+            # consistency file without details: count its verdict only
+            self._count_verdict(analysis, status, check)
+
+        content = {
+            "header": self._header_to_dict(),
+            "tasks": tasks,
+            "analysis": analysis.to_dict(),
+        }
+        self._write(self.analysis_path, content)
+        logger.info(f"Reference checking analysis written to: {self.analysis_path}")
         return analysis
 
     def contains_summary_analysis(self):
@@ -1593,19 +1481,54 @@ class CheckSummaryCiboulai(CheckSummary):
             )
             self.publisher = None
 
-    def _ensure_dir(self):
-        """Create the summary stack directory if it does not exist yet."""
-        if not os.path.exists(self.fullpath):
-            tactusmakedirs(self.fullpath, unixgroup=self.unix_group)
-
-    def _write(self, filename, content):
-        """Write a JSON file of the stack directory atomically.
+    @staticmethod
+    def _count_verdict(analysis, status, check):
+        """Count the verdict of a consistency file in an analysis.
 
         Args:
-            filename: name of the file to write, relative to the stack directory
+            analysis: the CheckSummaryAnalysis to update
+            status: the comparisonStatus section of the consistency file
+            check: boolean indicating if the check was performed
+        """
+        symbol = status.get("symbol")
+        if check and symbol == "OK":
+            analysis.increment_success_count()
+        elif check and symbol != "0":
+            analysis.increment_error_count()
+        if "No file found" in status.get("text", ""):
+            analysis.increment_missing_count()
+
+    def _header_to_dict(self):
+        """Return the header section of the analysis file."""
+        return {"version": self.VERSION, "git_info": get_git_info()}
+
+    def _write_analysis_placeholder(self):
+        """Write the analysis file without analysis, while the case is running."""
+        self._write(self.analysis_path, {"header": self._header_to_dict(), "tasks": {}})
+
+    def _analysis_is_stale(self):
+        """Return True when the analysis file is missing or holds an analysis."""
+        if not os.path.exists(self.analysis_path):
+            return True
+        try:
+            with open(self.analysis_path, "r", encoding="utf8") as file:
+                return "analysis" in json.load(file)
+        except ValueError:
+            return True
+
+    def _ensure_dir(self):
+        """Create the summary stack and analysis directories if missing."""
+        for directory in (self.fullpath, os.path.dirname(self.analysis_path)):
+            if directory and not os.path.exists(directory):
+                tactusmakedirs(directory, unixgroup=self.unix_group)
+
+    def _write(self, filepath, content):
+        """Write a JSON file atomically.
+
+        Args:
+            filepath: path of the file to write
             content: dictionary to serialize
         """
-        filepath = os.path.join(self.fullpath, filename)
         tmppath = f"{filepath}.{os.getpid()}.tmp"
         with open(tmppath, mode="w", encoding="utf8") as outfile:
             json.dump(content, outfile, indent=2, sort_keys=True)
@@ -1683,7 +1606,65 @@ class CheckSummaryCiboulai(CheckSummary):
         if warnings and status["symbol"] != "0":
             status["text"] = f"{status['text']} ({'; '.join(warnings)})"
 
-        return {"comparisonStatus": status}
+        details = {}
+        for definition in definitions:
+            for item in definition.items:
+                CheckSummaryCiboulai._to_dict(details, definition, item)
+            if len(definition.items) == 0:
+                CheckSummaryCiboulai._to_dict(details, definition)
+
+        return {"comparisonStatus": status, "details": details}
+
+    @staticmethod
+    def _to_dict(summary_dict, check_definition: CheckDefinition, item: CheckItem = None):
+        """Append the SummaryItem to an existing dictionary.
+
+        Args:
+            summary_dict: the dictionary to complete, {task: {rule: {...}}}
+            check_definition: the check definition being processed
+            item: the check item being processed
+        """
+        if check_definition.uniquename not in summary_dict:
+            summary_dict[check_definition.uniquename] = {}
+
+        if check_definition.rulename not in summary_dict[check_definition.uniquename]:
+            summary_dict[check_definition.uniquename][check_definition.rulename] = {}
+
+            summary_dict[check_definition.uniquename][check_definition.rulename][
+                "rule"
+            ] = check_definition.rulename
+            summary_dict[check_definition.uniquename][check_definition.rulename][
+                "method"
+            ] = check_definition.method
+
+            summary_dict[check_definition.uniquename][check_definition.rulename][
+                "task"
+            ] = check_definition.taskname
+
+            summary_dict[check_definition.uniquename][check_definition.rulename][
+                "tool"
+            ] = check_definition.tool
+            summary_dict[check_definition.uniquename][check_definition.rulename][
+                "items"
+            ] = []
+
+        if item:
+            content = {
+                "test_file": item.test_file,
+                "reference_file": item.reference_file,
+                "generate_file": item.generate_file,
+                "result": item.result,
+                "result_file": item.result_file,
+            }
+        else:
+            content = {
+                "warning": f"No file found using {check_definition.files_pattern}"
+                + f" at {check_definition.inpath}\n"
+            }
+
+        summary_dict[check_definition.uniquename][check_definition.rulename][
+            "items"
+        ].append(content)
 
 
 class ReferenceCheckManager:

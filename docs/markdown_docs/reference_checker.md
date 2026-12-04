@@ -33,7 +33,8 @@ The following comparison tools are available:
 - NormsChecker (from DAVAI), to compare norms results in NODE files
 - xtool (from gl) to compare fields store in GRIB and FA format
 
-The available formats for the summary files are `json`, `txt` or `ciboulai`.
+The available formats for the summary files are `txt` or `ciboulai`. The
+`ciboulai` format also writes the json analysis file read by `tactus test`.
 
 ## Reference checker configuration
 
@@ -109,12 +110,12 @@ The `result_folder` will contain the `.diff` files containing the detailed resul
 
 Summary files are defined as summary in `[reference_checker.summary.{SummaryName}]` where `SummaryName` is the name of the reference summary.
 
-For instance, the following code defines the `MainSummary`, that will be written in `json` format:
+For instance, the following code defines the `MainSummary`, that will be written in `txt` format:
 
 ```toml
 [reference_checker.summary.MainSummary]
-  file = "@CASEDIR@/checks/summary.json"
-  format = "json"
+  file = "@CASEDIR@/checks/summary.txt"
+  format = "txt"
 ```
 
 The summary file will be stored in the path defined in the `file` configuration field.
@@ -146,9 +147,9 @@ By default, the [`reference check`] will raise an exception in the task mentionn
 
 The `ciboulai` format produces files in the `summaries_stack` directory
 layout of the Ciboulai server (as written by the davai mtool client).
-Contrary to the `json` and `txt` formats, it does not write a single
-aggregate file: the `file` field defines a *directory*, and each checked
-task writes one pair of files there:
+Contrary to the `txt` format, it does not write a single aggregate file: the
+`file` field defines a *directory*, and each checked task writes one pair of
+files there:
 
 - `<task>.<suffix>.itself.json`: run status of the task (`Context`, `Status`,
   `Updated`, and a `Listing` section pointing at the `.diff` result files).
@@ -159,6 +160,11 @@ task writes one pair of files there:
   - symbol `0` when there was nothing to compare (no file found, or check
     disabled during a reference generation)
 
+  and a `details` section with the results of every compared file, grouped by
+  task and rule (`rule`, `method`, `task`, `tool` and the `items`, each with
+  `test_file`, `reference_file`, `generate_file`, `result` and `result_file`,
+  or a `warning` when no file was found).
+
 ```toml
 [reference_checker]
   summary_active = ["MainSummary", "CiboulaiSummary"]
@@ -166,12 +172,29 @@ task writes one pair of files there:
 [reference_checker.summary.CiboulaiSummary]
   file = "@CASEDIR@/checks/summaries_stack"
   format = "ciboulai"
+  analysis_file = "@CASEDIR@/checks/summary.json"
 ```
 
 The files are (re)written by the task performing the checks, each time results
-are appended to the other summaries. The analysis performed in the
-`analyze_summary` task is based on the consistency files: `OK` counts as a
-success, `IC` as an error and `0` as a missing file.
+are appended to the other summaries.
+
+### Analysis file
+
+The analysis performed in the `analyze_summary` task gathers the `details` of
+all the consistency files of the stack into the json file defined by
+`analysis_file` (default `@CASEDIR@/checks/summary.json`). This file is read by
+`tactus test` to report the result of each case. It contains:
+
+- `header`: the summary version and the git information of tactus
+- `tasks`: the `details` of all the tasks, `{task: {rule: {...}}}`
+- `analysis`: the counts of the files compared, `success_count`,
+  `error_count`, `missing_count` (rules without any file found),
+  `generated_count` (references generated), `total_count`, and the verdict
+  `success` and `result` (e.g. `SUCCESS - 0 error(s), 12 success(es), 0 missing(s)`)
+
+The analysis file is created without `analysis` by the `create_summary` task, so
+that the case is reported as running. When a task appends new results after an
+analysis, the analysis is removed until the `analyze_summary` task runs again.
 
 ### Publishing the summaries to the Ciboulai server
 

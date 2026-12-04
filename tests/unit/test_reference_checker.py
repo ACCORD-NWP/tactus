@@ -17,7 +17,6 @@ from tactus.reference_checker import (
     CheckSummary,
     CheckSummaryAnalysis,
     CheckSummaryCiboulai,
-    CheckSummaryJson,
     CheckSummaryTxt,
     NamelistChecker,
     NormsChecker,
@@ -560,32 +559,44 @@ class TestCheckSummary:
     def test_check_summary_create_summary_list(self, basic_config):
         """Test create_summary_list static method."""
         summaries = CheckSummary.create_summary_list(basic_config["reference_checker"])
-        assert len(summaries) == 3
-        assert isinstance(summaries[1], CheckSummaryJson)
-        assert summaries[1].fileformat == "json"
-        assert summaries[1].filename == "@CASEDIR@/checks/summary.json"
-
+        assert len(summaries) == 2
         assert isinstance(summaries[0], CheckSummaryTxt)
         assert summaries[0].fileformat == "txt"
         assert summaries[0].filename == "@CASEDIR@/checks/summary.txt"
 
         # the default configuration writes the ciboulai stack, without publishing
-        assert isinstance(summaries[2], CheckSummaryCiboulai)
-        assert summaries[2].fileformat == "ciboulai"
-        assert summaries[2].filename == "@CASEDIR@/checks/summaries_stack"
-        assert summaries[2].ciboulai_config["enabled"] is False
+        assert isinstance(summaries[1], CheckSummaryCiboulai)
+        assert summaries[1].fileformat == "ciboulai"
+        assert summaries[1].filename == "@CASEDIR@/checks/summaries_stack"
+        assert summaries[1].analysis_file == "@CASEDIR@/checks/summary.json"
+        assert summaries[1].ciboulai_config["enabled"] is False
 
     def test_check_summary_create_summary_list_unknown_name(self, basic_config):
         """Test that an undefined summary name is skipped with a warning."""
         config = basic_config.copy(
             update={
                 "reference_checker": {
-                    "summary_active": ["txt", "not_defined", "json"],
+                    "summary_active": ["txt", "not_defined", "ciboulai"],
                 }
             }
         )
         summaries = CheckSummary.create_summary_list(config["reference_checker"])
-        assert [summary.fileformat for summary in summaries] == ["txt", "json"]
+        assert [summary.fileformat for summary in summaries] == ["txt", "ciboulai"]
+
+    def test_check_summary_create_summary_list_json_is_unknown(self):
+        """Test that the removed json format is skipped with a warning.
+
+        The configuration schema rejects it, this covers unvalidated configurations.
+        """
+        config = {
+            "summary": {
+                "txt": {"file": "summary.txt", "format": "txt"},
+                "oldjson": {"file": "summary.json", "format": "json"},
+            },
+            "summary_active": ["txt", "oldjson"],
+        }
+        summaries = CheckSummary.create_summary_list(config)
+        assert [summary.fileformat for summary in summaries] == ["txt"]
 
 
 def make_ciboulai_definition(taskname, rulename, results, empty=False):
@@ -641,7 +652,11 @@ class TestCheckSummaryCiboulai:
     def ciboulai_summary(self, basic_config, tmp_path):
         """A CheckSummaryCiboulai initialized on a temporary stack directory."""
         fmanager = FileManager(basic_config)
-        summary = CheckSummaryCiboulai("ciboulai", str(tmp_path / "summaries_stack"))
+        summary = CheckSummaryCiboulai(
+            "ciboulai",
+            str(tmp_path / "summaries_stack"),
+            analysis_file=str(tmp_path / "summary.json"),
+        )
         summary.init_full_path(fmanager.platform)
         summary.create()
         return summary
@@ -654,26 +669,30 @@ class TestCheckSummaryCiboulai:
         config = config.copy(
             update={
                 "reference_checker": {
-                    "summary_active": ["uttxt", "utjson", "utciboulai"],
+                    "summary_active": ["uttxt", "utciboulai"],
                 }
             }
         )
         summaries = CheckSummary.create_summary_list(config["reference_checker"])
-        assert len(summaries) == 3
-        assert isinstance(summaries[2], CheckSummaryCiboulai)
-        assert summaries[2].fileformat == "ciboulai"
-        assert summaries[2].filename == "@WRK@/checks/summaries_stack"
+        assert len(summaries) == 2
+        assert isinstance(summaries[1], CheckSummaryCiboulai)
+        assert summaries[1].fileformat == "ciboulai"
+        assert summaries[1].filename == "@WRK@/checks/summaries_stack"
+        assert summaries[1].analysis_file == "@WRK@/checks/summary.json"
         # the ciboulai section of the configuration is passed to the ciboulai summary
-        assert summaries[2].ciboulai_config is not None
-        assert summaries[2].ciboulai_config["enabled"] is False
+        assert summaries[1].ciboulai_config is not None
+        assert summaries[1].ciboulai_config["enabled"] is False
 
     def test_init_full_path(self, basic_config):
         """Test the path resolution of the stack directory."""
         fmanager = FileManager(basic_config)
         wrk = fmanager.platform.get_system_value("wrk")
-        summary = CheckSummaryCiboulai("ciboulai", "@WRK@/checks/summaries_stack")
+        summary = CheckSummaryCiboulai(
+            "ciboulai", "@WRK@/checks/summaries_stack", None, "@WRK@/checks/an.json"
+        )
         summary.init_full_path(fmanager.platform)
         assert summary.fullpath == os.path.join(wrk, "checks/summaries_stack")
+        assert summary.analysis_path == os.path.join(wrk, "checks/an.json")
         assert summary.rundir == wrk
 
     def test_append_success_writes_both_files(self, ciboulai_summary, tmp_path):
@@ -696,8 +715,27 @@ class TestCheckSummaryCiboulai:
         assert itself["Listing"] == {"Task listing uri(s)": [str(result_file)]}
 
         consistency = self._load(ciboulai_summary, "Forecast.0001.consistency.json")
-        assert set(consistency) == {"comparisonStatus"}
+        assert set(consistency) == {"comparisonStatus", "details"}
         assert consistency["comparisonStatus"]["symbol"] == "OK"
+        assert consistency["details"] == {
+            "Forecast.0001": {
+                "utlog": {
+                    "rule": "utlog",
+                    "method": "utMethod",
+                    "task": "Forecast",
+                    "tool": "",
+                    "items": [
+                        {
+                            "test_file": "/test/file0",
+                            "reference_file": "/ref/file0",
+                            "generate_file": "N/A",
+                            "result": "SUCCESS - Files are bit identical",
+                            "result_file": str(result_file),
+                        }
+                    ],
+                }
+            }
+        }
 
     def test_append_failure_is_inconsistent(self, ciboulai_summary):
         """Test that a failed comparison produces the IC verdict."""
@@ -719,6 +757,8 @@ class TestCheckSummaryCiboulai:
         status = consistency["comparisonStatus"]
         assert status["symbol"] == "0"
         assert status["text"] == "No file found using PATTERN* at /some/inpath"
+        items = consistency["details"]["Forecast.0001"]["utlog"]["items"]
+        assert items == [{"warning": "No file found using PATTERN* at /some/inpath\n"}]
 
     def test_append_generate_only_is_no_ref(self, ciboulai_summary):
         """Test that unperformed comparisons (result N/A) produce the 0 verdict."""
@@ -764,16 +804,98 @@ class TestCheckSummaryCiboulai:
         assert analysis.error_count == 0
         assert analysis.success()
 
+    def test_analysis_counts_every_file(self, ciboulai_summary):
+        """Test that the analysis counts the files, not the tasks."""
+        ciboulai_summary.append([
+            make_ciboulai_definition(
+                "Forecast", "utlog", ["SUCCESS - identical", "SUCCESS - identical"]
+            ),
+            make_ciboulai_definition("Forecast", "uthistory", [], empty=True),
+            make_ciboulai_definition(
+                "Interpol", "uthistory", ["SUCCESS - identical", "FAILURE - differ"]
+            ),
+        ])
+        analysis = ciboulai_summary.compute_and_append_analysis(True)
+        assert analysis.success_count == 3
+        assert analysis.error_count == 1
+        assert analysis.missing_count == 1
+        assert analysis.total_count() == 5
+
+    def test_analysis_file_content(self, ciboulai_summary):
+        """Test the header, tasks and analysis sections of the analysis file."""
+        forecast = make_ciboulai_definition("Forecast", "utlog", ["SUCCESS - identical"])
+        forecast.items[0].generate_file = "/gen/file0"
+        ciboulai_summary.append([forecast])
+        ciboulai_summary.append([
+            make_ciboulai_definition("Interpol", "uthistory", ["FAILURE - differ"])
+        ])
+        ciboulai_summary.compute_and_append_analysis(True)
+
+        with open(ciboulai_summary.analysis_path, "r") as file:
+            data = json.load(file)
+        assert set(data) == {"header", "tasks", "analysis"}
+        assert data["header"]["version"] == CheckSummaryCiboulai.VERSION
+        assert sorted(data["tasks"]) == ["Forecast.0001", "Interpol.0001"]
+        item = data["tasks"]["Interpol.0001"]["uthistory"]["items"][0]
+        assert item["result"] == "FAILURE - differ"
+        assert data["analysis"] == {
+            "generated_count": 1,
+            "success_count": 1,
+            "error_count": 1,
+            "missing_count": 0,
+            "total_count": 2,
+            "success": False,
+            "result": "FAILURE - 1 error(s), 1 success(es), 0 missing(s)",
+        }
+
+    def test_analysis_placeholder(self, ciboulai_summary):
+        """Test that the analysis file has no analysis while the case is running."""
+        with open(ciboulai_summary.analysis_path, "r") as file:
+            assert "analysis" not in json.load(file)
+
+        ciboulai_summary.append([make_ciboulai_definition("Forecast", "utlog", ["N/A"])])
+        ciboulai_summary.compute_and_append_analysis(False)
+        with open(ciboulai_summary.analysis_path, "r") as file:
+            assert "analysis" in json.load(file)
+
+        # a task run after the analysis makes it obsolete, the stack is kept
+        ciboulai_summary.append([make_ciboulai_definition("Interpol", "utlog", ["N/A"])])
+        with open(ciboulai_summary.analysis_path, "r") as file:
+            assert "analysis" not in json.load(file)
+        assert len(os.listdir(ciboulai_summary.fullpath)) == 4
+
+    def test_analysis_of_consistency_without_details(self, ciboulai_summary):
+        """Test that consistency files of an older version count their verdict."""
+        with open(
+            os.path.join(ciboulai_summary.fullpath, "Old.0001.consistency.json"), "w"
+        ) as file:
+            json.dump({"comparisonStatus": {"symbol": "IC", "text": "differ"}}, file)
+        ciboulai_summary.append([
+            make_ciboulai_definition("Forecast", "utlog", ["SUCCESS - identical"])
+        ])
+        analysis = ciboulai_summary.compute_and_append_analysis(True)
+        assert analysis.success_count == 1
+        assert analysis.error_count == 1
+
+    def test_analysis_without_stack(self, ciboulai_summary):
+        """Test that a missing stack directory is reported as an error."""
+        ciboulai_summary.delete()
+        analysis = ciboulai_summary.compute_and_append_analysis(True)
+        assert not analysis.success()
+        assert "No Ciboulai summary found" in analysis.message()
+
     def test_contains_summary_analysis_is_false(self, ciboulai_summary):
         """Test that ciboulai summaries never report an embedded analysis."""
         ciboulai_summary.append([make_ciboulai_definition("Forecast", "utlog", ["N/A"])])
         assert ciboulai_summary.contains_summary_analysis() is False
 
     def test_delete_removes_the_stack(self, ciboulai_summary):
-        """Test that delete removes the whole stack directory."""
+        """Test that delete removes the stack directory and the analysis file."""
         ciboulai_summary.append([make_ciboulai_definition("Forecast", "utlog", ["N/A"])])
+        assert os.path.exists(ciboulai_summary.analysis_path)
         ciboulai_summary.delete()
         assert not os.path.exists(ciboulai_summary.fullpath)
+        assert not os.path.exists(ciboulai_summary.analysis_path)
 
     def test_reference_check_manager_writes_ciboulai_stack(self, basic_config):
         """Run a complete check with ciboulai activated and validate the stack."""
@@ -783,7 +905,7 @@ class TestCheckSummaryCiboulai:
         config = config.copy(
             update={
                 "reference_checker": {
-                    "summary_active": ["uttxt", "utjson", "utciboulai"],
+                    "summary_active": ["uttxt", "utciboulai"],
                 }
             }
         )
@@ -1070,7 +1192,9 @@ class TestPublishToCiboulai:
         config = make_ciboulai_config(tmp_path)
         del config["enabled"]
         stack_dir = str(tmp_path / "checks" / "summaries_stack")
-        summary = CheckSummaryCiboulai("ciboulai", stack_dir, config)
+        summary = CheckSummaryCiboulai(
+            "ciboulai", stack_dir, config, str(tmp_path / "summary.json")
+        )
         summary.init_full_path(ciboulai_platform)
         assert summary.publisher is None
         assert PublishToCiboulai(config, ciboulai_platform, stack_dir).enabled is False
@@ -1140,7 +1264,9 @@ class TestPublishToCiboulai:
         with open(config["counter_file"], "w") as file:
             file.write("corrupted\n")
         stack_dir = str(tmp_path / "checks" / "summaries_stack")
-        summary = CheckSummaryCiboulai("ciboulai", stack_dir, config)
+        summary = CheckSummaryCiboulai(
+            "ciboulai", stack_dir, config, str(tmp_path / "summary.json")
+        )
         summary.init_full_path(ciboulai_platform)
 
         summary.create()
@@ -1157,7 +1283,9 @@ class TestPublishToCiboulai:
         config = make_ciboulai_config(tmp_path)
         stack_dir = str(tmp_path / "checks" / "summaries_stack")
         os.makedirs(stack_dir, exist_ok=True)
-        summary = CheckSummaryCiboulai("ciboulai", stack_dir, config)
+        summary = CheckSummaryCiboulai(
+            "ciboulai", stack_dir, config, str(tmp_path / "summary.json")
+        )
         summary.init_full_path(ciboulai_platform)
         assert summary.publisher is not None
 
@@ -1188,7 +1316,9 @@ class TestPublishToCiboulai:
         config = make_ciboulai_config(tmp_path, enabled=False)
         stack_dir = str(tmp_path / "checks" / "summaries_stack")
         os.makedirs(stack_dir, exist_ok=True)
-        summary = CheckSummaryCiboulai("ciboulai", stack_dir, config)
+        summary = CheckSummaryCiboulai(
+            "ciboulai", stack_dir, config, str(tmp_path / "summary.json")
+        )
         summary.init_full_path(ciboulai_platform)
         assert summary.publisher is None
 
@@ -1342,7 +1472,8 @@ class TestReferenceCheckManager:
 
         Args:
            summary_path: the file path to the summary
-           file_format: the file format of the summary (json, txt)
+           file_format: the file format of the summary (json for the ciboulai
+               analysis file, txt)
         """
         with open(summary_path, "r") as f:
             content = f.read()
@@ -1464,7 +1595,8 @@ class TestReferenceCheckManager:
                 + self.total_failure_count
             )
             data = json.load(file)
-            assert len(data["tasks"]) == 5
+            # the checked tasks: Forecast, Interpol, Marsprep, Creategrib
+            assert len(data["tasks"]) == 4
 
             assert data["analysis"]["success"] == self.expected_success
             assert data["analysis"]["error_count"] == self.total_failure_count

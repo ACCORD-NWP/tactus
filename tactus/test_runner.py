@@ -597,7 +597,7 @@ class TestCases:
             validtime=case_config["general.times.start"],
         )
         json_file = platform.substitute(
-            case_config.get("reference_checker.summary.json.file"),
+            case_config.get("reference_checker.summary.ciboulai.analysis_file"),
             basetime=case_config["general.times.start"],
             validtime=case_config["general.times.start"],
         )
