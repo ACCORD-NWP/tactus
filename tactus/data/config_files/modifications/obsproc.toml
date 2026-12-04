@@ -18,6 +18,5 @@
   rttov_coefdir = "/ec/project/accord/IAL-data/data/rtcoef/rttov/"
   install_dir = "/perm/prt2342/IAL-bins/"
 
-
 [suite_control]
   suite_definition = "ObsprocSuiteDefinition"

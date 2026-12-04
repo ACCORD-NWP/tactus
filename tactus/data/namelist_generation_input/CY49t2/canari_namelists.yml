@@ -135,7 +135,7 @@ canari_base:
   NAERAD:
     LSRTM: false
     NOZOCL: 0
-  
+
   # ---- GFL tracers ----
   NAMGFL:
     YQ_NL%CNAME: HUMI.SPECIFI
@@ -143,7 +143,7 @@ canari_base:
     YQ_NL%LREQOUT: false
     YQ_NL%LSP: false
     YQ_NL%NREQIN: 1
-  
+
 
   NAMPAR0:
     NOUTPUT: 1

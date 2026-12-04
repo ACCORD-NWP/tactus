@@ -161,7 +161,7 @@ canari_base:
   NAMDPHY:
     LDIRCLSMOD: true   # take T2M directly from atm FA first guess (CLAEF1k style)
     NCSNEC: 1
- 
+
   # ---- GFL tracers ----
   NAMGFL:
     YQ_NL%CNAME: HUMI.SPECIFI
@@ -232,11 +232,11 @@ canari_base:
   NAMPHY2:
     LRAFTUR: false
     XMULAF: 0.
-  
+
   NAMSFXCMP:
     CFLDNAME(1): '????????????????'
     NBBITS(1): 24
-  
+
   # ---- AROME-specific (empty for conf 701) ----
   NAM_CANAPE:
     REF_A_H2: 100000.
