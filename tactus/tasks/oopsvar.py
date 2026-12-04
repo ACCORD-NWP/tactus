@@ -52,7 +52,8 @@ class OopsVar(Task):
         self.da_dir = self.platform.get_system_value("dadir")
         self.varbc_init_dir = config.get("platform.varbc_init_dir", "")
         self.rttov_coef_dir = config["platform.rttov_coefdir"]
-        self.bgcycle = config.get("da.bgcycle", "")
+        bgcycle = config.get("da.bgcycle", "")
+        self.bgcycle = as_datetime(bgcycle) if bgcycle else None
         self.obs = Observations(config, da_stream="upper_air")
         self.nlgen = NamelistGenerator(config, "oovar")
         logger.debug("Constructed OopsVar task")
@@ -224,7 +225,7 @@ class OopsVar(Task):
                 self.fmanager.input(candidate, "VARBC.cycle", provider_id="copy")
                 logger.info("OopsVar: VarBC from {}", candidate)
                 return
-        if self.basetime.strftime("%Y%m%d%H") != self.bgcycle:
+        if self.basetime != self.bgcycle:
             raise FileNotFoundError(f"OopsVar: no VarBC file found in {candidates}")
 
     def _write_oops_json(self, analysis_time):
