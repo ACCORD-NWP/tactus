@@ -1468,7 +1468,7 @@ class CheckSummaryCiboulai(CheckSummary):
     def delete(self):
         """Delete the summary stack directory and all the files it contains."""
         if os.path.isdir(self.fullpath):
-            logger.info("Delete reference checker summary:", self.fullpath)
+            logger.info(f"Delete reference checker summary: {self.fullpath}")
             shutil.rmtree(self.fullpath)
 
     def append(self, check_definitions: list[CheckDefinition]):
@@ -1542,7 +1542,7 @@ class CheckSummaryCiboulai(CheckSummary):
             tactusmakedirs(self.fullpath, unixgroup=self.unix_group)
 
     def _write(self, filename, content):
-        """Write a JSON file of the stack directory atomically.
+        """Write a JSON file of the stack directory.
 
         Args:
             filename: name of the file to write, relative to the stack directory
