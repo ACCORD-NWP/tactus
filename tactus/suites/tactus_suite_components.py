@@ -33,7 +33,6 @@ from tactus.suites.suite_utils import (
     cycle_lbc_batches,
     daily_repeat,
     interpolated_lbcs,
-    lbc_batch_name,
     lbc_offsets,
     slaf_planner,
 )
@@ -826,12 +825,12 @@ class CamsAerosolsFamily(EcflowSuiteFamily):
         # C903Cams task per batch, for the same LBCs as the C903 of the members
         self.c903_tasks = {}
         basetime = as_datetime(cycles.current_cycle.basetime)
-        for batch in cycle_lbc_batches(config, cycles):
+        for lbc_part, batch in enumerate(cycle_lbc_batches(config, cycles), 1):
             bd_index_time_dict = interpolated_lbcs(
                 config, batch, cycles.current_index == 0
             )
             batch_family = EcflowSuiteFamily(
-                lbc_batch_name(bd_index_time_dict, basetime),
+                f"part_{lbc_part}",
                 lbc_family,
                 ecf_files,
                 ecf_files_remotely=ecf_files_remotely,
@@ -1059,7 +1058,7 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
             interpolation_task_name = "GlBd"
         else:
             interpolation_task_name = "E927"
-        for bd_index_time_dict_sst in self.lbc_time_generator:
+        for lbc_part, bd_index_time_dict_sst in enumerate(self.lbc_time_generator, 1):
             bd_index_time_dict = interpolated_lbcs(
                 self.config, bd_index_time_dict_sst, self.is_first_cycle
             )
@@ -1074,7 +1073,9 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
             variables = {"ARGS": args}
             member = self.member
 
-            lbc_family_name = lbc_batch_name(bd_index_time_dict, self.basetime)
+            # Numbered, as the boundaries of a batch may be decided when the
+            # tasks run (e.g. index 0 with mode "start")
+            lbc_family_name = f"part_{lbc_part}"
 
             super().__init__(
                 lbc_family_name,

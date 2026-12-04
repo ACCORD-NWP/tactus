@@ -447,13 +447,13 @@ class TestSuite:
                 day = task["self"].path.split("/Cycles/")[1][:8]
                 family = task["self"].path.split("/")[-2]
                 args.setdefault(day, []).append((family, task["variables"]["ARGS"]))
-        # The LBC families are named by forecast hours
+        # The LBC families are numbered
         assert [family for family, _ in args["20220503"]] == [
-            "H0toH6",
-            "H7toH13",
-            "H14toH20",
-            "H21toH27",
-            "H28toH30",
+            "part_1",
+            "part_2",
+            "part_3",
+            "part_4",
+            "part_5",
         ]
         assert "bd_index_offset_dict" in args["20220503"][0][1]
         assert "P1DT6H" in args["20220503"][-1][1]
