@@ -428,15 +428,24 @@ class TestSuite:
         # A (fake) ecflow node gives the tasks their path
         assert fake_ecflow is not None
         TactusSuiteDefinition(config, dry_run=False)
-        # The ARGS of the C903 tasks of each day
+        # The family and ARGS of the C903 tasks of each day
         args = {}
         for call in spy.call_args_list:
             task = dict(zip(("self", "name"), call.args), **call.kwargs)
             if task["name"] == "C903":
                 day = task["self"].path.split("/Cycles/")[1][:8]
-                args.setdefault(day, []).append(task["variables"]["ARGS"])
-        assert "bd_index_offset_dict" in args["20220503"][0]
-        assert "P1DT6H" in args["20220503"][-1]
+                family = task["self"].path.split("/")[-2]
+                args.setdefault(day, []).append((family, task["variables"]["ARGS"]))
+        # The LBC families are named by forecast hours
+        assert [family for family, _ in args["20220503"]] == [
+            "H0toH6",
+            "H7toH13",
+            "H14toH20",
+            "H21toH27",
+            "H28toH30",
+        ]
+        assert "bd_index_offset_dict" in args["20220503"][0][1]
+        assert "P1DT6H" in args["20220503"][-1][1]
         assert args["20220503"] == args["20220504"]
 
     def test_repeat_day_must_start_at_midnight(self, default_config, tmp_path):
