@@ -236,30 +236,6 @@ def interpolated_lbcs(
     return bd_index_time_dict
 
 
-def lbc_batch_name(bd_index_time_dict: Dict[int, str], basetime: datetime) -> str:
-    """Return the family name of an LBC batch, from its first and last time.
-
-    Named by the forecast hours of its boundaries, so that the name does not
-    depend on the date. ecflow names do not allow "+".
-
-    Args:
-        bd_index_time_dict (Dict[int, str]): LBC indices and times of the batch
-        basetime (datetime): Cycle basetime
-
-    Returns:
-        str: Family name, e.g. H0toH3
-    """
-
-    def format_time(t):
-        hours, seconds = divmod(int((as_datetime(t) - basetime).total_seconds()), 3600)
-        minutes = f"M{seconds // 60:02d}" if seconds else ""
-        return f"H{hours}{minutes}"
-
-    min_time = bd_index_time_dict[min(bd_index_time_dict)]
-    max_time = bd_index_time_dict[max(bd_index_time_dict)]
-    return f"{format_time(min_time)}to{format_time(max_time)}"
-
-
 def lbc_offsets(bd_index_time_dict: Dict[int, str], basetime: datetime) -> Dict[int, str]:
     """Return the boundary times as offsets to the cycle basetime.
 
