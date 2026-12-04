@@ -1415,8 +1415,6 @@ f4_common_forecast:
     ZSLHDP1: 1.7
     ZSLHDP3: 0.6
   NAMDYNA:
-    LGWADV: true
-    LRDBBC: false
     LSETTLST: true
     LTWOTL: true
     NPDVAR: 2

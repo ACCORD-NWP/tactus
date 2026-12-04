@@ -16,10 +16,14 @@
         "UWC"
       ]
     },
-    "scratch": {
-      "description": "Data assimilation specific scratch area.",
+    "bgcycle": {
+      "description": "Cold-start cycle, given as a date-time string 'YYYY-MM-DDTHH:mm:ssZ'. The Assimilation family is skipped for it and OopsVar may run without VarBC.",
       "type": "string",
-      "default": "@CASEDIR@/da/@YYYY@/@MM@/@DD@/@HH@/@MEMBER_STR@"
+      "format": "date-time"
+    },
+    "use_analysis": {
+      "description": "If true (default), the Forecast starts from this cycle's analysis when do_assimilation is set.",
+      "type": "boolean"
     },
     "surface": {
       "type": "object",
@@ -30,7 +34,7 @@
           "default": true
         },
         "odbconverter": {
-          "description": "ODB converter method.",
+          "description": "Binary used by ObsIngestion to convert the observations to ODB: Obsconvert or Bator.",
           "type": "string",
           "default": "Odbconverter"
         },
@@ -43,7 +47,7 @@
           ]
         },
         "obs_types": {
-          "description": "List of observation types handled.",
+          "description": "Observation types of the chain, one ObsIngestion task each.",
           "type": "array",
           "default": [
             "synop"
@@ -57,31 +61,41 @@
             "minItems": 1
           }
         },
+        "canari_halo": {
+          "description": "If true, BATOR also selects observations up to bator_canzone km outside the domain for CANARI (LVAR=.F.). Keep false: CANARI aborts on them ('IWRONG1 NE 0' in MKGLOBSTAB_MODEL).",
+          "type": "boolean",
+          "default": false
+        },
+        "bator_canzone": {
+          "description": "Distance (km) outside the domain up to which BATOR selects observations for CANARI (Z_CANZONE). Only used with canari_halo = true.",
+          "type": "number",
+          "default": 1500.0
+        },
         "bator_window_len": {
-          "description": "Observation window length.",
+          "description": "Length of the observation window.",
           "type": "string",
           "default": "PT3H",
           "format": "duration"
         },
         "bator_window_shift": {
-          "description": "Shift of observation window.",
+          "description": "Start of the observation window relative to the basetime: the window is [basetime + shift, basetime + shift + length].",
           "type": "string",
           "default": "-PT90M",
           "format": "duration"
         },
         "bator_slot_len": {
-          "description": "?",
+          "description": "Length of the time slots in the observation window (BATOR_SLOT_LEN), PT0H for a single slot.",
           "type": "string",
           "default": "PT0H",
           "format": "duration"
         },
         "bator_nbslot": {
-          "description": "?",
+          "description": "Number of time slots in the observation window (BATOR_NBSLOT).",
           "type": "integer",
           "default": 1
         },
         "nbpool": {
-          "description": "Number of ODB pools.",
+          "description": "Number of ODB pools written by OdbMerge, and the default ODB_IO_GRPSIZE.",
           "type": "integer",
           "default": 16
         }
@@ -96,7 +110,7 @@
           "default": true
         },
         "odbconverter": {
-          "description": "ODB converter method.",
+          "description": "Binary used by ObsIngestion to convert the observations to ODB: Obsconvert or Bator.",
           "type": "string",
           "default": "Odbconverter"
         },
@@ -109,7 +123,7 @@
           ]
         },
         "obs_types": {
-          "description": "List of observation types handled.",
+          "description": "Observation types of the chain, one ObsIngestion task each.",
           "type": "array",
           "default": [
             "synop",
@@ -143,31 +157,36 @@
           "uniqueItems": false,
           "minItems": 1
         },
+        "bator_redzone": {
+          "description": "BATOR REDZONE (km): zone along the domain boundary where observations are rejected. Used by both the surface and upper-air chains.",
+          "type": "number",
+          "default": 50.0
+        },
         "bator_window_len": {
-          "description": "Observation window length.",
+          "description": "Length of the observation window.",
           "type": "string",
           "default": "PT3H",
           "format": "duration"
         },
         "bator_window_shift": {
-          "description": "Shift of observation window.",
+          "description": "Start of the observation window relative to the basetime: the window is [basetime + shift, basetime + shift + length].",
           "type": "string",
           "default": "-PT90M",
           "format": "duration"
         },
         "bator_slot_len": {
-          "description": "?",
+          "description": "Length of the time slots in the observation window (BATOR_SLOT_LEN), PT0H for a single slot.",
           "type": "string",
           "default": "PT0H",
           "format": "duration"
         },
         "bator_nbslot": {
-          "description": "?",
+          "description": "Number of time slots in the observation window (BATOR_NBSLOT).",
           "type": "integer",
           "default": 1
         },
         "nbpool": {
-          "description": "Number of ODB pools.",
+          "description": "Number of ODB pools written by OdbMerge, and the default ODB_IO_GRPSIZE.",
           "type": "integer",
           "default": 128
         }
