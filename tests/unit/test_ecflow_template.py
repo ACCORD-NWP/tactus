@@ -155,6 +155,6 @@ def test_ymd_repeat(
     task_config = mock_get_task.call_args[0][1]
     assert task_config["general.times.basetime"] == basetime
     assert task_config["general.times.validtime"] == basetime
-    # The boundary offsets are passed on unchanged
+    # The boundary arguments are passed on unchanged
     assert task_config["task.args.bd_index_offset_dict"] == "{0: 'PT6H'}"
     assert task_config["collectlogs.hourlogs.joboutdir"] == joboutdir

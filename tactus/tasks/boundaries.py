@@ -57,6 +57,10 @@ class InterpolateBoundaries(Task):
         Define run sequence.
 
         """
+        if not self.boundary.bd_index_time_dict:
+            logger.info("No boundaries to process for this cycle")
+            return
+
         # Fetch input data
         input_definition = ConfigPaths.path_from_subpath(
             self.platform.get_system_value(self.input_definition)

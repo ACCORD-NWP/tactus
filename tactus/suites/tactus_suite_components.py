@@ -529,7 +529,7 @@ class MirrorFamily(EcflowSuiteFamily):
                 remote_host, object_=SelectHost
             )
 
-            bd_basetime = Boundary(config).bd_basetime
+            bd_basetime = Boundary(config, start_only_bd0=False).bd_basetime
             mirror_config["remote_path"] = platform.substitute(
                 mirror_config["remote_path"],
                 basetime=bd_basetime,
@@ -968,6 +968,9 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
             args = (
                 f"bd_index_offset_dict={self.offsets(bd_index_time_dict)};prep_step=False"
             )
+            # With mode "start", the boundary tasks decide when they run whether
+            # index 0 is needed, as the cycle family of the start cycle may run
+            # again for later dates in a YMD repeat (see Boundary)
             variables = {"ARGS": args}
             member = self.member
 
@@ -1281,6 +1284,7 @@ class InterpolationFamily(EcflowSuiteFamily):
         add_var_trigger=None,
         remote_path=None,
         member=0,
+        prep_complete=None,
     ):
         """Class initialization."""
         super().__init__(
@@ -1309,6 +1313,9 @@ class InterpolationFamily(EcflowSuiteFamily):
                 ecf_files,
                 ecf_files_remotely=ecf_files_remotely,
             )
+            # prep_complete: ecflow complete expression for the Prep family
+            if prep_complete is not None and prep_fam.ecf_node is not None:
+                prep_fam.ecf_node.add_complete(prep_complete)
 
         lbc_fam = LBCFamily(
             self,
@@ -1790,6 +1797,13 @@ class TimeDependentFamily(EcflowSuiteFamily):
         # after the last date, so the nodes that follow the cycles trigger on it
         self._last_node = cycles_family
 
+        # With mode "start", Prep is only for the start cycle. In a repeat, the
+        # family of the start cycle runs again for the later dates, where ecflow
+        # sets Prep to complete.
+        prep_complete = None
+        if repeat is not None and config["suite_control.mode"] == "start":
+            prep_complete = f"{cycles_family.path}:{repeat.variable} > {repeat.start}"
+
         # Iterate over the Cycles object itself: the families below read its
         # current cycle (e.g. InterpolationFamily for the first cycle).
         for cycle in cycles:
@@ -1967,6 +1981,7 @@ class TimeDependentFamily(EcflowSuiteFamily):
                         add_var_trigger=check_offline_date,
                         remote_path=path_offline,
                         member=member,
+                        prep_complete=prep_complete,
                     )
 
                     ready_for_cycle = prev_interpolation_triggers[member] = int_family

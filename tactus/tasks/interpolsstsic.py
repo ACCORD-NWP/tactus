@@ -26,7 +26,8 @@ class InterpolSstSic(Task):
         Task.__init__(self, config, __class__.__name__)
 
         self.basetime = as_datetime(self.config["general.times.basetime"])
-        self.boundary = Boundary(config)
+        # The SST/SIC interpolation also needs index 0 after the start cycle
+        self.boundary = Boundary(config, start_only_bd0=False)
 
         self.outfile = self.config["file_templates.sstfile.archive"]
         self.target = (

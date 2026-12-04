@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add `suite_control.do_repeat` to run the cycles of one day in a daily ecFlow YMD repeat. [#XXX](https://github.com/ACCORD-NWP/tactus/pull/XXX)(@pardallio)
 
 ### Changed
-- Put the cycle families of the main suite under a `Cycles` family, pass the boundaries to the tasks as offsets to the basetime (`bd_index_offset_dict`) and name the LBC families by forecast hours. [#XXX](https://github.com/ACCORD-NWP/tactus/pull/XXX)(@pardallio)
+- Put the cycle families of the main suite under a `Cycles` family, pass the boundaries to the tasks as offsets to the basetime (`bd_index_offset_dict`), decide when the tasks run whether boundary index 0 is needed, and name the LBC families by forecast hours. [#XXX](https://github.com/ACCORD-NWP/tactus/pull/XXX)(@pardallio)
 
 ### Fixed
 - Fix leading zeros in c903 inputs. [#290](https://github.com/ACCORD-NWP/tactus/pull/290)(@kastelecn)
