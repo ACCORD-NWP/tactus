@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/destination-earth-digital-twins/Deode-Prototype/tree/HEAD)
 
+### Added
+- Add `suite_control.do_repeat` to run the cycles of one day in a daily ecFlow YMD repeat. [#XXX](https://github.com/ACCORD-NWP/tactus/pull/XXX)(@pardallio)
+
+### Changed
+- Put the cycle families of the main suite under a `Cycles` family, pass the boundaries to the tasks as offsets to the basetime (`bd_index_offset_dict`), decide when the tasks run whether boundary index 0 is needed, and number the LBC families (`part_1`, `part_2`, ...). [#XXX](https://github.com/ACCORD-NWP/tactus/pull/XXX)(@pardallio)
+
 ### Fixed
 - Fix leading zeros in c903 inputs. [#290](https://github.com/ACCORD-NWP/tactus/pull/290)(@kastelecn)
 - Change order of remove/start in test runner to avoid race condition. [#291](https://github.com/ACCORD-NWP/tactus/pull/291)(@uandrae)

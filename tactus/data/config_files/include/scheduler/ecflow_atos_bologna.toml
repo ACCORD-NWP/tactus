@@ -18,7 +18,7 @@
   mirror_name = "host_case"
   remote_auth = ""
   remote_host = "_select_host_from_list(['ecfg-@USER@-1', 'ecflow-gen-@USER@-001'],)"
-  remote_path = "/@HOST_CASE@/@YYYY@@MM@@DD@/@HH@@mm@/mbr000/Cycle/Forecasting"
+  remote_path = "/@HOST_CASE@/Cycles/@YYYY@@MM@@DD@_@HH@@mm@/mbr000/Cycle/Forecasting"
   remote_polling = "300"
   remote_port = "3141"
   remote_ssl = false

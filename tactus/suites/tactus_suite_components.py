@@ -27,7 +27,12 @@ from tactus.suites.base import (
     EcflowSuiteTriggers,
 )
 from tactus.suites.da_components import AssimilationFamily
-from tactus.suites.suite_utils import Cycles, lbc_times_generator, slaf_planner
+from tactus.suites.suite_utils import (
+    Cycles,
+    daily_repeat,
+    lbc_times_generator,
+    slaf_planner,
+)
 from tactus.toolbox import Platform
 
 
@@ -524,7 +529,7 @@ class MirrorFamily(EcflowSuiteFamily):
                 remote_host, object_=SelectHost
             )
 
-            bd_basetime = Boundary(config).bd_basetime
+            bd_basetime = Boundary(config, start_only_bd0=False).bd_basetime
             mirror_config["remote_path"] = platform.substitute(
                 mirror_config["remote_path"],
                 basetime=bd_basetime,
@@ -909,9 +914,11 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
         limit: Optional[EcflowSuiteLimit] = None,
         member=0,
         do_slaf=False,
+        basetime: Optional[datetime] = None,
     ):
         """Class initialization."""
         self.parent = parent
+        self.basetime = basetime
         self.config = config
         self.task_settings = task_settings
         self.input_template = input_template
@@ -943,7 +950,7 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
             interpolation_task_name = "GlBd"
         else:
             interpolation_task_name = "E927"
-        for bd_index_time_dict in self.lbc_time_generator:
+        for lbc_part, bd_index_time_dict in enumerate(self.lbc_time_generator, 1):
             bd_index_time_dict_sst = bd_index_time_dict.copy()
 
             mode = self.config["suite_control.mode"]
@@ -958,19 +965,18 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
             ):
                 del bd_index_time_dict[0]
 
-            args = f"bd_index_time_dict={bd_index_time_dict};prep_step=False"
+            args = (
+                f"bd_index_offset_dict={self.offsets(bd_index_time_dict)};prep_step=False"
+            )
+            # With mode "start", the boundary tasks decide when they run whether
+            # index 0 is needed, as the cycle family of the start cycle may run
+            # again for later dates in a YMD repeat (see Boundary)
             variables = {"ARGS": args}
             member = self.member
 
-            min_time, max_time = (
-                bd_index_time_dict[k]
-                for k in (min(bd_index_time_dict), max(bd_index_time_dict))
-            )
-
-            def format_time(t):
-                return t.replace("+00:00", "Z").replace("-", "").replace(":", "_")
-
-            lbc_family_name = f"{format_time(min_time)}to{format_time(max_time)}"
+            # Numbered, as the boundaries of a batch may be decided when the
+            # tasks run (e.g. index 0 with mode "start")
+            lbc_family_name = f"part_{lbc_part}"
 
             super().__init__(
                 lbc_family_name,
@@ -1031,7 +1037,10 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
                 self.config["suite_control.do_interpolsstsic"]
                 and interpolation_task_name == "C903"
             ):
-                args = f"bd_index_time_dict={bd_index_time_dict_sst};prep_step=False"
+                args = (
+                    f"bd_index_offset_dict={self.offsets(bd_index_time_dict_sst)};"
+                    "prep_step=False"
+                )
                 variables = {"ARGS": args}
                 EcflowSuiteTask(
                     "InterpolSstSic",
@@ -1098,6 +1107,20 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
                     )
 
             yield self
+
+    def offsets(self, bd_index_time_dict):
+        """Return the boundary times as offsets to the cycle basetime.
+
+        Args:
+            bd_index_time_dict (dict): Boundary times by index
+
+        Returns:
+            dict: ISO 8601 durations by index
+        """
+        return {
+            bd_index: duration_isoformat(as_datetime(bd_time) - self.basetime)
+            for bd_index, bd_time in bd_index_time_dict.items()
+        }
 
     def slaf_worker(
         self,
@@ -1219,6 +1242,7 @@ class LBCFamily(EcflowSuiteFamily):
             limit=lbc_limit if not dry_run else None,
             member=member,
             do_slaf=config["boundaries.do_slaf"],
+            basetime=basetime,
         )
         # Iterate through the LBC family generator to create the next
         # LBC families
@@ -1248,6 +1272,7 @@ class InterpolationFamily(EcflowSuiteFamily):
         add_var_trigger=None,
         remote_path=None,
         member=0,
+        prep_complete=None,
     ):
         """Class initialization."""
         super().__init__(
@@ -1276,6 +1301,9 @@ class InterpolationFamily(EcflowSuiteFamily):
                 ecf_files,
                 ecf_files_remotely=ecf_files_remotely,
             )
+            # prep_complete: ecflow complete expression for the Prep family
+            if prep_complete is not None and prep_fam.ecf_node is not None:
+                prep_fam.ecf_node.add_complete(prep_complete)
 
         lbc_fam = LBCFamily(
             self,
@@ -1728,26 +1756,68 @@ class TimeDependentFamily(EcflowSuiteFamily):
         prev_cycle_triggers = {}
         prev_interpolation_triggers = {}
         postcycle_families = {}
-        unique_days = set()
-        day_family: EcflowSuiteFamily
 
-        for cycle in cycles:
-            if cycle.day not in unique_days:
-                day_family = EcflowSuiteFamily(
-                    cycle.day,
-                    parent,
-                    ecf_files,
-                    ecf_files_remotely=ecf_files_remotely,
+        # With suite_control.do_repeat, only the cycles of the first day are
+        # defined, and the Cycles family is repeated over the dates (YMD).
+        repeat = None
+        day_cycles = None
+        if config.get("suite_control.do_repeat", False):
+            if self.has_mirror_family(config):
+                raise ValueError("Mirror families do not support suite_control.do_repeat")
+            repeat, day_cycles = daily_repeat(
+                list(cycles), as_timedelta(config["general.times.cycle_length"])
+            )
+            # The cycle dates come from YMD, so a day must not cross midnight
+            if any(cycle.day != day_cycles[0].day for cycle in day_cycles):
+                raise ValueError(
+                    "suite_control.do_repeat needs the cycles of a day to start at "
+                    f"00 UTC, but the first cycle is at {day_cycles[0].time}"
                 )
-                unique_days.add(cycle.day)
 
-            time_variables = {
-                "BASETIME": cycle.basetime,
-                "VALIDTIME": cycle.validtime,
-            }
-            self._last_node = time_family = EcflowSuiteFamily(
-                cycle.time,
-                day_family,
+        cycles_family = EcflowSuiteFamily(
+            "Cycles",
+            parent,
+            ecf_files,
+            repeat=repeat,
+            ecf_files_remotely=ecf_files_remotely,
+        )
+        # The Cycles family completes after the last cycle, and in a repeat only
+        # after the last date, so the nodes that follow the cycles trigger on it
+        self._last_node = cycles_family
+
+        # With mode "start", Prep is only for the start cycle. In a repeat, the
+        # family of the start cycle runs again for the later dates, where ecflow
+        # sets Prep to complete.
+        prep_complete = None
+        if repeat is not None and config["suite_control.mode"] == "start":
+            prep_complete = f"{cycles_family.path}:{repeat.variable} > {repeat.start}"
+
+        # Iterate over the Cycles object itself: the families below read its
+        # current cycle (e.g. InterpolationFamily for the first cycle).
+        for cycle in cycles:
+            if day_cycles is not None and cycle not in day_cycles:
+                break
+
+            # The date is in YMD when repeating, so only the time names the family
+            # and ecflow fills the date of the times from the YMD repeat
+            if repeat is None:
+                name = f"{cycle.day}_{cycle.time}"
+                time_variables = {
+                    "BASETIME": cycle.basetime,
+                    "VALIDTIME": cycle.validtime,
+                }
+            else:
+                name = cycle.time
+                cycle_time = datetime.strptime(cycle.time, "%H%M").strftime(
+                    "%%YMD_YYYY%%-%%YMD_MM%%-%%YMD_DD%%T%H:%M:%SZ"
+                )
+                time_variables = {
+                    "BASETIME": cycle_time,
+                    "VALIDTIME": cycle_time,
+                }
+            time_family = EcflowSuiteFamily(
+                name,
+                cycles_family,
                 ecf_files,
                 variables=time_variables,
                 ecf_files_remotely=ecf_files_remotely,
@@ -1778,10 +1848,8 @@ class TimeDependentFamily(EcflowSuiteFamily):
                     )
 
                     if self.active_mirror(config, "globalDT"):
-                        path_globaldt = "{0}/{1}/{2}/Mirrors/{3}".format(
-                            parent.path,
-                            cycle.day,
-                            cycle.time,
+                        path_globaldt = "{0}/Mirrors/{1}".format(
+                            time_family.path,
                             config["scheduler.mirror_globalDT"]["remote_path"].split("/")[
                                 -1
                             ],
@@ -1795,10 +1863,8 @@ class TimeDependentFamily(EcflowSuiteFamily):
                             }
 
                     if self.active_mirror(config, "offline"):
-                        path_offline = "{0}/{1}/{2}/Mirrors/{3}".format(
-                            parent.path,
-                            cycle.day,
-                            cycle.time,
+                        path_offline = "{0}/Mirrors/{1}".format(
+                            time_family.path,
                             config["scheduler.mirror_offline"]["remote_path"].split("/")[
                                 -1
                             ],
@@ -1811,10 +1877,8 @@ class TimeDependentFamily(EcflowSuiteFamily):
                             }
 
                     if self.active_mirror(config, "host_case"):
-                        path_offline = "{0}/{1}/{2}/Mirrors/{3}".format(
-                            parent.path,
-                            cycle.day,
-                            cycle.time,
+                        path_offline = "{0}/Mirrors/{1}".format(
+                            time_family.path,
                             config["scheduler.mirror_host_case"]["remote_path"].split(
                                 "/"
                             )[-1],
@@ -1905,6 +1969,7 @@ class TimeDependentFamily(EcflowSuiteFamily):
                         add_var_trigger=check_offline_date,
                         remote_path=path_offline,
                         member=member,
+                        prep_complete=prep_complete,
                     )
 
                     ready_for_cycle = prev_interpolation_triggers[member] = int_family
@@ -1994,7 +2059,7 @@ class TimeDependentFamily(EcflowSuiteFamily):
 
     @property
     def last_node(self):
-        """Return the last family node of self."""
+        """Return the Cycles family, which completes after the last cycle."""
         return self._last_node
 
     def active_mirror(self, config, tag):

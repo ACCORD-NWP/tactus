@@ -34,6 +34,10 @@ class C903Light(Task):
         Define run sequence.
 
         """
+        if not self.boundary.bd_index_time_dict:
+            logger.info("No boundaries to process for this cycle")
+            return
+
         # Get target file name
         duo = self.config.get("task.args.duo", "0:0")
         doer, i = [int(j) for j in duo.split(":", 1)]
