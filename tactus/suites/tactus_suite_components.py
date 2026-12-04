@@ -1871,6 +1871,9 @@ class TimeDependentFamily(EcflowSuiteFamily):
             repeat=repeat,
             ecf_files_remotely=ecf_files_remotely,
         )
+        # The Cycles family completes after the last cycle, and in a repeat only
+        # after the last date, so the nodes that follow the cycles trigger on it
+        self._last_node = cycles_family
 
         # Iterate over the Cycles object itself: the families below read its
         # current cycle (e.g. InterpolationFamily for the first cycle).
@@ -1895,7 +1898,7 @@ class TimeDependentFamily(EcflowSuiteFamily):
                     "BASETIME": cycle_time,
                     "VALIDTIME": cycle_time,
                 }
-            self._last_node = time_family = EcflowSuiteFamily(
+            time_family = EcflowSuiteFamily(
                 name,
                 cycles_family,
                 ecf_files,
@@ -2161,7 +2164,7 @@ class TimeDependentFamily(EcflowSuiteFamily):
 
     @property
     def last_node(self):
-        """Return the last family node of self."""
+        """Return the Cycles family, which completes after the last cycle."""
         return self._last_node
 
     def active_mirror(self, config, tag):

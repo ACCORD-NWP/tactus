@@ -78,6 +78,7 @@ class _FakeEcflowNode:
         self.defstatus = None
         self.mirror = None
         self.children = []
+        self.repeat = None
 
     def add_family(self, name):
         child = _FakeEcflowNode(name, "family", f"{self.path}/{name}")
@@ -112,6 +113,9 @@ class _FakeEcflowNode:
 
     def add_mirror(self, mirror_attr):
         self.mirror = mirror_attr
+
+    def add_repeat(self, repeat):
+        self.repeat = repeat
 
     def get_abs_node_path(self):
         return self.path
@@ -149,8 +153,14 @@ class _FakeMirrorAttr:
         self.args = args
 
 
+class _FakeRepeatDate:
+    def __init__(self, *args):
+        self.args = args
+
+
 class _FakeEcflowModule:
     Defs = _FakeEcflowDefs
+    RepeatDate = _FakeRepeatDate
     Defstatus = _FakeDefstatus
     Cron = _FakeCron
     MirrorAttr = _FakeMirrorAttr
@@ -447,6 +457,46 @@ class TestSuite:
         assert "bd_index_offset_dict" in args["20220503"][0][1]
         assert "P1DT6H" in args["20220503"][-1][1]
         assert args["20220503"] == args["20220504"]
+
+    @pytest.mark.parametrize("do_repeat", [False, True])
+    def test_final_tasks_trigger_on_cycles(
+        self, default_config, tmp_path, fake_ecflow, do_repeat
+    ):
+        config = default_config.copy(
+            update={
+                "general": {
+                    "case": "test_cycles",
+                    "times": {
+                        "start": "2022-05-02T00:00:00Z",
+                        "end": "2022-05-03T12:00:00Z",
+                        "cycle_length": "PT12H",
+                    },
+                },
+                "scheduler": {
+                    "ecfvars": {
+                        "ecf_files": str(tmp_path / "ecf_files"),
+                        "ecf_jobout": str(tmp_path / "jobout"),
+                    }
+                },
+                "platform": {
+                    "tactus_home": f"{os.path.dirname(__file__)}/../..",
+                    "unix_group": "",
+                },
+                "suite_control": {"do_repeat": do_repeat, "do_cleaning": True},
+                "reference_checker": {"check": True},
+            }
+        )
+        config = config.copy(update=set_times(config))
+        assert fake_ecflow is not None
+        defs = TactusSuiteDefinition(config, dry_run=False)
+        nodes = {node.name: node for node in defs.suite.ecf_node.children}
+        assert (nodes["Cycles"].repeat is not None) == do_repeat
+        # They wait for the Cycles family, not for its last cycle family, which
+        # in a repeat completes at the end of every day
+        for name in ("ReferenceCheck", "PostMortem"):
+            (trigger,) = nodes[name].triggers
+            assert "Cycles == complete" in trigger
+            assert "1200" not in trigger
 
     def test_repeat_day_must_start_at_midnight(self, default_config, tmp_path):
         config = default_config.copy(
