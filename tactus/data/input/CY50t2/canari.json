@@ -4,7 +4,7 @@
     "files": {
       "ICMSHANALCLIM": "Const.Clim.@MM@",
       "ICMSHANALCLI2": "Const.Clim.@MM2@",
-      "Const.Clim.sfx": "Const.Clim@MM@15.sfx"
+      "@PGD_MODEL@": "@PGD_ARCHIVE@"
     }
   },
   "canari_const": {
