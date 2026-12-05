@@ -35,7 +35,7 @@
       "description": "Path to the tactus code, normally no need to change",
       "default": "set-by-the-system"
     },
-    "da_const_dir": {
+    "bator_dir": {
       "type": "string",
       "description": "Path to data assimilation static data",
       "da_const_dir": "@STATIC_DATA@/BATOR"
@@ -176,6 +176,14 @@
       "type": "string",
       "description": "Default unix group for directories created by tactus, leave empty to use default group of user.",
       "default": ""
+    },
+    "da_const_dir": {
+      "description": "Constants for Canari and OopsVar: POLYNOMES_ISBA, error statistics, <domain>/stabal96.* B-matrix, ir_atlas/.",
+      "type": "string"
+    },
+    "varbc_init_dir": {
+      "description": "VARBC.cycle_<HH> files used by OopsVar when the previous day has no VarBC.",
+      "type": "string"
     }
   }
 }

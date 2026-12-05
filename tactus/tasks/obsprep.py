@@ -2,10 +2,11 @@
 
 Observation provider selection
 -----------------------------
-``da.obs_provider`` names the active provider convention.  All provider
-definitions live in configuration under ``da.providers.<name>``::
+``observations.provider`` names the active provider convention.  All
+provider definitions live in configuration under
+``observations.providers.<name>``::
 
-e.g. obs_provider = "LACE"
+e.g. provider = "LACE"
 
 Multi-file merging
 ------------------
@@ -55,24 +56,6 @@ class ObsPrep(Task):
     - ``upper_air``   stages all configured obs types for upper_air
     """
 
-    DEFAULT_OBS_SURFACE = ["synop"]
-
-    DEFAULT_OBS_3DVAR = [
-        "synop",
-        "gpssol",
-        "amdar",
-        "geowind",
-        "hrwind",
-        "temp",
-        "wp",
-        "seviri",
-        "amsua",
-        "amsub",
-        "iasi",
-        "ascat",
-        "radar",
-    ]
-
     def __init__(self, config):
         """Construct ObsPrep task.
 
@@ -82,7 +65,7 @@ class ObsPrep(Task):
         Task.__init__(self, config, __class__.__name__)
         self.basetime = as_datetime(config["general.times.basetime"])
         self.obs_dir = config["platform.obs_dir"]
-        self.da_scratch = self.config["da.scratch"]
+        self.da_dir = self.platform.get_system_value("dadir")
         self.obs = Observations(config)
 
         self.obsoul_merge_script = self.platform.substitute(
@@ -130,9 +113,7 @@ class ObsPrep(Task):
         obstypes_file = f"obstypes_{ymdhh}"
         with open(obstypes_file, "w") as fh:
             fh.write("\n".join(available_types) + "\n")
-        out_dir = os.path.join(
-            self.platform.substitute(self.da_scratch), f"{self.obs.family}/obsprep"
-        )
+        out_dir = os.path.join(self.da_dir, f"{self.obs.family}/obsprep")
         tactusmakedirs(out_dir)
         logger.info(
             "ObsPrep: available obs types for {}: {} in {}",

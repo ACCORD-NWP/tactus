@@ -1,5 +1,5 @@
 [general]
-  case = "obsproc_example_@DA.OBS_PROVIDER@_@YMD_START@_@HH_START@"
+  case = "obsproc_example_@OBSERVATIONS.PROVIDER@_@YMD_START@_@HH_START@"
 
 [general.times]
   start = "2025-02-09T00:00:00Z"

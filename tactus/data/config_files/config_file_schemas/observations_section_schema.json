@@ -1,0 +1,82 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Observations section, defined in include/observations.toml",
+  "description": "Observation providers: where and in which format the observation files are found.",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "provider": {
+      "description": "Active observation provider, defined under observations.providers.",
+      "type": "string",
+      "enum": [
+        "LACE",
+        "IPMA",
+        "MARS",
+        "MF",
+        "RMI",
+        "UWC"
+      ]
+    },
+    "obs_step": {
+      "description": "Default observation input file time resolution, used when the provider sets none.",
+      "type": "string",
+      "default": "PT0H",
+      "format": "duration"
+    },
+    "obs_types": {
+      "description": "List of observations to be fed.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": ["synop"]
+    },
+    "providers": {
+      "type": "object",
+      "properties": {
+        "example_institute": {
+          "type": "object",
+          "properties": {
+            "obs_step": {
+              "description": "Observation input file template time resolution.",
+              "type": "string",
+              "default": "PT1H",
+              "format": "duration"
+            },
+            "obstypes": {
+              "type": "object",
+              "properties": {
+                "example_observation_type": {
+                  "type": "object",
+                  "properties": {
+                    "obs_step": {
+                      "description": "Type specific input file template time resolution.",
+                      "type": "string",
+                      "format": "duration"
+                    },
+                    "format": {
+                      "description": "Observation format identifier.",
+                      "type": "string",
+                      "enum": [
+                        "OBSOUL",
+                        "BUFR",
+                        "NETCDF"
+                      ]
+                    },
+                    "candidates": {
+                      "description": "List of file templates.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -274,7 +274,7 @@
           "type": "object",
           "properties": {
             "joboutdir": {
-              "description": "Top output dir to collect logs from ",
+              "description": "Job output dir of the suite. The ecflow template adds the cycle family: @YYYY@@MM@@DD@/@HH@@mm@, or Cycles/@HH@@mm@ in a YMD repeat.",
               "type": "string"
             },
             "tarname": {
@@ -450,6 +450,14 @@
           "description": "Activates merging of extracted sqlite files. Requires do_extractsqlite to be true, and number of ensemble members to be greater than 1, to have an effect.",
           "type": "boolean"
         },
+        "do_repeat": {
+          "description": "Obsproc suite: define the cycles of one day in a Cycles family repeated over the dates (ecflow RepeatDate YMD) instead of one family per cycle. The cycle length must divide a day.",
+          "type": "boolean"
+        },
+        "do_obstable": {
+          "description": "Obsproc suite: add the SQLite family writing surface observations to harp OBSTABLE sqlite files, independent of da.surface.active. Options in the obstable section.",
+          "type": "boolean"
+        },
         "create_static_data": {
           "description": "Activate the generation of PGD and monthly climate files in the suite",
           "type": "boolean"
@@ -585,6 +593,11 @@
         "bdclimdir": {
           "type": "string",
           "description": "Location of host model climate files used for e927/c903"
+        },
+        "dadir": {
+          "description": "Data assimilation specific work area.",
+          "type": "string",
+          "default": "@CASEDIR@/da/@YYYY@/@MM@/@DD@/@HH@/@MEMBER_STR@"
         },
         "wrk": {
           "type": "string",

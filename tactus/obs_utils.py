@@ -21,13 +21,14 @@ class Observations:
         self.obs_types = config.get(f"{da_config}.obs_types")
 
         # Providers
-        self.obs_provider = config.get("da.obs_provider", "None.")
-        all_providers = config.get("da.providers", {})
+        self.obs_provider = config.get("observations.provider", "None.")
+        all_providers = config.get("observations.providers", {})
 
         if self.obs_provider not in all_providers:
             logger.warning(
-                "ObsPrep: obs_provider '{}' not defined in da.providers — "
-                "no obs sources will be found; add a [da.providers.{}] block.",
+                "ObsPrep: provider '{}' not defined in observations.providers — "
+                "no obs sources will be found; add an "
+                "[observations.providers.{}] block.",
                 self.obs_provider,
                 self.obs_provider,
             )
@@ -56,7 +57,7 @@ class Observations:
         self.nbpool = config.get(f"{da_config}.nbpool")
 
         self.obs_step = as_timedelta(
-            self.provider.get("obs_step", config.get("da.obs_step", "PT0H"))
+            self.provider.get("obs_step", config.get("observations.obs_step", "PT0H"))
         )
 
 

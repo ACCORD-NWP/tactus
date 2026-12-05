@@ -5,6 +5,20 @@
     "grib_id": {
       "shortName": "msl",
       "productDefinitionTemplateNumber": "0"
+    },
+    "units": "hPa",
+    "obsoul_id": {
+      "varno": 1,
+      "value": "obs_1",
+      "scale": -0.01,
+      "valid_range": [
+        0,
+        null
+      ]
+    },
+    "bufr_id": {
+      "key": "pressureReducedToMeanSeaLevel",
+      "scale": 0.01
     }
   },
   {
@@ -14,6 +28,10 @@
       "shortName": "vis",
       "productDefinitionTemplateNumber": "8",
       "typeOfStatisticalProcessing": "min"
+    },
+    "units": "m",
+    "bufr_id": {
+      "key": "horizontalVisibility"
     }
   },
   {
@@ -23,7 +41,25 @@
       "shortName": "2t",
       "productDefinitionTemplateNumber": "8",
       "typeOfStatisticalProcessing": "max"
-    }
+    },
+    "units": "K",
+    "obsoul_id": {
+      "varno": 81,
+      "value": "obs_3"
+    },
+    "bufr_id": [
+      {
+        "key": "maximumTemperatureAt2MPast12Hours"
+      },
+      {
+        "key": "maximumTemperatureAtHeightAndOverPeriodSpecified",
+        "period": [
+          6,
+          12,
+          24
+        ]
+      }
+    ]
   },
   {
     "harp_param": "MINT2m",
@@ -32,7 +68,25 @@
       "shortName": "2t",
       "productDefinitionTemplateNumber": "8",
       "typeOfStatisticalProcessing": "min"
-    }
+    },
+    "units": "K",
+    "obsoul_id": {
+      "varno": 82,
+      "value": "obs_3"
+    },
+    "bufr_id": [
+      {
+        "key": "minimumTemperatureAt2MPast12Hours"
+      },
+      {
+        "key": "minimumTemperatureAtHeightAndOverPeriodSpecified",
+        "period": [
+          6,
+          12,
+          24
+        ]
+      }
+    ]
   },
   {
     "harp_param": "S10m",
@@ -48,7 +102,20 @@
     "common": {
       "productDefinitionTemplateNumber": "0"
     },
-    "function": "vector_norm"
+    "function": "vector_norm",
+    "units": "m/s",
+    "obsoul_id": {
+      "varno": 41,
+      "value": "obs_2"
+    },
+    "bufr_id": [
+      {
+        "key": "windSpeedAt10M"
+      },
+      {
+        "key": "windSpeed"
+      }
+    ]
   },
   {
     "harp_param": "D10m",
@@ -64,7 +131,20 @@
     "common": {
       "productDefinitionTemplateNumber": "0"
     },
-    "function": "vector_angle"
+    "function": "vector_angle",
+    "units": "degrees",
+    "obsoul_id": {
+      "varno": 41,
+      "value": "obs_3"
+    },
+    "bufr_id": [
+      {
+        "key": "windDirectionAt10M"
+      },
+      {
+        "key": "windDirection"
+      }
+    ]
   },
   {
     "harp_param": "Gmax",
@@ -83,7 +163,12 @@
       "typeOfLevel": "heightAboveGround",
       "level": "10"
     },
-    "function": "vector_norm"
+    "function": "vector_norm",
+    "units": "m/s",
+    "bufr_id": {
+      "key": "maximumWindGustSpeed",
+      "timePeriod": -1
+    }
   },
   {
     "harp_param": "RH2m",
@@ -91,7 +176,20 @@
     "grib_id": {
       "shortName": "2r",
       "productDefinitionTemplateNumber": "0"
-    }
+    },
+    "units": "percent",
+    "obsoul_id": {
+      "varno": 58,
+      "value": "obs_3"
+    },
+    "bufr_id": [
+      {
+        "key": "relativeHumidityAt2M"
+      },
+      {
+        "key": "relativeHumidity"
+      }
+    ]
   },
   {
     "harp_param": "T2m",
@@ -99,7 +197,20 @@
     "grib_id": {
       "shortName": "2t",
       "productDefinitionTemplateNumber": "0"
-    }
+    },
+    "units": "K",
+    "obsoul_id": {
+      "varno": 39,
+      "value": "obs_3"
+    },
+    "bufr_id": [
+      {
+        "key": "airTemperatureAt2M"
+      },
+      {
+        "key": "airTemperature"
+      }
+    ]
   },
   {
     "harp_param": "Pcp",
@@ -123,7 +234,137 @@
       "typeOfStatisticalProcessing": "accum",
       "parameterCategory": "1"
     },
-    "function": "sum"
+    "function": "sum",
+    "obs_params": [
+      {
+        "harp_param": "AccPcp1h",
+        "units": "kg/m^2",
+        "accum_hours": 1,
+        "obsoul_id": {
+          "varno": 79,
+          "obs_2": 3600,
+          "value": "obs_3",
+          "clip": [
+            0,
+            null
+          ]
+        },
+        "bufr_id": [
+          {
+            "key": "totalPrecipitationPast1Hour",
+            "clip": [
+              0,
+              null
+            ]
+          },
+          {
+            "key": "totalPrecipitationOrTotalWaterEquivalent",
+            "timePeriod": -1,
+            "clip": [
+              0,
+              null
+            ]
+          }
+        ]
+      },
+      {
+        "harp_param": "AccPcp3h",
+        "units": "kg/m^2",
+        "accum_hours": 3,
+        "bufr_id": [
+          {
+            "key": "totalPrecipitationPast3Hours",
+            "clip": [
+              0,
+              null
+            ]
+          },
+          {
+            "key": "totalPrecipitationOrTotalWaterEquivalent",
+            "timePeriod": -3,
+            "clip": [
+              0,
+              null
+            ]
+          }
+        ]
+      },
+      {
+        "harp_param": "AccPcp6h",
+        "units": "kg/m^2",
+        "accum_hours": 6,
+        "obsoul_id": {
+          "varno": 80,
+          "obs_2": 21600,
+          "value": "obs_3",
+          "clip": [
+            0,
+            null
+          ]
+        },
+        "bufr_id": [
+          {
+            "key": "totalPrecipitationPast6Hours",
+            "clip": [
+              0,
+              null
+            ]
+          },
+          {
+            "key": "totalPrecipitationOrTotalWaterEquivalent",
+            "timePeriod": -6,
+            "clip": [
+              0,
+              null
+            ]
+          }
+        ]
+      },
+      {
+        "harp_param": "AccPcp12h",
+        "units": "kg/m^2",
+        "accum_hours": 12,
+        "bufr_id": [
+          {
+            "key": "totalPrecipitationPast12Hours",
+            "clip": [
+              0,
+              null
+            ]
+          },
+          {
+            "key": "totalPrecipitationOrTotalWaterEquivalent",
+            "timePeriod": -12,
+            "clip": [
+              0,
+              null
+            ]
+          }
+        ]
+      },
+      {
+        "harp_param": "AccPcp24h",
+        "units": "kg/m^2",
+        "accum_hours": 24,
+        "bufr_id": [
+          {
+            "key": "totalPrecipitationPast24Hours",
+            "clip": [
+              0,
+              null
+            ]
+          },
+          {
+            "key": "totalPrecipitationOrTotalWaterEquivalent",
+            "timePeriod": -24,
+            "clip": [
+              0,
+              null
+            ]
+          }
+        ]
+      }
+    ]
   },
   {
     "harp_param": "Q2m",
@@ -131,13 +372,42 @@
     "grib_id": {
       "shortName": "2sh",
       "productDefinitionTemplateNumber": "0"
-    }
+    },
+    "units": "kg/kg",
+    "obsoul_id": {
+      "varno": 7,
+      "value": "obs_3"
+    },
+    "bufr_id": [
+      {
+        "key": "specificHumidityAt2M"
+      },
+      {
+        "key": "specificHumidity"
+      }
+    ]
   },
   {
     "harp_param": "CCtot",
     "method": "bilin",
     "grib_id": {
       "shortName": "tcc"
+    },
+    "units": "percent",
+    "obsoul_id": {
+      "varno": 91,
+      "value": "obs_3",
+      "valid_range": [
+        0,
+        100
+      ]
+    },
+    "bufr_id": {
+      "key": "cloudCoverTotal",
+      "valid_range": [
+        0,
+        100
+      ]
     }
   }
 ]

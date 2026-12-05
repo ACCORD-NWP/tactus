@@ -44,7 +44,9 @@
 [boundaries.lam]
 
 [collectlogs.hourlogs]
-  joboutdir = "@ECF_OUT@/@CASE@/@YYYY@@MM@@DD@/@HH@@mm@"
+  # The ecflow template adds the cycle family: @YYYY@@MM@@DD@/@HH@@mm@,
+  # or Cycles/@HH@@mm@ in a YMD repeat
+  joboutdir = "@ECF_OUT@/@CASE@"
   tarname = "@YYYY@@MM@@DD@_@HH@@mm@"
   task_logs = "@WRK@"
 
@@ -103,6 +105,8 @@
   json2tab = "include/json2tab.toml"
   macros = "include/macros.toml"
   mars = "include/mars_settings.toml"
+  observations = "include/observations.toml"
+  obstable = "include/obstable.toml"
   platform = "include/platform_paths/@HOST@.toml"
   reference_checker = "include/reference_checker.toml"
   remove = "include/remove.toml"
@@ -132,7 +136,9 @@
   do_interpolsstsic = true
   do_marsprep = true
   do_mergesqlite = true
+  do_obstable = false
   do_pgd = true
+  do_repeat = false
   do_soil = true
   interpolate_boundaries = true
   mirror_host_case = false
@@ -148,5 +154,6 @@
   bddir_sst = "@BDDIR@"
   casedir = "@SCRATCH@/@SYS_NAME@/@CASE@"
   climdir = "@CASEDIR@/climate/@DOMAIN@"
+  dadir = "@CASEDIR@/da/@DOMAIN@/@YYYY@/@MM@/@DD@/@HH@/@MEMBER_STR@"
   logs = "@ARCHIVE_ROOT@/logs"
   prev_case = "@CASE@"

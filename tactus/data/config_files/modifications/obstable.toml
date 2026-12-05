@@ -1,0 +1,24 @@
+[general]
+  case = "obstable_example_@OBSERVATIONS.PROVIDER@_@YMD_START@_@HH_START@"
+
+[general.times]
+  start = "2025-02-09T00:00:00Z"
+  end = "2025-02-10T00:00:00Z"
+
+[observations]
+  provider = "IPMA"
+
+[platform]
+  obs_dir = "/scratch/prt2342/tmptest/obs/@YYYY@/@MM@/@DD@"
+
+[submission]
+  bindir = "/ec/project/accord/IAL/CY50t2/obsproc/R64/bin"
+  bindir_gl = "@SUBMISSION.BINDIR@"
+
+[submission.task_exceptions.Forecast]
+  bindir = "@SUBMISSION.BINDIR@"
+
+[suite_control]
+  suite_definition = "ObsprocSuiteDefinition"
+  do_obstable = true
+  do_repeat = true
