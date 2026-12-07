@@ -42,15 +42,19 @@ def canari_iprsa():
     return iprsa
 
 
-def canari_namelists(config):
+def canari_namelists(config, ext_sst=False):
     """Write the CANARI namelists fort.4 and EXSEG1.nam to the current directory.
 
     Args:
         config (ParsedConfig): Configuration
+        ext_sst (bool): The external SST/SIC is linked as ICMSHANALESST
 
     """
     nlgen = NamelistGenerator(config, "canari")
     nlgen.load("canari")
+    if ext_sst:
+        # Above canari_base, below any namelist_update from the config
+        nlgen.cndict["canari"].insert(1, "canari_ext_sst")
     nml = nlgen.assemble_namelist("canari")
     if "NAMPRE" not in nml:
         nml["NAMPRE"] = {}
@@ -85,14 +89,44 @@ class Canari(Task):
         self.masterodb = self.get_binary("MASTERODB")
         logger.debug("Constructed Canari task")
 
+    def external_sst(self):
+        """Find the SST/SIC of the host model valid at the basetime.
+
+        InterpolSstSic makes it for IFS boundaries (C903). CANARI reads it as
+        ICMSHANALESST (LECSST) and writes it into the SURFEX SST of the analysis,
+        which is the SST the forecast keeps.
+
+        Returns:
+            str: The EXT_SST_SIC file, or None without InterpolSstSic
+
+        Raises:
+            FileNotFoundError: InterpolSstSic runs but the file is missing
+
+        """
+        if not (
+            self.config.get("suite_control.do_interpolsstsic", False)
+            and self.config.get("suite_control.do_marsprep", False)
+        ):
+            logger.warning("Canari: no external SST, the SURFEX SST is not updated")
+            return None
+        sst_file = self.platform.substitute(
+            f"{self.config['system.intp_bddir']}/"
+            f"{self.config['file_templates.sstfile.archive']}",
+            bd_index=0,
+        )
+        if not os.path.isfile(sst_file):
+            raise FileNotFoundError(f"Canari: external SST {sst_file} not found")
+        return sst_file
+
     def execute(self):
         """Run CANARI and archive the surface analysis."""
         (yyyy, mm, dd, hh) = split_date(self.basetime)
         da_dir = self.platform.substitute(self.da_dir)
         odb_dir = os.path.join(da_dir, self.obs.family, "odbmerge")
+        ext_sst = self.external_sst()
 
         # --- namelists ---
-        canari_namelists(self.config)
+        canari_namelists(self.config, ext_sst=ext_sst is not None)
 
         # --- static input data and climate files ---
         # The climate file of the neighbouring month in time is read as well
@@ -126,6 +160,8 @@ class Canari(Task):
         # non-hydrostatic fields of the guess survive in ICMSHANAL+0000.
         self.fmanager.input(fg_atm, "ICMSHANAL+0000", provider_id="copy")
         self.fmanager.input(fg_sfx, "ICMSHANAL+0000.sfx", provider_id="copy")
+        if ext_sst is not None:
+            self.fmanager.input(ext_sst, "ICMSHANALESST")
 
         # --- merged ECMA and its subbases (CANARI updates them) ---
         if not os.path.isdir(odb_dir):

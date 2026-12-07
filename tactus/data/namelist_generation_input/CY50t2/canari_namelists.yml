@@ -429,3 +429,7 @@ canari_base:
     NCOMBFLEN: 1800000
     LSLONDEM: false
     LEQ_REGIONS: false
+canari_ext_sst:
+  NACTEX:
+    LECSST: true
+    RCLISST: 1.
