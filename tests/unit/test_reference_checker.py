@@ -26,6 +26,7 @@ from tactus.reference_checker import (
     ReferenceCheckManager,
     XToolChecker,
     init_shared_ciboulai_experiment,
+    read_ciboulai_xpid,
     shared_ciboulai_modifs,
 )
 from tactus.toolbox import FileManager
@@ -1019,7 +1020,7 @@ def make_ciboulai_config(tmp_path, **overrides):
         "enabled": True,
         "server": "https://ciboulai.test/davai/",
         "token_file": str(tmp_path / "token.txt"),
-        "name_file": str(tmp_path / "checks" / "ciboulai.cfg"),
+        "xpinfo_file": str(tmp_path / "checks" / "xpinfo.json"),
         "counter_file": str(tmp_path / "shared" / "ciboulai_counter"),
         "experiment_name": "ttr-{counter}-{machine}@{user}",
         "task_prefix": "",
@@ -1029,6 +1030,13 @@ def make_ciboulai_config(tmp_path, **overrides):
     }
     config.update(overrides)
     return config
+
+
+def write_xpinfo(path, xpid, **extra):
+    """Write an xpinfo file describing the experiment xpid."""
+    os.makedirs(os.path.dirname(str(path)), exist_ok=True)
+    with open(path, "w", encoding="utf8") as file:
+        json.dump({"xpid": xpid, "user": "user", **extra}, file)
 
 
 def make_publisher(tmp_path, platform, **overrides):
@@ -1057,8 +1065,8 @@ class TestPublishToCiboulai:
 
         name = f"ttr-0001-{publisher.machine}@cvap"
         assert publisher.xpid == name
-        with open(publisher.name_file, "r") as file:
-            assert file.read().strip() == name
+        with open(publisher.xpinfo_file, "r") as file:
+            assert json.load(file) == ciboulai_server.json_data(0)["xpinfo"]
         with open(publisher.counter_file, "r") as file:
             assert file.read().strip() == "1"
 
@@ -1091,9 +1099,7 @@ class TestPublishToCiboulai:
         self, ciboulai_server, ciboulai_platform, tmp_path
     ):
         """Test that a stored experiment name survives a rerun unchanged."""
-        os.makedirs(os.path.join(tmp_path, "checks"), exist_ok=True)
-        with open(os.path.join(tmp_path, "checks", "ciboulai.cfg"), "w") as file:
-            file.write("ttr-0042-previous@user\n")
+        write_xpinfo(tmp_path / "checks" / "xpinfo.json", "ttr-0042-previous@user")
         publisher = make_publisher(tmp_path, ciboulai_platform)
 
         assert publisher.ensure_experiment(reset=True) is True
@@ -1105,9 +1111,7 @@ class TestPublishToCiboulai:
         self, ciboulai_server, ciboulai_platform, tmp_path
     ):
         """Test that tasks other than the creator do not reset the experiment."""
-        os.makedirs(os.path.join(tmp_path, "checks"), exist_ok=True)
-        with open(os.path.join(tmp_path, "checks", "ciboulai.cfg"), "w") as file:
-            file.write("ttr-0042-previous@user\n")
+        write_xpinfo(tmp_path / "checks" / "xpinfo.json", "ttr-0042-previous@user")
         publisher = make_publisher(tmp_path, ciboulai_platform)
 
         assert publisher.ensure_experiment(reset=False) is True
@@ -1144,7 +1148,7 @@ class TestPublishToCiboulai:
         assert publisher.ensure_experiment(reset=True) is False
         assert publisher.publish("Forecast.0001", "itself", {}) is False
         assert ciboulai_server.posts == []
-        assert not os.path.exists(publisher.name_file)
+        assert not os.path.exists(publisher.xpinfo_file)
         assert not os.path.exists(publisher.counter_file)
 
     def test_missing_token_skips_publication(
@@ -1394,46 +1398,69 @@ class TestPublishToCiboulai:
         assert xpinfo["comment"] == "61556a04c0 (feature/davai_summary)"
 
     def test_xpinfo_written_to_disk(self, ciboulai_server, ciboulai_platform, tmp_path):
-        """Test that the xpinfo sent is written to the stack, like Davai."""
-        stack_dir = tmp_path / "checks" / "summaries_stack"
-        stack_dir.mkdir(parents=True)
-        (stack_dir / "xpinfo.json").write_text(
-            json.dumps({"xpid": "other", "user": "nobody", "extra": "stale"})
-        )
+        """Test that the xpinfo file holds exactly what was posted, like Davai."""
         xpinfo, publisher = self._posted_xpinfo(
             ciboulai_server, ciboulai_platform, tmp_path
         )
-        # a previous file is not read back: the posted description is computed
-        assert xpinfo["xpid"] == publisher.xpid
-        assert xpinfo["user"] == "cvap"
+        assert publisher.xpinfo_file == str(tmp_path / "checks" / "xpinfo.json")
+        with open(publisher.xpinfo_file, encoding="utf8") as file:
+            assert json.load(file) == xpinfo
+        assert not list((tmp_path / "checks").glob("*.tmp"))
+
+    def test_reset_rewrites_the_xpinfo(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test that a reset keeps the name but rewrites the description."""
+        xpinfo_file = tmp_path / "checks" / "xpinfo.json"
+        write_xpinfo(xpinfo_file, "ttr-0042-previous@user", extra="stale")
+        xpinfo, publisher = self._posted_xpinfo(
+            ciboulai_server, ciboulai_platform, tmp_path
+        )
+        assert publisher.xpid == "ttr-0042-previous@user"
+        assert xpinfo["xpid"] == "ttr-0042-previous@user"
+        # the previous description is not carried forward
         assert "extra" not in xpinfo
-        # and the file now holds exactly what was posted
-        written = json.loads((stack_dir / "xpinfo.json").read_text())
-        assert written == xpinfo
-        assert not list(stack_dir.glob("*.tmp"))
+        assert json.loads(xpinfo_file.read_text()) == xpinfo
 
-    def test_xpinfo_written_when_stack_is_missing(
+    def test_xpinfo_survives_the_stack_deletion(
         self, ciboulai_server, ciboulai_platform, tmp_path
     ):
-        """Test that the stack directory is created to write the xpinfo."""
+        """Test that a rerun, which deletes the stack, reuses the experiment."""
         publisher = make_publisher(tmp_path, ciboulai_platform)
-        shutil.rmtree(publisher.stack_dir)
         assert publisher.ensure_experiment(reset=True) is True
-        path = os.path.join(publisher.stack_dir, "xpinfo.json")
-        with open(path, encoding="utf8") as file:
-            assert json.load(file) == ciboulai_server.json_data(0)["xpinfo"]
+        shutil.rmtree(publisher.stack_dir)
+        rerun = make_publisher(tmp_path, ciboulai_platform)
+        assert rerun.ensure_experiment(reset=True) is True
+        assert rerun.xpid == publisher.xpid
+        assert ciboulai_server.types() == ["xpinfo", "xpinfo"]
+        with open(publisher.counter_file, "r") as file:
+            assert file.read().strip() == "1"
 
-    def test_xpinfo_write_failure_does_not_block(
+    def test_invalid_xpinfo_creates_a_new_experiment(
         self, ciboulai_server, ciboulai_platform, tmp_path
     ):
-        """Test that the xpinfo is posted even when it cannot be written."""
+        """Test that an unreadable xpinfo file is replaced by a new experiment."""
+        xpinfo_file = tmp_path / "checks" / "xpinfo.json"
+        xpinfo_file.parent.mkdir(parents=True)
+        xpinfo_file.write_text("ttr-0042-previous@user\n")
+        assert read_ciboulai_xpid(str(xpinfo_file)) is None
+        xpinfo, publisher = self._posted_xpinfo(
+            ciboulai_server, ciboulai_platform, tmp_path
+        )
+        assert publisher.xpid == f"ttr-0001-{publisher.machine}@cvap"
+        assert read_ciboulai_xpid(str(xpinfo_file)) == publisher.xpid
+
+    def test_xpinfo_write_failure_is_reported(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test that an experiment whose name cannot be stored is not posted."""
         publisher = make_publisher(tmp_path, ciboulai_platform)
-        shutil.rmtree(publisher.stack_dir)
-        # a file in place of the stack directory: the xpinfo cannot be written
-        Path(publisher.stack_dir).write_text("")
-        assert publisher.ensure_experiment(reset=True) is True
-        xpinfo = ciboulai_server.json_data(0)["xpinfo"]
-        assert xpinfo["xpid"] == publisher.xpid
+        # a directory in place of the xpinfo file: it cannot be written
+        os.makedirs(publisher.xpinfo_file)
+        with pytest.raises(IsADirectoryError):
+            publisher.ensure_experiment(reset=True)
+        assert ciboulai_server.posts == []
+        assert not list((tmp_path / "checks").glob("*.tmp"))
 
     def test_git_info_has_log(self):
         """Test that the git information holds the one line log of HEAD."""
@@ -1459,9 +1486,7 @@ class TestPublishToCiboulai:
     ):
         """Test that a case of a shared experiment only publishes to it."""
         config = make_ciboulai_config(tmp_path, manage_experiment=False)
-        os.makedirs(os.path.dirname(config["name_file"]), exist_ok=True)
-        with open(config["name_file"], "w") as file:
-            file.write("ttr-0007-shared@user\n")
+        write_xpinfo(config["xpinfo_file"], "ttr-0007-shared@user")
         stack_dir = str(tmp_path / "checks" / "summaries_stack")
         summary = CheckSummaryCiboulai(
             "ciboulai", stack_dir, config, str(tmp_path / "summary.json")
@@ -1488,14 +1513,14 @@ class TestPublishToCiboulai:
         assert publisher.publish("Forecast.0001", "itself", {}) is False
         assert ciboulai_server.posts == []
         assert not os.path.exists(publisher.counter_file)
-        assert not os.path.exists(publisher.name_file)
+        assert not os.path.exists(publisher.xpinfo_file)
 
     def test_shared_ciboulai_modifs(self):
         """Test the modifications applied by tactus test to its cases."""
-        assert shared_ciboulai_modifs("/tests/ciboulai.cfg") == {
+        assert shared_ciboulai_modifs("/tests/xpinfo.json") == {
             "reference_checker": {
                 "ciboulai": {
-                    "name_file": "/tests/ciboulai.cfg",
+                    "xpinfo_file": "/tests/xpinfo.json",
                     "manage_experiment": False,
                 }
             }
@@ -1521,20 +1546,21 @@ class TestPublishToCiboulai:
         enabled = self._case_config_file(
             basic_config, tmp_path, "b", manage_experiment=False
         )
-        name_file = str(tmp_path / "ttr" / "ciboulai.cfg")
+        xpinfo_file = str(tmp_path / "ttr" / "xpinfo.json")
 
         xpid = init_shared_ciboulai_experiment(
-            [disabled, enabled], name_file, usecase="ttr_conf"
+            [disabled, enabled], xpinfo_file, usecase="ttr_conf"
         )
         assert xpid is not None
         assert ciboulai_server.json_data(0)["xpinfo"]["usecase"] == "ttr_conf"
         assert xpid.startswith("ttr-0001-")
-        with open(name_file, "r") as file:
-            assert file.read().strip() == xpid
+        assert read_ciboulai_xpid(xpinfo_file) == xpid
+        with open(xpinfo_file, "r") as file:
+            assert json.load(file) == ciboulai_server.json_data(0)["xpinfo"]
         assert ciboulai_server.types() == ["xpinfo"]
 
         # a new run reuses the experiment and resets it
-        assert init_shared_ciboulai_experiment([enabled], name_file) == xpid
+        assert init_shared_ciboulai_experiment([enabled], xpinfo_file) == xpid
         assert ciboulai_server.types() == ["xpinfo", "xpinfo"]
         assert {form["xpid"] for _, form in ciboulai_server.posts} == {xpid}
 
@@ -1543,16 +1569,16 @@ class TestPublishToCiboulai:
     ):
         """Test that nothing happens when no case publishes to Ciboulai."""
         disabled = self._case_config_file(basic_config, tmp_path, "a", enabled=False)
-        name_file = str(tmp_path / "ttr" / "ciboulai.cfg")
-        assert init_shared_ciboulai_experiment([disabled], name_file) is None
+        xpinfo_file = str(tmp_path / "ttr" / "xpinfo.json")
+        assert init_shared_ciboulai_experiment([disabled], xpinfo_file) is None
         assert ciboulai_server.posts == []
-        assert not os.path.exists(name_file)
+        assert not os.path.exists(xpinfo_file)
 
     def test_init_shared_experiment_errors_are_not_fatal(self, tmp_path):
         """Test that an unreadable configuration is reported, not raised."""
-        name_file = str(tmp_path / "ciboulai.cfg")
+        xpinfo_file = str(tmp_path / "xpinfo.json")
         missing = str(tmp_path / "missing.toml")
-        assert init_shared_ciboulai_experiment([missing], name_file) is None
+        assert init_shared_ciboulai_experiment([missing], xpinfo_file) is None
 
     def test_ciboulai_summary_publishes_written_files(
         self, ciboulai_server, ciboulai_platform, tmp_path

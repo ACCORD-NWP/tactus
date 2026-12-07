@@ -60,7 +60,7 @@
   enabled = false
   server = "https://www.umr-cnrm.fr/davai/"
   experiment_name = "ttr-{counter}-{machine}@{user}"
-  name_file = "@CASEDIR@/checks/ciboulai.cfg"
+  xpinfo_file = "@CASEDIR@/checks/xpinfo.json"
   manage_experiment = true
   task_prefix = "@CASE@"
   counter_file = "@PERM@/tactus_ciboulai/counter"

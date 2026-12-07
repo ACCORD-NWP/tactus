@@ -1003,15 +1003,15 @@ class PublishToCiboulai:
             ciboulai_config.get("token_file"),
             platform.get_platform_value("ciboulai_token_file"),
         )
-        self.name_file = self._expand(
+        self.xpinfo_file = self._expand(
             platform,
-            ciboulai_config.get("name_file"),
-            os.path.join(os.path.dirname(stack_dir), "ciboulai.cfg"),
+            ciboulai_config.get("xpinfo_file"),
+            os.path.join(os.path.dirname(stack_dir), "xpinfo.json"),
         )
         self.counter_file = self._expand(
             platform,
             ciboulai_config.get("counter_file"),
-            os.path.join(os.path.dirname(self.name_file), "ciboulai_counter"),
+            os.path.join(os.path.dirname(self.xpinfo_file), "ciboulai_counter"),
         )
 
         default_xp_name = "ttr-{counter}-{machine}@{user}"
@@ -1118,50 +1118,46 @@ class PublishToCiboulai:
             self._token = token or None
         return self._token
 
-    def _read_name_file(self):
-        """Return the experiment name stored in the name file, or None."""
-        if os.path.exists(self.name_file):
-            with open(self.name_file, "r", encoding="utf8") as file:
-                name = file.read().strip()
-            if name:
-                return name
-        return None
+    def _resolve_experiment(self, reset):
+        """Read the experiment name from the xpinfo file, or create a new one.
 
-    def _write_name_file(self):
-        """Store the resolved experiment name in the name file.
+        The xpinfo file (xpinfo.json) holds the description of the experiment,
+        as Davai writes it, including its name (xpid). Its lock is held from
+        the read to the write, so that concurrent tasks agree on a single
+        experiment name. When the experiment is not managed here (shared
+        experiment created by tactus test), the file is only read: self.xpid
+        stays None if missing. Otherwise the description is (re)written when
+        the experiment is new or reset is requested.
 
-        Must be called while holding the lock of the name file.
-        """
-        with open(self.name_file, "w", encoding="utf8") as file:
-            file.write(f"{self.xpid}\n")
-
-    def _resolve_name(self):
-        """Read the experiment name, or build and store a new one.
-
-        The name file lock is held from the read to the write, so that
-        concurrent tasks of the same case agree on a single experiment name.
-        When the experiment is not managed here (shared experiment created by
-        tactus test), the name is only read: self.xpid stays None if missing.
+        Args:
+            reset: rewrite the description of an existing experiment
 
         Returns:
-            True when a new experiment name was created
+            the description to post to the server, or None when there is none
         """
-        self._makedirs(os.path.dirname(self.name_file))
-        with FileLock(self.name_file, timeout=LOCK_TIMEOUT, check_interval=1):
-            self.xpid = self._read_name_file()
-            if self.xpid is not None:
-                return False
-            if not self.manage_experiment:
-                logger.warning(
-                    f"No shared Ciboulai experiment found in {self.name_file}, "
-                    "skipping publication to the server"
-                )
-                self._skipped = True
-                return False
-            self.xpid = self._build_name(self._next_counter())
-            self._write_name_file()
-        logger.info(f"Created the Ciboulai experiment: {self.xpid}")
-        return True
+        self._makedirs(os.path.dirname(self.xpinfo_file))
+        with FileLock(self.xpinfo_file, timeout=LOCK_TIMEOUT, check_interval=1):
+            self.xpid = read_ciboulai_xpid(self.xpinfo_file)
+            is_new = self.xpid is None
+            if is_new:
+                if not self.manage_experiment:
+                    logger.warning(
+                        f"No shared Ciboulai experiment found in {self.xpinfo_file}, "
+                        "skipping publication to the server"
+                    )
+                    self._skipped = True
+                    return None
+                self.xpid = self._build_name(self._next_counter())
+            if not (self.manage_experiment and (reset or is_new)):
+                return None
+            xpinfo = dict(self.experiment_info)
+            xpinfo["initial_time_of_launch"] = utc_now_iso()
+            xpinfo["xpid"] = self.xpid
+            xpinfo["user"] = self.user
+            self._write_xpinfo(xpinfo)
+        if is_new:
+            logger.info(f"Created the Ciboulai experiment: {self.xpid}")
+        return xpinfo
 
     def _next_counter(self):
         """Return the next experiment counter.
@@ -1194,44 +1190,25 @@ class PublishToCiboulai:
             counter=f"{counter:04d}", machine=self.machine, user=self.user
         )
 
-    def _xpinfo_payload(self):
-        """Build the xpinfo payload of the experiment (re)initialisation.
-
-        Like Davai, the description is written to <stack_dir>/xpinfo.json
-        before it is posted, which keeps a record of what was sent.
-
-        Returns:
-            the JSON string to post with type 'xpinfo'
-        """
-        xpinfo = dict(self.experiment_info)
-        xpinfo["initial_time_of_launch"] = utc_now_iso()
-        xpinfo["xpid"] = self.xpid
-        xpinfo["user"] = self.user
-        self._write_xpinfo(xpinfo)
-        return json.dumps({"xpinfo": xpinfo}, indent=4, sort_keys=True)
-
     def _write_xpinfo(self, xpinfo):
-        """Write the experiment description to <stack_dir>/xpinfo.json.
+        """Write the experiment description to the xpinfo file, atomically.
 
-        Best effort: a failure is logged and does not prevent the publication.
+        Must be called while holding the lock of the xpinfo file. A failure is
+        raised: the file holds the experiment name shared by all the tasks.
 
         Args:
             xpinfo: the experiment description sent to the server
         """
-        path = os.path.join(self.stack_dir, "xpinfo.json")
-        tmppath = f"{path}.{os.getpid()}.tmp"
+        tmppath = f"{self.xpinfo_file}.{os.getpid()}.tmp"
         try:
-            self._makedirs(self.stack_dir)
             with open(tmppath, "w", encoding="utf8") as file:
                 json.dump(xpinfo, file, indent=4, sort_keys=True)
                 file.write("\n")
-            os.replace(tmppath, path)
-        except OSError as error:
-            logger.warning(
-                f"Could not write the Ciboulai experiment info {path}: {error}"
-            )
+            os.replace(tmppath, self.xpinfo_file)
+        except OSError:
             with contextlib.suppress(OSError):
                 os.remove(tmppath)
+            raise
 
     def _http_post_form(self, url, form):
         """POST a form-encoded dictionary, return (http_status, body_text).
@@ -1318,10 +1295,10 @@ class PublishToCiboulai:
     def ensure_experiment(self, reset):
         """Make sure the experiment exists on the server for publishing.
 
-        The experiment name is resolved from the name file, or built from a
-        new counter value and stored. The experiment is created or cleared
-        by posting its xpinfo, always on first resolution and, when reset
-        is requested, at every stack (re)creation.
+        The experiment name is read from the xpinfo file, or built from a
+        new counter value. The experiment is created or cleared by writing
+        its description to the xpinfo file and posting it, like Davai: always
+        on creation and, when reset is requested, at every stack (re)creation.
 
         Args:
             reset: also post the xpinfo when reusing an existing name
@@ -1336,12 +1313,15 @@ class PublishToCiboulai:
             logger.warning("No ciboulai token found, skipping publication to the server")
             self._skipped = True
             return False
-        is_new = self.xpid is None and self._resolve_name()
+        xpinfo = None
+        if self.xpid is None or (reset and self.manage_experiment):
+            xpinfo = self._resolve_experiment(reset)
         if self.xpid is None:
             # shared experiment not created yet
             return False
-        if self.manage_experiment and (reset or is_new):
-            ok, info = self._post_api(self._xpinfo_payload(), "xpinfo", token)
+        if xpinfo is not None:
+            payload = json.dumps({"xpinfo": xpinfo}, indent=4, sort_keys=True)
+            ok, info = self._post_api(payload, "xpinfo", token)
             if ok:
                 logger.info(f"Initialised the Ciboulai experiment: {info['message']}")
             else:
@@ -1377,31 +1357,52 @@ class PublishToCiboulai:
         return ok
 
 
-def shared_ciboulai_modifs(name_file) -> dict:
-    """Return the modifications making a case publish to a shared experiment.
-
-    Used by tactus test: all its cases publish to the experiment whose name
-    is stored in name_file, and never create nor reset it.
+def read_ciboulai_xpid(xpinfo_file):
+    """Return the experiment name stored in an xpinfo file.
 
     Args:
-        name_file: absolute path of the file holding the shared experiment name
+        xpinfo_file: path of the xpinfo.json describing the experiment
+
+    Returns:
+        the experiment name (xpid), or None when the file is missing or invalid
+    """
+    if not os.path.exists(xpinfo_file):
+        return None
+    try:
+        with open(xpinfo_file, "r", encoding="utf8") as file:
+            xpinfo = json.load(file)
+    except (OSError, ValueError) as error:
+        logger.warning(f"Invalid Ciboulai experiment info {xpinfo_file}: {error}")
+        return None
+    xpid = xpinfo.get("xpid") if isinstance(xpinfo, dict) else None
+    return str(xpid) if xpid else None
+
+
+def shared_ciboulai_modifs(xpinfo_file) -> dict:
+    """Return the modifications making a case publish to a shared experiment.
+
+    Used by tactus test: all its cases publish to the experiment described in
+    xpinfo_file, and never create nor reset it.
+
+    Args:
+        xpinfo_file: absolute path of the xpinfo.json of the shared experiment
 
     Returns:
         the configuration modifications to merge into the case modifs
     """
     return {
         "reference_checker": {
-            "ciboulai": {"name_file": name_file, "manage_experiment": False}
+            "ciboulai": {"xpinfo_file": xpinfo_file, "manage_experiment": False}
         }
     }
 
 
-def _shared_publisher(config_files, name_file, usecase=None):
+def _shared_publisher(config_files, xpinfo_file, usecase=None):
     """Return the publisher managing the experiment shared by test cases.
 
     Args:
         config_files: the configuration files of the test cases
-        name_file: absolute path of the file holding the shared experiment name
+        xpinfo_file: absolute path of the xpinfo.json of the shared experiment
         usecase: the usecase shown on the experiment page, None to keep the
             configured one
 
@@ -1414,27 +1415,31 @@ def _shared_publisher(config_files, name_file, usecase=None):
         ciboulai_config = case_config.get("reference_checker.ciboulai")
         if ciboulai_config and ciboulai_config.get("enabled", False):
             ciboulai_config = dict(ciboulai_config)
-            ciboulai_config.update({"name_file": name_file, "manage_experiment": True})
+            ciboulai_config.update({
+                "xpinfo_file": xpinfo_file,
+                "manage_experiment": True,
+            })
             if usecase:
                 ciboulai_config["usecase"] = usecase
             return PublishToCiboulai(
-                ciboulai_config, Platform(case_config), os.path.dirname(name_file)
+                ciboulai_config, Platform(case_config), os.path.dirname(xpinfo_file)
             )
     return None
 
 
-def init_shared_ciboulai_experiment(config_files, name_file, usecase=None):
+def init_shared_ciboulai_experiment(config_files, xpinfo_file, usecase=None):
     """Create, or reset, the Ciboulai experiment shared by test cases.
 
     The Ciboulai settings (server, token, counter...) are taken from the first
     case configuration where the publication is enabled. The experiment name is
-    read from name_file, or built from a new counter value and stored there,
-    then the experiment is (re)initialised on the server, which clears it.
+    read from xpinfo_file, or built from a new counter value; the description
+    is (re)written there, then the experiment is (re)initialised on the server,
+    which clears it.
     Best effort: errors are logged, never raised.
 
     Args:
         config_files: the configuration files of the test cases
-        name_file: absolute path of the file holding the shared experiment name
+        xpinfo_file: absolute path of the xpinfo.json of the shared experiment
         usecase: the usecase shown on the experiment page, e.g. the name of
             the tactus test configuration
 
@@ -1442,7 +1447,7 @@ def init_shared_ciboulai_experiment(config_files, name_file, usecase=None):
         the experiment name, or None when no case publishes to Ciboulai
     """
     try:
-        publisher = _shared_publisher(config_files, name_file, usecase)
+        publisher = _shared_publisher(config_files, xpinfo_file, usecase)
         created = publisher is not None and publisher.ensure_experiment(reset=True)
     except Exception as error:  # noqa: BLE001
         logger.warning(f"Could not initialise the shared Ciboulai experiment: {error!r}")

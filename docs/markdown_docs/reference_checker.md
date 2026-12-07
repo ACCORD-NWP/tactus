@@ -218,7 +218,7 @@ configures the connection:
   server = "https://www.umr-cnrm.fr/davai/"
   token_file = "/path/to/ciboulai/token"
   experiment_name = "ttr-{counter}-{machine}@{user}"
-  name_file = "@CASEDIR@/checks/ciboulai.cfg"
+  xpinfo_file = "@CASEDIR@/checks/xpinfo.json"
   manage_experiment = true
   task_prefix = "@CASE@"
   usecase = "@CASE@"
@@ -237,12 +237,15 @@ configures the connection:
 - `experiment_name`: pattern to build the experiment name, from the fields
   `{counter}` (zero-padded to 4 digits), `{machine}` (the platform host) and
   `{user}` (the unix user), e.g. `ttr-0112-atos_bologna@cvap`.
-- `name_file` (`ciboulai.cfg`): file where the resolved experiment name is
-  stored. All tasks of the experiment reuse it, so the name is built once per
-  case directory.
+- `xpinfo_file` (`xpinfo.json`): description of the experiment, as Davai
+  writes it, including its name (`xpid`). All tasks of the experiment read
+  the name from it, so the name is built once per case directory. It is kept
+  out of the summary stack, which is deleted when a case is rerun, so that
+  reruns reuse (and reset) the same experiment. It is protected by a file
+  lock while it is read and written.
 - `manage_experiment`: when `true` (default), the case creates the experiment
   and resets it in the `create_summary` task. When `false`, the case only
-  publishes to the experiment found in `name_file`, and skips the publication
+  publishes to the experiment found in `xpinfo_file`, and skips the publication
   when that file does not exist.
 - `task_prefix`: prefix of the task names sent to the server, `@CASE@` by
   default, e.g. `<case>.Forecast.mbr000`, so that the results of several cases
@@ -261,10 +264,8 @@ configures the connection:
 
 When an experiment is created or reset, its description is sent to the server
 (the `xpinfo` of a Davai experiment). Like Davai, it is first written to
-`xpinfo.json` in the summary stack directory, which keeps a record of what was
-sent; with `tactus test`, this is the stack of the case that created the
-experiment. Ciboulai shows it in the header of the
-experiment page, as `against <ref_xpid>` and `<comment> (<usecase>)`:
+`xpinfo_file`, which keeps a record of what was sent. Ciboulai shows it in the
+header of the experiment page, as `against <ref_xpid>` and `<comment> (<usecase>)`:
 
 - `comment`: the tested tactus commit, `git log --decorate --oneline -n 1`
 - `ial_git_ref`: the tested tactus branch
@@ -293,11 +294,11 @@ configuration when the case is created.
 
 `tactus test` publishes all its cases to a single experiment:
 
-- the configuration of every case gets `name_file = <test_dir>/ciboulai.cfg`
+- the configuration of every case gets `xpinfo_file = <test_dir>/xpinfo.json`
   and `manage_experiment = false`, so no case creates or resets the experiment;
 - when the suites are started (`-r`), `tactus test` creates the experiment,
   using the Ciboulai settings of the first case where publication is enabled,
-  and stores its name in `<test_dir>/ciboulai.cfg`. Later runs with `-r` reuse
+  and writes its description in `<test_dir>/xpinfo.json`. Later runs with `-r` reuse
   this experiment and reset it before starting the suites;
 - the task names are prefixed with the case name (`task_prefix`);
 - `tactus test` without `-m`/`-r` prints the name of the experiment along with

@@ -25,6 +25,7 @@ from .logs import logger
 from .reference_checker import (
     CheckSummaryAnalysis,
     init_shared_ciboulai_experiment,
+    read_ciboulai_xpid,
     shared_ciboulai_modifs,
 )
 from .toolbox import Platform
@@ -67,8 +68,8 @@ class TestCases:
         self.refchecks = definitions.get("refchecks", {})
         self.genchecks = definitions.get("genchecks", {})
         self.test_dir = definitions.get("test_dir", f"ttr-configs/{self.tag}_configs")
-        # file holding the Ciboulai experiment shared by all the cases
-        self.ciboulai_name_file = os.path.abspath(f"{self.test_dir}/ciboulai.cfg")
+        # description (xpinfo.json) of the Ciboulai experiment shared by the cases
+        self.ciboulai_xpinfo_file = os.path.abspath(f"{self.test_dir}/xpinfo.json")
         self.ial = definitions.get("ial", {})
         self.gl = definitions.get("gl", {})
         ial_options = {
@@ -284,7 +285,7 @@ class TestCases:
             # Merge and replace macros
             modifs = merge_dicts(self.modifs, self.refchecks, True)
             modifs = merge_dicts(
-                modifs, shared_ciboulai_modifs(self.ciboulai_name_file), True
+                modifs, shared_ciboulai_modifs(self.ciboulai_xpinfo_file), True
             )
             if self.generate_refs:
                 modifs = merge_dicts(modifs, self.genchecks, True)
@@ -402,7 +403,7 @@ class TestCases:
                     f"{self.test_dir}/{config_names['config_names'][case]}.toml"
                     for case in cases
                 ],
-                self.ciboulai_name_file,
+                self.ciboulai_xpinfo_file,
                 usecase=self.config_name,
             )
         remove_cmds = []
@@ -667,9 +668,9 @@ class TestCases:
             width = max(width, len(case_name))
 
         if len(summaries) > 0:
-            if os.path.exists(self.ciboulai_name_file):
-                with open(self.ciboulai_name_file, "r", encoding="utf8") as f:
-                    logger.info("Ciboulai experiment {}", f.read().strip())
+            xpid = read_ciboulai_xpid(self.ciboulai_xpinfo_file)
+            if xpid:
+                logger.info("Ciboulai experiment {}", xpid)
             with contextlib.suppress(KeyError):
                 logger.info("Our version {}", self.ial["ial_hash"])
             with contextlib.suppress(KeyError):

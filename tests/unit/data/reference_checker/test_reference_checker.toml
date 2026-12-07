@@ -53,7 +53,7 @@
   enabled = false
   server = "http://ciboulai.invalid/davai/"
   token_file = "@WRK@/ciboulai_token"
-  name_file = "@WRK@/checks/ciboulai.cfg"
+  xpinfo_file = "@WRK@/checks/xpinfo.json"
   counter_file = "@WRK@/checks/ciboulai_counter"
   experiment_name = "ttr-{counter}-{machine}@{user}"
   tries = 1

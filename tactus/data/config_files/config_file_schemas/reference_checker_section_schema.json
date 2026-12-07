@@ -192,10 +192,10 @@
           "description": "Pattern of the experiment name, using the fields {counter}, {machine} and {user}",
           "default": "ttr-{counter}-{machine}@{user}"
         },
-        "name_file": {
+        "xpinfo_file": {
           "type": "string",
-          "description": "File storing the resolved experiment name, shared by all the tasks of the case",
-          "default": "@CASEDIR@/checks/ciboulai.cfg"
+          "description": "File describing the experiment (xpinfo.json, as Davai writes it), including its name shared by all the tasks of the case",
+          "default": "@CASEDIR@/checks/xpinfo.json"
         },
         "manage_experiment": {
           "type": "boolean",
