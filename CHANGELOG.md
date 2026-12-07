@@ -10,7 +10,89 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased](https://github.com/destination-earth-digital-twins/Deode-Prototype/tree/HEAD)
 
 ### Fixed
+- Fix leading zeros in c903 inputs. [#290](https://github.com/ACCORD-NWP/tactus/pull/290)(@kastelecn)
+- Change order of remove/start in test runner to avoid race condition. [#291](https://github.com/ACCORD-NWP/tactus/pull/291)(@uandrae)
+- Complete the missing configuration section schema [#295](https://github.com/ACCORD-NWP/tactus/pull/295) (@dhaumont)
+
+## [1.5.0] - 2026-11-10
+
+### Added
+- Add check on update to `CHANGELOG.md` for PRs [#283](https://github.com/ACCORD-NWP/tactus/pull/283)(@ewhelan)
+- Add configs for RHEL 9 PC. [#259](https://github.com/ACCORD-NWP/tactus/pull/259)(@ewhelan)
+- Add command line options for compilation to `tactus test`. [#261](https://github.com/ACCORD-NWP/tactus/pull/261)(@uandrae), [#286](https://github.com/ACCORD-NWP/tactus/pull/286)(@uandrae)
+- Add selection of UWC West domain definitions. [#249](https://github.com/ACCORD-NWP/tactus/pull/249)(@ewhelan)
+- Allow specify member information when generating namelists command line. [#244](https://github.com/ACCORD-NWP/tactus/pull/244)(@uandrae)
+- Allow to use duration of start_date specfication in mars config. Allows to introduce start date for IFSENS. [#243](https://github.com/ACCORD-NWP/tactus/pull/243)(@uandrae)
+
+### Changed
+- Update Mars request behaviour for levels lists. [#274](https://github.com/ACCORD-NWP/tactus/pull/274)(@pardallio)
+- Updated IAL and utci references. [#285](https://github.com/ACCORD-NWP/tactus/pull/285)(@uandrae)
+- Restore tests for E923Update. [#272](https://github.com/ACCORD-NWP/tactus/pull/272)(@uandrae)
+- Update Harmonie-Arome CY50t2 namelists [#198](https://github.com/ACCORD-NWP/tactus/pull/198)(@ealerskans)
+- Sets defaults for `archiving.hour.copy.config config` as it is not platform dependent. [#259](https://github.com/ACCORD-NWP/tactus/pull/259)(@uandrae)
+- Do not compile CY50T2 for the test-runner by default. [#251](https://github.com/ACCORD-NWP/tactus/pull/251)(@uandrae)
+- Stricter host detection rules for env + hostname definitions. [#254](https://github.com/ACCORD-NWP/tactus/pull/254)(@uandrae)
+- Change confusing trigger warnings to debug loggings. [#239](https://github.com/ACCORD-NWP/tactus/pull/239)(@uandrae)
+- Push OmegaConf to v2.4 and resolve some deprecation warnings. Fixes issue [\#234](https://github.com/ACCORD-NWP/tactus/issues/234). [#238](https://github.com/ACCORD-NWP/tactus/pull/238)(@adeckmyn)
+- Add option to use other cycle's executables for LBC task. [#223](https://github.com/ACCORD-NWP/tactus/pull/223)(@pardallio)
+
+### Fixed
+- Make usage of compile.ial_dir consistent place[#284](https://github.com/ACCORD-NWP/tactus/pull/284)(@uandrae)
+- Improve performance of fix_snow_layer by performing the change in place[#242](https://github.com/ACCORD-NWP/tactus/pull/242)(@dhaumont)
+- Use Python 3.12 in the documentation and package-build workflows, which failed on Ubuntu 26.04 runners. [#276](https://github.com/ACCORD-NWP/tactus/pull/276)(@kastelecn)
+- Make sure correct monthly data input is used in E923. [#275](https://github.com/ACCORD-NWP/tactus/pull/275)(@uandrae)
+- Make sure E923Update is not executed if create_static_data is false and for more than one member. [#245](https://github.com/ACCORD-NWP/tactus/pull/245)(@uandrae)
+- Correct ttr cleaning. [#260](https://github.com/ACCORD-NWP/tactus/pull/260)(@uandrae)
+- Correct derivation of suite name from git branch. [#240](https://github.com/ACCORD-NWP/tactus/pull/240)(@uandrae), [#258](https://github.com/ACCORD-NWP/tactus/pull/258)(@uandrae)
+- Fix unit testing for local testing [#271](https://github.com/ACCORD-NWP/tactus/pull/271)(@trygveasp)
+
+## [1.4.0] - 2026-10-11
+
+### Added
+- Add pertsurf for perturbing parameters in the surfex initial file. [#131](https://github.com/ACCORD-NWP/tactus/pull/131)(@xhzhaois)
+- Add PertAna, initial state perturbation. [#126](https://github.com/ACCORD-NWP/tactus/pull/126)(@ingerlf)
+- Introduce obsprocessing functionality. [#219](https://github.com/ACCORD-NWP/tactus/pull/219)(@bstrajnar, @uandrae)
+- Add assimilation suite skeleton. [#195](https://github.com/ACCORD-NWP/tactus/pull/195)(@bstrajnar, @uandrae)
+- Add support for generic task detection. [#199](https://github.com/ACCORD-NWP/tactus/pull/199)(@bstrajnar, @uandrae)
+- Add back suport to suspend ecflow node. [#205](https://github.com/ACCORD-NWP/tactus/pull/205)(@kastelecn)
+- Add support to compile assimilation related binaries. [#192](https://github.com/ACCORD-NWP/tactus/pull/192)(@bstrajnar, @uandrae)
+- Introduced perturbation tasks in the initial data selection procedure [#117](https://github.com/ACCORD-NWP/tactus/pull/117)(@uandrae)
+- Add support for environment settings from a file in TaskSettings [#196](https://github.com/ACCORD-NWP/tactus/pull/196)(@pardallio)
+- Introduced possibility to compile with GNU in CY50t2 [#188](https://github.com/ACCORD-NWP/tactus/pull/188)(@pardallio)
+
+### Changed
+- Update AROME namelist settings. [#207](https://github.com/ACCORD-NWP/tactus/pull/207)(@adeckmyn)
+- Add ArchiveDataBridge task (inactive by default) and an `add_time_family_nodes` hook in `TimeDependentFamily` so downstream suites can add tasks to each cycle. [#222](https://github.com/ACCORD-NWP/tactus/pull/222)(@kastelecn)
+- Bumped ecbundle version to 2.6.0 to use bundle merge functionality. [#220](https://github.com/ACCORD-NWP/tactus/pull/220)(@pardallio)
+- Change default to use latest tagged precompiled binaries on atos. [#145](https://github.com/ACCORD-NWP/tactus/pull/145)(@uandrae, @pardallio)
+- Updates .gitignore to exclude toml files in tactus folder and moves ttr config files to ttr-configs directory which is also in .gitignore [#194](https://github.com/ACCORD-NWP/tactus/pull/194)(@pardallio)
+- Update the unit-test CI container to Python 3.10 on Debian Bookworm so apt-based system dependency installation works again. [\#201](https://github.com/ACCORD-NWP/tactus/pull/201) (@uandrae)
+- Add option to BatchJob.run() to capture STDOUT in file. [#191](https://github.com/ACCORD-NWP/tactus/pull/191)(@bstrajnar, @uandrae)
+- Relax input yaml file name check in namelist generator. [#190](https://github.com/ACCORD-NWP/tactus/pull/190)(@bstrajnar, @uandrae)
+- Update test instructions. [#185](https://github.com/ACCORD-NWP/tactus/pull/185), [#187](https://github.com/ACCORD-NWP/tactus/pull/187)(@uandrae)
+- Make config-file mandatory for some commands. [#174](https://github.com/ACCORD-NWP/tactus/pull/174)(@dhaumont)
+- Updated reference checker with more tests and bugfixes [#179](https://github.com/ACCORD-NWP/tactus/pull/179)(@uandrae)
+
+### Fixed
+- Fix failing EPS setup unit test [#229](https://github.com/ACCORD-NWP/tactus/pull/220)(@uandrae)
+- Fix race condition in tactusmakedirs by ensuring directories are created with exist_ok=True [#223](https://github.com/ACCORD-NWP/tactus/pull/223)(@pardallio)
+- Fixed bug in compilation by bumping gl version to 1.0.1. [#212](https://github.com/ACCORD-NWP/tactus/pull/212)(@pardallio)
+- Fixes typo in c903 submissionsettings. [#218](https://github.com/ACCORD-NWP/tactus/pull/218) (@pardallio)
+- Correct help for `show namelist` command. [#206](https://github.com/ACCORD-NWP/tactus/pull/206)(@uandrae)
+- Correct treatment of missing namelist directory in case of static namelists. [#209](https://github.com/ACCORD-NWP/tactus/pull/209)(@uandrae)
+- Fix for fetching global data for EPS. [#197](https://github.com/ACCORD-NWP/tactus/pull/197)(@kastelecn)
+- Add YMD variable to Marsprep tasks to allow globalDT mirror. [#202](https://github.com/ACCORD-NWP/tactus/pull/202)(@kastelecn)
+- Correct usage of branch names for ecflow suites. [#184](https://github.com/ACCORD-NWP/tactus/pull/184)(@uandrae)
+- Make the tactus compile command respect config file settings [#183](https://github.com/ACCORD-NWP/tactus/pull/183)(@uandrae)
+- Add metadata information to generated config files [#177](https://github.com/ACCORD-NWP/tactus/pull/177)(@dhaumont)
+- Fix FileLock race condition [#182](https://github.com/ACCORD-NWP/tactus/pull/182)(@dhaumont)
 - Don't check references when generating them [#175](https://github.com/ACCORD-NWP/tactus/pull/175)(@dhaumont)
+- Fix potential NoneType error when adding trigger in InterpolationFamily  [#189](https://github.com/ACCORD-NWP/tactus/pull/189)(@pardallio)
+
+## [1.3.1] - 2026-09-07
+
+### Fixed
+- Remove mirror-suspend in Marsprep. [\#200](https://github.com/ACCORD-NWP/tactus/pull/200) (@kastelecn)
 
 ## [1.3.0] - 2026-07-24
 
@@ -34,6 +116,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Set surfex_sea_ice to default none to be consistent for all CSCs. [#164](https://github.com/ACCORD-NWP/tactus/pull/164)(@uandrae)
 
 ### Fixed
+- Fixed default precision for CY50T2 runs to add SP compilation to tactus test runner. [#168](https://github.com/ACCORD-NWP/tactus/pull/168)(@pardallio)
 - Correct sign of the xtool error tolerance used in the referenceChecker. [#162](https://github.com/ACCORD-NWP/tactus/pull/162)(@uandrae)
 - Correct LBC file search pattern in the referenceChecker. [#163](https://github.com/ACCORD-NWP/tactus/pull/163)(@uandrae)
 - Correct Marsprep bug for the SLAF case where the waitfor_files function was not working as expected. [#148](https://github.com/ACCORD-NWP/tactus/pull/148)(@uandrae)
