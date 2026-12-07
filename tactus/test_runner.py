@@ -631,10 +631,18 @@ class TestCases:
         status = ciboulai_experiment_status(self.ciboulai_xpinfo_file)
         if status is None:
             return
+        # markup first, then the values: an xpid or url is never read as markup
         if status["url"] is None:
-            logger.info("Ciboulai experiment {}", status["xpid"])
+            logger.opt(colors=True).info(
+                "<magenta>Ciboulai experiment {}</magenta>", status["xpid"]
+            )
             return
-        logger.info("Ciboulai experiment {}: {}", status["xpid"], status["url"])
+        # the address is shown as a hyperlink: blue and underlined
+        logger.opt(colors=True).info(
+            "<magenta>Ciboulai experiment {}:</magenta> <blue><u>{}</u></blue>",
+            status["xpid"],
+            status["url"],
+        )
         summary = status["summary"]
         if isinstance(summary, dict) and "sum" in summary:
             counts = ", ".join(
@@ -690,7 +698,6 @@ class TestCases:
             width = max(width, len(case_name))
 
         if len(summaries) > 0:
-            self.log_ciboulai_experiment()
             with contextlib.suppress(KeyError):
                 logger.info("Our version {}", self.ial["ial_hash"])
             with contextlib.suppress(KeyError):
@@ -717,6 +724,9 @@ class TestCases:
 
             if not self.verbose:
                 logger.opt(colors=True).info("<blue>Add '-v' for more info</blue>")
+
+            # at the end of the report, where it is easy to find
+            self.log_ciboulai_experiment()
 
     def execute(self, args):
         """Execute test cases.
