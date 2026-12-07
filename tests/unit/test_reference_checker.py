@@ -718,9 +718,12 @@ class TestCheckSummaryCiboulai:
         assert itself["Listing"] == {"Task listing uri(s)": [str(result_file)]}
 
         consistency = self._load(ciboulai_summary, "Forecast.0001.consistency.json")
-        assert set(consistency) == {"comparisonStatus", "details"}
-        assert consistency["comparisonStatus"]["symbol"] == "OK"
-        assert consistency["details"] == {
+        assert consistency == {"comparisonStatus": CheckSummaryCiboulai.STATUS_NO_REF}
+
+        continuity = self._load(ciboulai_summary, "Forecast.0001.continuity.json")
+        assert set(continuity) == {"comparisonStatus", "details"}
+        assert continuity["comparisonStatus"]["symbol"] == "OK"
+        assert continuity["details"] == {
             "Forecast.0001": {
                 "utlog": {
                     "rule": "utlog",
@@ -748,27 +751,29 @@ class TestCheckSummaryCiboulai:
             ["SUCCESS - Files are bit identical", "FAILURE - Differences found"],
         )
         ciboulai_summary.append([definition])
+        continuity = self._load(ciboulai_summary, "Forecast.0001.continuity.json")
+        assert continuity["comparisonStatus"]["symbol"] == "KO"
+        assert continuity["comparisonStatus"]["short"] == "KO"
         consistency = self._load(ciboulai_summary, "Forecast.0001.consistency.json")
-        assert consistency["comparisonStatus"]["symbol"] == "IC"
-        assert consistency["comparisonStatus"]["short"] == "Inconsistent"
+        assert consistency["comparisonStatus"]["symbol"] == "0"
 
     def test_append_missing_files_is_no_ref(self, ciboulai_summary):
         """Test that definitions without items produce the 0 verdict."""
         definition = make_ciboulai_definition("Forecast", "utlog", [], empty=True)
         ciboulai_summary.append([definition])
-        consistency = self._load(ciboulai_summary, "Forecast.0001.consistency.json")
-        status = consistency["comparisonStatus"]
+        continuity = self._load(ciboulai_summary, "Forecast.0001.continuity.json")
+        status = continuity["comparisonStatus"]
         assert status["symbol"] == "0"
         assert status["text"] == "No file found using PATTERN* at /some/inpath"
-        items = consistency["details"]["Forecast.0001"]["utlog"]["items"]
+        items = continuity["details"]["Forecast.0001"]["utlog"]["items"]
         assert items == [{"warning": "No file found using PATTERN* at /some/inpath\n"}]
 
     def test_append_generate_only_is_no_ref(self, ciboulai_summary):
         """Test that unperformed comparisons (result N/A) produce the 0 verdict."""
         definition = make_ciboulai_definition("Forecast", "utlog", ["N/A"])
         ciboulai_summary.append([definition])
-        consistency = self._load(ciboulai_summary, "Forecast.0001.consistency.json")
-        status = consistency["comparisonStatus"]
+        continuity = self._load(ciboulai_summary, "Forecast.0001.continuity.json")
+        status = continuity["comparisonStatus"]
         assert status["symbol"] == "0"
         assert status["text"] == "No reference to be compared to"
 
@@ -781,16 +786,20 @@ class TestCheckSummaryCiboulai:
         ciboulai_summary.append(definitions)
 
         files = sorted(os.listdir(ciboulai_summary.fullpath))
-        assert files == ["Forecast.0001.consistency.json", "Forecast.0001.itself.json"]
+        assert files == [
+            "Forecast.0001.consistency.json",
+            "Forecast.0001.continuity.json",
+            "Forecast.0001.itself.json",
+        ]
 
-        status = self._load(ciboulai_summary, "Forecast.0001.consistency.json")[
+        status = self._load(ciboulai_summary, "Forecast.0001.continuity.json")[
             "comparisonStatus"
         ]
         assert status["symbol"] == "OK"
         assert "No file found using PATTERN* at /some/inpath" in status["text"]
 
     def test_compute_analysis(self, ciboulai_summary):
-        """Test the analysis computed from the consistency files."""
+        """Test the analysis computed from the continuity files."""
         ciboulai_summary.append([
             make_ciboulai_definition("Forecast", "utlog", ["SUCCESS - identical"]),
             make_ciboulai_definition("Interpol", "uthistory", ["FAILURE - differ"]),
@@ -865,14 +874,14 @@ class TestCheckSummaryCiboulai:
         ciboulai_summary.append([make_ciboulai_definition("Interpol", "utlog", ["N/A"])])
         with open(ciboulai_summary.analysis_path, "r") as file:
             assert "analysis" not in json.load(file)
-        assert len(os.listdir(ciboulai_summary.fullpath)) == 4
+        assert len(os.listdir(ciboulai_summary.fullpath)) == 6
 
-    def test_analysis_of_consistency_without_details(self, ciboulai_summary):
-        """Test that consistency files of an older version count their verdict."""
+    def test_analysis_of_continuity_without_details(self, ciboulai_summary):
+        """Test that continuity files without details count their verdict."""
         with open(
-            os.path.join(ciboulai_summary.fullpath, "Old.0001.consistency.json"), "w"
+            os.path.join(ciboulai_summary.fullpath, "Old.0001.continuity.json"), "w"
         ) as file:
-            json.dump({"comparisonStatus": {"symbol": "IC", "text": "differ"}}, file)
+            json.dump({"comparisonStatus": {"symbol": "KO", "text": "differ"}}, file)
         ciboulai_summary.append([
             make_ciboulai_definition("Forecast", "utlog", ["SUCCESS - identical"])
         ])
@@ -931,11 +940,11 @@ class TestCheckSummaryCiboulai:
 
         expected_tasks = ["Forecast", "Interpol", "Marsprep", "Creategrib"]
         files = sorted(f for f in os.listdir(stack) if f.endswith(".json"))
-        assert len(files) == 2 * len(expected_tasks)
+        assert len(files) == 3 * len(expected_tasks)
 
         for task in expected_tasks:
             stems = [f for f in files if f.startswith(f"{task}.")]
-            assert len(stems) == 2
+            assert len(stems) == 3
             for stem in stems:
                 with open(os.path.join(stack, stem), "r") as file:
                     content = json.load(file)
@@ -943,8 +952,10 @@ class TestCheckSummaryCiboulai:
                     assert content["Status"]["symbol"] == "E"
                     assert content["Context"]["jobname"] == task
                     assert content["Context"]["rundir"] == wrk
-                else:
+                elif stem.endswith(".continuity.json"):
                     assert content["comparisonStatus"]["symbol"] == "OK"
+                else:
+                    assert content["comparisonStatus"]["symbol"] == "0"
 
 
 class FakeCiboulaiServer:
@@ -1278,7 +1289,7 @@ class TestPublishToCiboulai:
         summary.append([
             make_ciboulai_definition("Forecast", "utlog", ["SUCCESS - identical"])
         ])
-        assert os.path.exists(os.path.join(stack_dir, "Forecast.0001.consistency.json"))
+        assert os.path.exists(os.path.join(stack_dir, "Forecast.0001.continuity.json"))
 
     GIT_INFO = {
         "branch": "feature/davai_summary",
@@ -1415,7 +1426,7 @@ class TestPublishToCiboulai:
         summary.append([
             make_ciboulai_definition("Forecast", "utlog", ["SUCCESS - identical"])
         ])
-        assert ciboulai_server.types() == ["taskinfo", "taskinfo"]
+        assert ciboulai_server.types() == ["taskinfo", "taskinfo", "taskinfo"]
         assert {form["xpid"] for _, form in ciboulai_server.posts} == {
             "ttr-0007-shared@user"
         }
@@ -1514,20 +1525,19 @@ class TestPublishToCiboulai:
             make_ciboulai_definition("Forecast", "utlog", ["SUCCESS - identical"])
         ])
 
-        # one xpinfo to initialise, then itself before consistency
-        assert ciboulai_server.types() == ["xpinfo", "taskinfo", "taskinfo"]
+        # one xpinfo to initialise, then itself, consistency and continuity,
+        # in the order of a Davai task
+        assert ciboulai_server.types() == ["xpinfo", "taskinfo", "taskinfo", "taskinfo"]
         scope_order = [
-            next(iter(payload["Forecast.0001"]))
-            for payload in (
-                ciboulai_server.json_data(1),
-                ciboulai_server.json_data(2),
-            )
+            next(iter(ciboulai_server.json_data(index)["Forecast.0001"]))
+            for index in (1, 2, 3)
         ]
-        assert scope_order == ["itself", "consistency"]
-        published = ciboulai_server.json_data(2)["Forecast.0001"]["consistency"]
-        assert published == TestCheckSummaryCiboulai._load(
-            summary, "Forecast.0001.consistency.json"
-        )
+        assert scope_order == ["itself", "consistency", "continuity"]
+        for index, scope in ((2, "consistency"), (3, "continuity")):
+            published = ciboulai_server.json_data(index)["Forecast.0001"][scope]
+            assert published == TestCheckSummaryCiboulai._load(
+                summary, f"Forecast.0001.{scope}.json"
+            )
 
     def test_ciboulai_summary_disabled_has_no_publisher(
         self, ciboulai_platform, tmp_path

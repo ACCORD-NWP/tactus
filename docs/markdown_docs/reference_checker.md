@@ -148,15 +148,16 @@ By default, the [`reference check`] will raise an exception in the task mentionn
 The `ciboulai` format produces files in the `summaries_stack` directory
 layout of the Ciboulai server (as written by the davai mtool client).
 Contrary to the `txt` format, it does not write a single aggregate file: the
-`file` field defines a *directory*, and each checked task writes one pair of
-files there:
+`file` field defines a *directory*, and each checked task writes three files
+there, like a Davai task:
 
 - `<task>.<suffix>.itself.json`: run status of the task (`Context`, `Status`,
   `Updated`, and a `Listing` section pointing at the `.diff` result files).
-- `<task>.<suffix>.consistency.json`: verdict of the reference comparison, in
-  a `comparisonStatus` section:
+- `<task>.<suffix>.continuity.json`: comparison to the same task of the
+  reference (the reference files), with its verdict in a `comparisonStatus`
+  section:
   - symbol `OK` when all comparisons of the task succeeded
-  - symbol `IC` when at least one comparison failed
+  - symbol `KO` when at least one comparison failed
   - symbol `0` when there was nothing to compare (no file found, or check
     disabled during a reference generation)
 
@@ -164,6 +165,10 @@ files there:
   task and rule (`rule`, `method`, `task`, `tool` and the `items`, each with
   `test_file`, `reference_file`, `generate_file`, `result` and `result_file`,
   or a `warning` when no file was found).
+- `<task>.<suffix>.consistency.json`: comparison to another task of the same
+  experiment. The reference checker does not perform it, the file always
+  holds the symbol `0` (`- No ref -`). Ciboulai needs it to state the verdict
+  of the task.
 
 ```toml
 [reference_checker]
@@ -181,7 +186,7 @@ are appended to the other summaries.
 ### Analysis file
 
 The analysis performed in the `analyze_summary` task gathers the `details` of
-all the consistency files of the stack into the json file defined by
+all the continuity files of the stack into the json file defined by
 `analysis_file` (default `@CASEDIR@/checks/summary.json`). This file is read by
 `tactus test` to report the result of each case. It contains:
 
@@ -287,7 +292,8 @@ To activate the publication for the test cases, set `enabled = true` in
 The publication follows the Davai client protocol: the experiment is created
 or reset (i.e. cleared of its previous task instances) by the task listed in
 `create_summary`, when the stack directory is created, and then every task
-publishes the files it writes, `itself` before `consistency`.
+publishes the files it writes, in the order `itself`, `consistency`,
+`continuity`.
 
 Publication is best effort: a missing token, a connection problem or a server
 error is logged as a warning, and never changes the result of the reference

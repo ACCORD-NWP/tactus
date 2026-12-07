@@ -1308,7 +1308,8 @@ class PublishToCiboulai:
 
         Args:
             task: the task name, first level key of the payload
-            scope: the scope of the summary, 'itself' or 'consistency'
+            scope: the scope of the summary, 'itself', 'consistency' or
+                'continuity'
             summary: the dictionary written to <task>.<scope>.json
 
         Returns:
@@ -1409,14 +1410,24 @@ def init_shared_ciboulai_experiment(config_files, name_file, usecase=None):
 class CheckSummaryCiboulai(CheckSummary):
     """Class to generate summary files in the Ciboulai summary stack format.
 
-    Instead of one aggregate file, this writer produces one pair of files per
-    checked task. When a [reference_checker.ciboulai] section is configured and enabled,
+    Instead of one aggregate file, this writer produces three files per
+    checked task, as a Davai task does:
+    - <task>.itself.json: the run status of the task
+    - <task>.continuity.json: the comparison to the same task of the reference
+      (the reference files), with the details of every compared file
+    - <task>.consistency.json: the comparison to another task of the same
+      experiment, never performed here ("No ref")
+    When a [reference_checker.ciboulai] section is configured and enabled,
     the files of the stack are also published to the Ciboulai server, see
     PublishToCiboulai.
 
-    The analysis gathers the details of all the consistency files of the stack
+    The analysis gathers the details of all the continuity files of the stack
     into one json analysis file: {"header", "tasks", "analysis"}.
     """
+
+    #: scopes of the task files, in the order they are published: the server
+    #: replaces the task on 'itself' and merges the other scopes
+    SCOPES = ("itself", "consistency", "continuity")
 
     VERSION = "1.0.0"
     DEFAULT_ANALYSIS_FILE = "@CASEDIR@/checks/summary.json"
@@ -1436,11 +1447,10 @@ class CheckSummaryCiboulai(CheckSummary):
         "short": "OK",
         "text": 'Success: "all comparisons against the reference were successful"',
     }
-    STATUS_INCONSISTENT = {
-        "symbol": "IC",
-        "short": "Inconsistent",
-        "text": "Inconsistency between this task and its reference"
-        " in the same experiment",
+    STATUS_KO = {
+        "symbol": "KO",
+        "short": "KO",
+        "text": 'Fail: "all comparisons against the reference were successful" is False',
     }
 
     def __init__(self, fileformat, filename, ciboulai_config=None, analysis_file=None):
@@ -1516,15 +1526,18 @@ class CheckSummaryCiboulai(CheckSummary):
             tasks.setdefault(stem, []).append(check_definition)
 
         for stem, definitions in tasks.items():
-            itself = self._itself_to_dict(definitions)
-            consistency = self._consistency_to_dict(definitions)
-            self._write(os.path.join(self.fullpath, f"{stem}.itself.json"), itself)
-            self._write(
-                os.path.join(self.fullpath, f"{stem}.consistency.json"), consistency
-            )
+            summaries = {
+                "itself": self._itself_to_dict(definitions),
+                "consistency": self._consistency_to_dict(),
+                "continuity": self._continuity_to_dict(definitions),
+            }
+            for scope in self.SCOPES:
+                self._write(
+                    os.path.join(self.fullpath, f"{stem}.{scope}.json"), summaries[scope]
+                )
             self._best_effort(
-                lambda publisher, stem=stem, itself=itself, consistency=consistency: (
-                    self._publish_task(publisher, stem, itself, consistency)
+                lambda publisher, stem=stem, summaries=summaries: self._publish_task(
+                    publisher, stem, summaries
                 )
             )
 
@@ -1533,16 +1546,16 @@ class CheckSummaryCiboulai(CheckSummary):
         )
 
     def compute_and_append_analysis(self, check):
-        """Analyze the consistency files and write the analysis file.
+        """Analyze the continuity files and write the analysis file.
 
-        The details of all the consistency files are gathered into the 'tasks'
+        The details of all the continuity files are gathered into the 'tasks'
         section of the analysis file, followed by the 'analysis' section.
 
         Args:
             check: boolean indicating if the check was performed
 
         Returns:
-            A CheckSummaryAnalysis built from the consistency files
+            A CheckSummaryAnalysis built from the continuity files
         """
         if not os.path.isdir(self.fullpath):
             analysis = CheckSummaryAnalysis(check)
@@ -1552,20 +1565,20 @@ class CheckSummaryCiboulai(CheckSummary):
         tasks = {}
         verdicts = []
         for filename in sorted(os.listdir(self.fullpath)):
-            if not filename.endswith(".consistency.json"):
+            if not filename.endswith(".continuity.json"):
                 continue
             with open(
                 os.path.join(self.fullpath, filename), "r", encoding="utf8"
             ) as file:
-                consistency = json.load(file)
-            if "details" in consistency:
-                tasks.update(consistency["details"])
+                continuity = json.load(file)
+            if "details" in continuity:
+                tasks.update(continuity["details"])
             else:
-                verdicts.append(consistency.get("comparisonStatus", {}))
+                verdicts.append(continuity.get("comparisonStatus", {}))
 
         analysis = CheckSummaryAnalysis.from_tasks(tasks, check)
         for status in verdicts:
-            # consistency file without details: count its verdict only
+            # continuity file without details: count its verdict only
             self._count_verdict(analysis, status, check)
 
         content = {
@@ -1581,21 +1594,20 @@ class CheckSummaryCiboulai(CheckSummary):
         """Return False: Ciboulai files never contain an aggregate analysis."""
         return False
 
-    @staticmethod
-    def _publish_task(publisher, stem, itself, consistency):
-        """Publish the pair of summary files of one task.
+    @classmethod
+    def _publish_task(cls, publisher, stem, summaries):
+        """Publish the summary files of one task.
 
         Args:
             publisher: the PublishToCiboulai
             stem: the task stem, first level key of the payloads
-            itself: the content of the <stem>.itself.json file
-            consistency: the content of the <stem>.consistency.json file
+            summaries: the content of the <stem>.<scope>.json files, by scope
         """
         publisher.ensure_experiment(reset=False)
         # the server merges scopes unless 'itself' replaces the task,
-        # so itself must be published before consistency
-        publisher.publish(stem, "itself", itself)
-        publisher.publish(stem, "consistency", consistency)
+        # so itself must be published first
+        for scope in cls.SCOPES:
+            publisher.publish(stem, scope, summaries[scope])
 
     def _best_effort(self, action):
         """Run a publication action, never letting it fail the task.
@@ -1617,11 +1629,11 @@ class CheckSummaryCiboulai(CheckSummary):
 
     @staticmethod
     def _count_verdict(analysis, status, check):
-        """Count the verdict of a consistency file in an analysis.
+        """Count the verdict of a continuity file in an analysis.
 
         Args:
             analysis: the CheckSummaryAnalysis to update
-            status: the comparisonStatus section of the consistency file
+            status: the comparisonStatus section of the continuity file
             check: boolean indicating if the check was performed
         """
         symbol = status.get("symbol")
@@ -1710,14 +1722,31 @@ class CheckSummaryCiboulai(CheckSummary):
         return content
 
     @staticmethod
-    def _consistency_to_dict(definitions: list[CheckDefinition]) -> dict:
+    def _consistency_to_dict() -> dict:
         """Build the content of the <stem>.consistency.json file.
+
+        The consistency is the comparison to another task of the same
+        experiment, which the reference checker never performs.
+
+        Returns:
+            the dictionary stating that there is no reference
+        """
+        return {"comparisonStatus": dict(CheckSummaryCiboulai.STATUS_NO_REF)}
+
+    @staticmethod
+    def _continuity_to_dict(definitions: list[CheckDefinition]) -> dict:
+        """Build the content of the <stem>.continuity.json file.
+
+        The continuity is the comparison to the same task of the reference: the
+        verdict is OK when all the comparisons succeeded, KO when one failed, and
+        0 (No ref) when no comparison was performed.
 
         Args:
             definitions: the check definitions of the task
 
         Returns:
-            the dictionary containing the comparison verdict
+            the dictionary containing the comparison verdict and the details
+            of every compared file
         """
         results = [item.result for definition in definitions for item in definition.items]
         warnings = [
@@ -1735,7 +1764,7 @@ class CheckSummaryCiboulai(CheckSummary):
         elif all("SUCCESS" in result for result in results):
             status = dict(CheckSummaryCiboulai.STATUS_OK)
         else:
-            status = dict(CheckSummaryCiboulai.STATUS_INCONSISTENT)
+            status = dict(CheckSummaryCiboulai.STATUS_KO)
 
         if warnings and status["symbol"] != "0":
             status["text"] = f"{status['text']} ({'; '.join(warnings)})"
