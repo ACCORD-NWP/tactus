@@ -879,8 +879,6 @@ sfx_prep_atm:
     NMONTH: "@PREP_NMONTH@"
     NDAY: "@PREP_NDAY@"
     XTIME: "@PREP_XTIME@"
-  NAM_SURF_ATM:
-    LVERTSHIFT: True
 
 sfx_prep_sea:
   NAM_PREP_SEAFLUX:
