@@ -1037,7 +1037,10 @@ class PublishToCiboulai:
 
         Ciboulai displays 'against <ref_xpid>' and '<comment> (<usecase>)', like
         the xpinfo of a Davai experiment: the tested code is the tactus checkout
-        recorded in the git_info section of the case configuration.
+        recorded in the git_info section of the case configuration. The other
+        Davai keys are filled with their tactus equivalent when there is one:
+        'tests_version' and 'ref_vconf' are shown in the experiment header,
+        'commonenv' gives the base cycle column of the experiment list.
 
         Args:
             platform: Platform, providing the case configuration
@@ -1051,17 +1054,32 @@ class PublishToCiboulai:
         if not comment and git_info.get("commit"):
             comment = f"{git_info['commit'][:10]} ({git_info.get('branch')})"
         references_folder = platform.get_platform_value("references_folder")
+        check = bool(platform.config.get("reference_checker.check", False))
         ref_xpid = None
-        if platform.config.get("reference_checker.check", False):
+        if check:
             ref_xpid = platform.get_platform_value("reference_tag") or references_folder
+        cycle = platform.config.get("general.cycle", None)
+        usecase = platform.substitute(str(usecase)) if usecase else None
         return {
+            "bufr_tables": platform.get_platform_value("bufr_tables"),
+            "ciboulai_send_tries": str(self.tries),
             "comment": comment or None,
+            # Ciboulai derives the base cycle of the experiment from commonenv
+            "commonenv": str(cycle).lower() if cycle else None,
+            "cycle": cycle,
+            "davai_server": self.api_url[: -len("api/")],
             "ial_git_ref": git_info.get("branch"),
+            "ial_repository": git_info.get("remote_url"),
+            "ignore_reference": not check,
+            "ref_vconf": references_folder if check else None,
             "ref_xpid": ref_xpid,
             "references_folder": references_folder,
             "tactus_version": git_info.get("describe"),
             "target_host": self.machine,
-            "usecase": platform.substitute(str(usecase)) if usecase else None,
+            "tests_version": git_info.get("describe"),
+            "usecase": usecase,
+            "vapp": "tactus",
+            "vconf": usecase,
         }
 
     @staticmethod

@@ -271,6 +271,18 @@ experiment page, as `against <ref_xpid>` and `<comment> (<usecase>)`:
 - `references_folder`, `tactus_version` (`git describe`), `target_host`,
   `initial_time_of_launch`, `user`
 
+The other Davai keys are filled with their tactus equivalent:
+
+- `tests_version`: `git describe` of tactus, which holds the test definitions
+- `ref_vconf`: the references folder, none when no check is performed
+- `ignore_reference`: true when no check is performed
+- `cycle`: the `general.cycle` of the case (e.g. `CY50t2`), and `commonenv`:
+  the same in lower case, from which Ciboulai derives the *Base cycle* column
+  of the experiment list (`cy50t2`, as the Davai experiments of that cycle)
+- `ial_repository`: the remote url of the tactus repository
+- `vapp` = `tactus`, `vconf` = the usecase
+- `davai_server`, `ciboulai_send_tries`, `bufr_tables`
+
 The git information comes from the `git_info` section written in the case
 configuration when the case is created.
 

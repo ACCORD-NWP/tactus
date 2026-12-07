@@ -1302,6 +1302,7 @@ class TestPublishToCiboulai:
         "commit": "61556a04c0ffee0000000000000000000000000",
         "describe": "v1.5.0-12-g61556a0",
         "log": "61556a04 (HEAD -> feature/davai_summary) Publish to Ciboulai",
+        "remote_url": "git@github.com:ACCORD-NWP/tactus.git",
     }
 
     @staticmethod
@@ -1340,6 +1341,18 @@ class TestPublishToCiboulai:
         assert xpinfo["usecase"] == "atos_bologna_CY50t2"
         assert xpinfo["tactus_version"] == "v1.5.0-12-g61556a0"
         assert xpinfo["target_host"] == publisher.machine
+        # other Davai keys, with their tactus equivalent
+        assert xpinfo["tests_version"] == "v1.5.0-12-g61556a0"
+        assert xpinfo["ref_vconf"] == "/refs/v1.5.0"
+        assert xpinfo["ignore_reference"] is False
+        assert xpinfo["ial_repository"] == "git@github.com:ACCORD-NWP/tactus.git"
+        cycle = platform.config["general.cycle"]
+        assert xpinfo["cycle"] == cycle
+        assert xpinfo["commonenv"] == cycle.lower()
+        assert xpinfo["vapp"] == "tactus"
+        assert xpinfo["vconf"] == "atos_bologna_CY50t2"
+        assert xpinfo["davai_server"] == "https://ciboulai.test/davai/"
+        assert xpinfo["ciboulai_send_tries"] == str(publisher.tries)
         launch = datetime.datetime.fromisoformat(xpinfo["initial_time_of_launch"])
         assert launch.isoformat(timespec="seconds") == xpinfo["initial_time_of_launch"]
         assert xpinfo["xpid"] == publisher.xpid
@@ -1362,6 +1375,8 @@ class TestPublishToCiboulai:
         )
         xpinfo, _ = self._posted_xpinfo(ciboulai_server, platform, tmp_path)
         assert xpinfo["ref_xpid"] is None
+        assert xpinfo["ref_vconf"] is None
+        assert xpinfo["ignore_reference"] is True
 
     def test_xpinfo_without_git_info(self, ciboulai_server, basic_config, tmp_path):
         """Test the description of a configuration without git information."""
