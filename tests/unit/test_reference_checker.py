@@ -707,14 +707,20 @@ class TestCheckSummaryCiboulai:
         )
         definition.items[0].result_file = str(result_file)
 
+        before = datetime.datetime.now(datetime.timezone.utc).replace(
+            tzinfo=None, microsecond=0
+        )
         ciboulai_summary.append([definition])
+        after = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
 
         itself = self._load(ciboulai_summary, "Forecast.0001.itself.json")
         assert itself["Status"] == CheckSummaryCiboulai.STATUS_ENDED
         assert itself["Context"]["jobname"] == "Forecast"
         assert itself["Context"]["rundir"] == ciboulai_summary.rundir
+        # UTC, to the second, taken when the finished task is appended (as Davai)
         parsed_date = datetime.datetime.fromisoformat(itself["Updated"])
         assert parsed_date.strftime("%Y-%m-%dT%H:%M:%S") == itself["Updated"]
+        assert before <= parsed_date <= after
         assert itself["Listing"] == {"Task listing uri(s)": [str(result_file)]}
 
         consistency = self._load(ciboulai_summary, "Forecast.0001.consistency.json")

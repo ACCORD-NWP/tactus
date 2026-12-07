@@ -969,6 +969,15 @@ class CheckSummaryTxt(CheckSummary):
 LOCK_TIMEOUT = 60
 
 
+def utc_now_iso() -> str:
+    """Return the current UTC time, ISO formatted to the second, as Davai does.
+
+    Returns:
+        the time as "YYYY-MM-DDTHH:MM:SS", without timezone suffix
+    """
+    return datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds")
+
+
 class PublishToCiboulai:
     """Class to publish summary stack files to a Ciboulai server, like Davai."""
 
@@ -1179,9 +1188,7 @@ class PublishToCiboulai:
         else:
             xpinfo = {}
         xpinfo.update(self.experiment_info)
-        xpinfo["initial_time_of_launch"] = (
-            datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds")
-        )
+        xpinfo["initial_time_of_launch"] = utc_now_iso()
         xpinfo["xpid"] = self.xpid
         xpinfo["user"] = self.user
         return json.dumps({"xpinfo": xpinfo}, indent=4, sort_keys=True)
@@ -1709,7 +1716,8 @@ class CheckSummaryCiboulai(CheckSummary):
                 "rundir": self.rundir,
             },
             "Status": dict(self.STATUS_ENDED),
-            "Updated": datetime.now().isoformat(timespec="seconds"),
+            # written once the task and its comparisons are finished (UTC, as Davai)
+            "Updated": utc_now_iso(),
         }
         listings = sorted({
             item.result_file

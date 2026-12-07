@@ -153,6 +153,8 @@ there, like a Davai task:
 
 - `<task>.<suffix>.itself.json`: run status of the task (`Context`, `Status`,
   `Updated`, and a `Listing` section pointing at the `.diff` result files).
+  `Updated` is the UTC time at which the summary is written, i.e. once the task
+  and its comparisons are finished; Ciboulai displays it as the task date.
 - `<task>.<suffix>.continuity.json`: comparison to the same task of the
   reference (the reference files), with its verdict in a `comparisonStatus`
   section:
