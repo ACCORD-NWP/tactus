@@ -1393,21 +1393,47 @@ class TestPublishToCiboulai:
         xpinfo, _ = self._posted_xpinfo(ciboulai_server, platform, tmp_path)
         assert xpinfo["comment"] == "61556a04c0 (feature/davai_summary)"
 
-    def test_xpinfo_file_does_not_override_identity(
-        self, ciboulai_server, ciboulai_platform, tmp_path
-    ):
-        """Test that xpid and user always come from the publisher."""
+    def test_xpinfo_written_to_disk(self, ciboulai_server, ciboulai_platform, tmp_path):
+        """Test that the xpinfo sent is written to the stack, like Davai."""
         stack_dir = tmp_path / "checks" / "summaries_stack"
         stack_dir.mkdir(parents=True)
         (stack_dir / "xpinfo.json").write_text(
-            json.dumps({"xpid": "other", "user": "nobody", "extra": "kept"})
+            json.dumps({"xpid": "other", "user": "nobody", "extra": "stale"})
         )
         xpinfo, publisher = self._posted_xpinfo(
             ciboulai_server, ciboulai_platform, tmp_path
         )
+        # a previous file is not read back: the posted description is computed
         assert xpinfo["xpid"] == publisher.xpid
         assert xpinfo["user"] == "cvap"
-        assert xpinfo["extra"] == "kept"
+        assert "extra" not in xpinfo
+        # and the file now holds exactly what was posted
+        written = json.loads((stack_dir / "xpinfo.json").read_text())
+        assert written == xpinfo
+        assert not list(stack_dir.glob("*.tmp"))
+
+    def test_xpinfo_written_when_stack_is_missing(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test that the stack directory is created to write the xpinfo."""
+        publisher = make_publisher(tmp_path, ciboulai_platform)
+        shutil.rmtree(publisher.stack_dir)
+        assert publisher.ensure_experiment(reset=True) is True
+        path = os.path.join(publisher.stack_dir, "xpinfo.json")
+        with open(path, encoding="utf8") as file:
+            assert json.load(file) == ciboulai_server.json_data(0)["xpinfo"]
+
+    def test_xpinfo_write_failure_does_not_block(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test that the xpinfo is posted even when it cannot be written."""
+        publisher = make_publisher(tmp_path, ciboulai_platform)
+        shutil.rmtree(publisher.stack_dir)
+        # a file in place of the stack directory: the xpinfo cannot be written
+        Path(publisher.stack_dir).write_text("")
+        assert publisher.ensure_experiment(reset=True) is True
+        xpinfo = ciboulai_server.json_data(0)["xpinfo"]
+        assert xpinfo["xpid"] == publisher.xpid
 
     def test_git_info_has_log(self):
         """Test that the git information holds the one line log of HEAD."""

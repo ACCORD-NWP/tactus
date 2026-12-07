@@ -260,7 +260,10 @@ configures the connection:
 ### Experiment description
 
 When an experiment is created or reset, its description is sent to the server
-(the `xpinfo` of a Davai experiment). Ciboulai shows it in the header of the
+(the `xpinfo` of a Davai experiment). Like Davai, it is first written to
+`xpinfo.json` in the summary stack directory, which keeps a record of what was
+sent; with `tactus test`, this is the stack of the case that created the
+experiment. Ciboulai shows it in the header of the
 experiment page, as `against <ref_xpid>` and `<comment> (<usecase>)`:
 
 - `comment`: the tested tactus commit, `git log --decorate --oneline -n 1`

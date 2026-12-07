@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import filecmp
 import http.client
 import json
@@ -1196,20 +1197,41 @@ class PublishToCiboulai:
     def _xpinfo_payload(self):
         """Build the xpinfo payload of the experiment (re)initialisation.
 
+        Like Davai, the description is written to <stack_dir>/xpinfo.json
+        before it is posted, which keeps a record of what was sent.
+
         Returns:
             the JSON string to post with type 'xpinfo'
         """
-        path = os.path.join(self.stack_dir, "xpinfo.json")
-        if os.path.exists(path):
-            with open(path, "r", encoding="utf8") as file:
-                xpinfo = json.load(file)
-        else:
-            xpinfo = {}
-        xpinfo.update(self.experiment_info)
+        xpinfo = dict(self.experiment_info)
         xpinfo["initial_time_of_launch"] = utc_now_iso()
         xpinfo["xpid"] = self.xpid
         xpinfo["user"] = self.user
+        self._write_xpinfo(xpinfo)
         return json.dumps({"xpinfo": xpinfo}, indent=4, sort_keys=True)
+
+    def _write_xpinfo(self, xpinfo):
+        """Write the experiment description to <stack_dir>/xpinfo.json.
+
+        Best effort: a failure is logged and does not prevent the publication.
+
+        Args:
+            xpinfo: the experiment description sent to the server
+        """
+        path = os.path.join(self.stack_dir, "xpinfo.json")
+        tmppath = f"{path}.{os.getpid()}.tmp"
+        try:
+            self._makedirs(self.stack_dir)
+            with open(tmppath, "w", encoding="utf8") as file:
+                json.dump(xpinfo, file, indent=4, sort_keys=True)
+                file.write("\n")
+            os.replace(tmppath, path)
+        except OSError as error:
+            logger.warning(
+                f"Could not write the Ciboulai experiment info {path}: {error}"
+            )
+            with contextlib.suppress(OSError):
+                os.remove(tmppath)
 
     def _http_post_form(self, url, form):
         """POST a form-encoded dictionary, return (http_status, body_text).
