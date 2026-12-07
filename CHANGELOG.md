@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased](https://github.com/destination-earth-digital-twins/Deode-Prototype/tree/HEAD)
 
 ### Fixed
+- Prep read and use date and time from namelist. [#314](https://github.com/ACCORD-NWP/tactus/pull/314)(@kastelecn)
 - Fix leading zeros in c903 inputs. [#290](https://github.com/ACCORD-NWP/tactus/pull/290)(@kastelecn)
 - Change order of remove/start in test runner to avoid race condition. [#291](https://github.com/ACCORD-NWP/tactus/pull/291)(@uandrae)
 - Complete the missing configuration section schema [#295](https://github.com/ACCORD-NWP/tactus/pull/295) (@dhaumont)
