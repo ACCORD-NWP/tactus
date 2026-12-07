@@ -214,6 +214,7 @@ configures the connection:
   name_file = "@CASEDIR@/checks/ciboulai.cfg"
   manage_experiment = true
   task_prefix = "@CASE@"
+  usecase = "@CASE@"
   counter_file = "@SCRATCH@/@SYS_NAME@/ciboulai/counter"
   tries = 3
   sleep = 3
@@ -239,6 +240,8 @@ configures the connection:
 - `task_prefix`: prefix of the task names sent to the server, `@CASE@` by
   default, e.g. `<case>.Forecast.mbr000`, so that the results of several cases
   can be told apart in one experiment. The files on disk keep their names.
+- `usecase`: shown on the experiment page after the tested commit, `@CASE@` by
+  default (`tactus test` uses the name of its configuration).
 - `counter_file`: file holding the counter, protected by a file lock. Its
   value is read and incremented the first time an experiment name is needed,
   i.e. when a fresh case directory publishes for the first time. Keep it in a
@@ -246,6 +249,23 @@ configures the connection:
   successive numbers.
 - `tries`, `sleep`, `timeout`: number of tries, delay between tries and
   timeout in seconds of one send.
+
+### Experiment description
+
+When an experiment is created or reset, its description is sent to the server
+(the `xpinfo` of a Davai experiment). Ciboulai shows it in the header of the
+experiment page, as `against <ref_xpid>` and `<comment> (<usecase>)`:
+
+- `comment`: the tested tactus commit, `git log --decorate --oneline -n 1`
+- `ial_git_ref`: the tested tactus branch
+- `ref_xpid`: the platform value `reference_tag` (e.g. `v1.5.0`), or the
+  references folder when there is no tag; none when no check is performed
+- `usecase`: see above
+- `references_folder`, `tactus_version` (`git describe`), `target_host`,
+  `initial_time_of_launch`, `user`
+
+The git information comes from the `git_info` section written in the case
+configuration when the case is created.
 
 ### Shared experiment with `tactus test`
 

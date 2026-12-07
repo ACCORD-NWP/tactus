@@ -13,7 +13,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timezone
 
 from arpifs_listings import norms
 
@@ -1016,9 +1016,44 @@ class PublishToCiboulai:
         self.machine = platform.get_platform_value("host") or socket.gethostname()
         self.user = os.environ.get("USER", "unknown")
         self.unix_group = platform.get_platform_value("unix_group")
+        self.experiment_info = self._experiment_info(
+            platform, ciboulai_config.get("usecase", "@CASE@")
+        )
         self.xpid = None
         self._token = None
         self._skipped = False
+
+    def _experiment_info(self, platform, usecase):
+        """Describe the experiment, as shown in the header of its Ciboulai page.
+
+        Ciboulai displays 'against <ref_xpid>' and '<comment> (<usecase>)', like
+        the xpinfo of a Davai experiment: the tested code is the tactus checkout
+        recorded in the git_info section of the case configuration.
+
+        Args:
+            platform: Platform, providing the case configuration
+            usecase: the usecase pattern, e.g. the tactus test configuration name
+
+        Returns:
+            the dictionary added to the xpinfo of the experiment
+        """
+        git_info = dict(platform.config.get("git_info") or {})
+        comment = git_info.get("log")
+        if not comment and git_info.get("commit"):
+            comment = f"{git_info['commit'][:10]} ({git_info.get('branch')})"
+        references_folder = platform.get_platform_value("references_folder")
+        ref_xpid = None
+        if platform.config.get("reference_checker.check", False):
+            ref_xpid = platform.get_platform_value("reference_tag") or references_folder
+        return {
+            "comment": comment or None,
+            "ial_git_ref": git_info.get("branch"),
+            "ref_xpid": ref_xpid,
+            "references_folder": references_folder,
+            "tactus_version": git_info.get("describe"),
+            "target_host": self.machine,
+            "usecase": platform.substitute(str(usecase)) if usecase else None,
+        }
 
     @staticmethod
     def _expand(platform, value, default=None):
@@ -1143,6 +1178,10 @@ class PublishToCiboulai:
                 xpinfo = json.load(file)
         else:
             xpinfo = {}
+        xpinfo.update(self.experiment_info)
+        xpinfo["initial_time_of_launch"] = (
+            datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds")
+        )
         xpinfo["xpid"] = self.xpid
         xpinfo["user"] = self.user
         return json.dumps({"xpinfo": xpinfo}, indent=4, sort_keys=True)
@@ -1309,12 +1348,14 @@ def shared_ciboulai_modifs(name_file) -> dict:
     }
 
 
-def _shared_publisher(config_files, name_file):
+def _shared_publisher(config_files, name_file, usecase=None):
     """Return the publisher managing the experiment shared by test cases.
 
     Args:
         config_files: the configuration files of the test cases
         name_file: absolute path of the file holding the shared experiment name
+        usecase: the usecase shown on the experiment page, None to keep the
+            configured one
 
     Returns:
         a PublishToCiboulai built from the first case configuration where the
@@ -1326,13 +1367,15 @@ def _shared_publisher(config_files, name_file):
         if ciboulai_config and ciboulai_config.get("enabled", False):
             ciboulai_config = dict(ciboulai_config)
             ciboulai_config.update({"name_file": name_file, "manage_experiment": True})
+            if usecase:
+                ciboulai_config["usecase"] = usecase
             return PublishToCiboulai(
                 ciboulai_config, Platform(case_config), os.path.dirname(name_file)
             )
     return None
 
 
-def init_shared_ciboulai_experiment(config_files, name_file):
+def init_shared_ciboulai_experiment(config_files, name_file, usecase=None):
     """Create, or reset, the Ciboulai experiment shared by test cases.
 
     The Ciboulai settings (server, token, counter...) are taken from the first
@@ -1344,12 +1387,14 @@ def init_shared_ciboulai_experiment(config_files, name_file):
     Args:
         config_files: the configuration files of the test cases
         name_file: absolute path of the file holding the shared experiment name
+        usecase: the usecase shown on the experiment page, e.g. the name of
+            the tactus test configuration
 
     Returns:
         the experiment name, or None when no case publishes to Ciboulai
     """
     try:
-        publisher = _shared_publisher(config_files, name_file)
+        publisher = _shared_publisher(config_files, name_file, usecase)
         created = publisher is not None and publisher.ensure_experiment(reset=True)
     except Exception as error:  # noqa: BLE001
         logger.warning(f"Could not initialise the shared Ciboulai experiment: {error!r}")

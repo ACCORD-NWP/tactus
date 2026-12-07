@@ -403,6 +403,7 @@ class TestCases:
                     for case in cases
                 ],
                 self.ciboulai_name_file,
+                usecase=self.config_name,
             )
         remove_cmds = []
         start_cmds = []

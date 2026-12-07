@@ -207,6 +207,11 @@
           "description": "Prefix of the task names sent to the server, to identify the case in a shared experiment. Empty for no prefix",
           "default": "@CASE@"
         },
+        "usecase": {
+          "type": "string",
+          "description": "Usecase shown on the experiment page, next to the tested commit. tactus test uses the name of its configuration",
+          "default": "@CASE@"
+        },
         "counter_file": {
           "type": "string",
           "description": "File holding the experiment counter, shared by all the cases",

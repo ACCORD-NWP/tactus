@@ -11,6 +11,7 @@ import pytest
 import tomlkit
 
 from tactus.derived_variables import set_times
+from tactus.experiment import get_git_info
 from tactus.reference_checker import (
     CheckDefinition,
     CheckItem,
@@ -1279,6 +1280,107 @@ class TestPublishToCiboulai:
         ])
         assert os.path.exists(os.path.join(stack_dir, "Forecast.0001.consistency.json"))
 
+    GIT_INFO = {
+        "branch": "feature/davai_summary",
+        "commit": "61556a04c0ffee0000000000000000000000000",
+        "describe": "v1.5.0-12-g61556a0",
+        "log": "61556a04 (HEAD -> feature/davai_summary) Publish to Ciboulai",
+    }
+
+    @staticmethod
+    def _platform(basic_config, check=True, git_info=None, platform=None):
+        """Build a platform from a configuration describing the tested code."""
+        update = {"reference_checker": {"check": check}}
+        if git_info is not None:
+            update["git_info"] = git_info
+        if platform is not None:
+            update["platform"] = platform
+        return FileManager(basic_config.copy(update=update)).platform
+
+    def _posted_xpinfo(self, ciboulai_server, platform, tmp_path, **overrides):
+        """Create an experiment and return the xpinfo sent to the server."""
+        publisher = make_publisher(tmp_path, platform, **overrides)
+        assert publisher.ensure_experiment(reset=True) is True
+        assert ciboulai_server.types() == ["xpinfo"]
+        return ciboulai_server.json_data(0)["xpinfo"], publisher
+
+    def test_xpinfo_describes_the_experiment(
+        self, ciboulai_server, basic_config, tmp_path
+    ):
+        """Test the experiment description shown in the Ciboulai header."""
+        platform = self._platform(
+            basic_config,
+            git_info=self.GIT_INFO,
+            platform={"reference_tag": "v1.5.0", "references_folder": "/refs/v1.5.0"},
+        )
+        xpinfo, publisher = self._posted_xpinfo(
+            ciboulai_server, platform, tmp_path, usecase="atos_bologna_CY50t2"
+        )
+        assert xpinfo["comment"] == self.GIT_INFO["log"]
+        assert xpinfo["ial_git_ref"] == "feature/davai_summary"
+        assert xpinfo["ref_xpid"] == "v1.5.0"
+        assert xpinfo["references_folder"] == "/refs/v1.5.0"
+        assert xpinfo["usecase"] == "atos_bologna_CY50t2"
+        assert xpinfo["tactus_version"] == "v1.5.0-12-g61556a0"
+        assert xpinfo["target_host"] == publisher.machine
+        launch = datetime.datetime.fromisoformat(xpinfo["initial_time_of_launch"])
+        assert launch.isoformat(timespec="seconds") == xpinfo["initial_time_of_launch"]
+        assert xpinfo["xpid"] == publisher.xpid
+        assert xpinfo["user"] == "cvap"
+
+    def test_xpinfo_reference_without_tag(self, ciboulai_server, basic_config, tmp_path):
+        """Test that the references folder is the reference without a tag."""
+        platform = self._platform(
+            basic_config, platform={"references_folder": "/refs/latest"}
+        )
+        xpinfo, _ = self._posted_xpinfo(ciboulai_server, platform, tmp_path)
+        assert xpinfo["ref_xpid"] == "/refs/latest"
+
+    def test_xpinfo_without_check_has_no_reference(
+        self, ciboulai_server, basic_config, tmp_path
+    ):
+        """Test that a reference generation is not compared to any reference."""
+        platform = self._platform(
+            basic_config, check=False, platform={"reference_tag": "v1.5.0"}
+        )
+        xpinfo, _ = self._posted_xpinfo(ciboulai_server, platform, tmp_path)
+        assert xpinfo["ref_xpid"] is None
+
+    def test_xpinfo_without_git_info(self, ciboulai_server, basic_config, tmp_path):
+        """Test the description of a configuration without git information."""
+        platform = self._platform(basic_config)
+        xpinfo, _ = self._posted_xpinfo(ciboulai_server, platform, tmp_path)
+        assert xpinfo["comment"] is None
+        assert xpinfo["ial_git_ref"] is None
+        assert xpinfo["usecase"] == platform.substitute("@CASE@")
+
+    def test_xpinfo_comment_without_log(self, ciboulai_server, basic_config, tmp_path):
+        """Test the comment built from the commit when the log line is missing."""
+        git_info = {k: v for k, v in self.GIT_INFO.items() if k != "log"}
+        platform = self._platform(basic_config, git_info=git_info)
+        xpinfo, _ = self._posted_xpinfo(ciboulai_server, platform, tmp_path)
+        assert xpinfo["comment"] == "61556a04c0 (feature/davai_summary)"
+
+    def test_xpinfo_file_does_not_override_identity(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test that xpid and user always come from the publisher."""
+        stack_dir = tmp_path / "checks" / "summaries_stack"
+        stack_dir.mkdir(parents=True)
+        (stack_dir / "xpinfo.json").write_text(
+            json.dumps({"xpid": "other", "user": "nobody", "extra": "kept"})
+        )
+        xpinfo, publisher = self._posted_xpinfo(
+            ciboulai_server, ciboulai_platform, tmp_path
+        )
+        assert xpinfo["xpid"] == publisher.xpid
+        assert xpinfo["user"] == "cvap"
+        assert xpinfo["extra"] == "kept"
+
+    def test_git_info_has_log(self):
+        """Test that the git information holds the one line log of HEAD."""
+        assert get_git_info()["log"]
+
     def test_task_prefix(self, ciboulai_server, ciboulai_platform, tmp_path):
         """Test that the task name sent to the server carries the prefix."""
         publisher = make_publisher(tmp_path, ciboulai_platform, task_prefix="case/a")
@@ -1363,8 +1465,11 @@ class TestPublishToCiboulai:
         )
         name_file = str(tmp_path / "ttr" / "ciboulai.cfg")
 
-        xpid = init_shared_ciboulai_experiment([disabled, enabled], name_file)
+        xpid = init_shared_ciboulai_experiment(
+            [disabled, enabled], name_file, usecase="ttr_conf"
+        )
         assert xpid is not None
+        assert ciboulai_server.json_data(0)["xpinfo"]["usecase"] == "ttr_conf"
         assert xpid.startswith("ttr-0001-")
         with open(name_file, "r") as file:
             assert file.read().strip() == xpid
