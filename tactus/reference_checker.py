@@ -1378,6 +1378,49 @@ def read_ciboulai_xpid(xpinfo_file):
     return str(xpid) if xpid else None
 
 
+def ciboulai_experiment_status(xpinfo_file, timeout=10):
+    """Return the address and the status of an experiment on its Ciboulai server.
+
+    Like davai-ciboulai_init, the experiment id is asked to the server
+    (getSummary), which gives the address of its dashboard, lightView/<id>.
+    Best effort: errors are logged, never raised.
+
+    Args:
+        xpinfo_file: path of the xpinfo.json describing the experiment
+        timeout: timeout in seconds of the request
+
+    Returns:
+        None when there is no experiment description, else a dictionary with
+        the experiment name 'xpid', the dashboard 'url' and the 'summary'
+        counts of the server (None when the server does not know them)
+    """
+    xpid = read_ciboulai_xpid(xpinfo_file)
+    if xpid is None:
+        return None
+    status = {"xpid": xpid, "url": None, "summary": None}
+    try:
+        with open(xpinfo_file, "r", encoding="utf8") as file:
+            server = str(json.load(file).get("davai_server") or "").rstrip("/")
+    except (OSError, ValueError):
+        return status
+    if not server:
+        return status
+    url = f"{server}/getSummary/{urllib.parse.quote(xpid, safe='@')}"
+    try:
+        # S310: the url is built from the configured ciboulai server
+        with urllib.request.urlopen(url, timeout=timeout) as response:  # noqa: S310
+            answer = json.loads(response.read().decode("utf-8", errors="replace"))
+    except (OSError, http.client.HTTPException, ValueError) as error:
+        logger.warning(f"Could not get the Ciboulai experiment {xpid}: {error}")
+        return status
+    if isinstance(answer, dict) and answer.get("id") is not None:
+        status["url"] = f"{server}/lightView/{answer['id']}"
+        status["summary"] = answer.get("summary")
+    else:
+        logger.warning(f"Ciboulai experiment {xpid} not found on {server}")
+    return status
+
+
 def shared_ciboulai_modifs(xpinfo_file) -> dict:
     """Return the modifications making a case publish to a shared experiment.
 

@@ -302,7 +302,17 @@ configuration when the case is created.
   this experiment and reset it before starting the suites;
 - the task names are prefixed with the case name (`task_prefix`);
 - `tactus test` without `-m`/`-r` prints the name of the experiment along with
-  the status of the cases.
+  the status of the cases. Like `davai-ciboulai_init`, it asks the server for
+  the experiment (`getSummary`) and prints the address of its dashboard,
+  `<server>/lightView/<id>`, with the task counts of the server, e.g.:
+
+  ```text
+  Ciboulai experiment ttr-0004-atos_bologna@cvap: https://www.umr-cnrm.fr/davai/lightView/3648
+  Ciboulai status: 6 tasks (ok 6)
+  ```
+
+  Only the name is printed when the server cannot be reached or does not know
+  the experiment.
 
 To activate the publication for the test cases, set `enabled = true` in
 `[refchecks.reference_checker.ciboulai]` of the test configuration.

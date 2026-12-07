@@ -24,8 +24,8 @@ from .host_actions import TactusHost
 from .logs import logger
 from .reference_checker import (
     CheckSummaryAnalysis,
+    ciboulai_experiment_status,
     init_shared_ciboulai_experiment,
-    read_ciboulai_xpid,
     shared_ciboulai_modifs,
 )
 from .toolbox import Platform
@@ -626,6 +626,28 @@ class TestCases:
 
         return check, case_name, json_file, references_folder
 
+    def log_ciboulai_experiment(self):
+        """Log the Ciboulai experiment of the cases, with its dashboard address."""
+        status = ciboulai_experiment_status(self.ciboulai_xpinfo_file)
+        if status is None:
+            return
+        if status["url"] is None:
+            logger.info("Ciboulai experiment {}", status["xpid"])
+            return
+        logger.info("Ciboulai experiment {}: {}", status["xpid"], status["url"])
+        summary = status["summary"]
+        if isinstance(summary, dict) and "sum" in summary:
+            counts = ", ".join(
+                f"{key} {value}"
+                for key, value in summary.items()
+                if key != "sum" and value
+            )
+            logger.info(
+                "Ciboulai status: {} tasks{}",
+                summary["sum"],
+                f" ({counts})" if counts else "",
+            )
+
     def collect_summaries(self):
         """Collect summaries from the runs."""
         try:
@@ -668,9 +690,7 @@ class TestCases:
             width = max(width, len(case_name))
 
         if len(summaries) > 0:
-            xpid = read_ciboulai_xpid(self.ciboulai_xpinfo_file)
-            if xpid:
-                logger.info("Ciboulai experiment {}", xpid)
+            self.log_ciboulai_experiment()
             with contextlib.suppress(KeyError):
                 logger.info("Our version {}", self.ial["ial_hash"])
             with contextlib.suppress(KeyError):

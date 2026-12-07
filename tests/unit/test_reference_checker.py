@@ -2,6 +2,7 @@
 """Unit tests for reference_checker.py."""
 
 import datetime
+import io
 import json
 import os
 import shutil
@@ -25,6 +26,7 @@ from tactus.reference_checker import (
     ReferenceChecker,
     ReferenceCheckManager,
     XToolChecker,
+    ciboulai_experiment_status,
     init_shared_ciboulai_experiment,
     read_ciboulai_xpid,
     shared_ciboulai_modifs,
@@ -1435,6 +1437,73 @@ class TestPublishToCiboulai:
         assert ciboulai_server.types() == ["xpinfo", "xpinfo"]
         with open(publisher.counter_file, "r") as file:
             assert file.read().strip() == "1"
+
+    @staticmethod
+    def _fake_get_summary(monkeypatch, answer):
+        """Make urlopen answer the getSummary request, record the urls asked."""
+        urls = []
+
+        class Response(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+        def urlopen(url, timeout):
+            urls.append((url, timeout))
+            if isinstance(answer, Exception):
+                raise answer
+            return Response(json.dumps(answer).encode("utf-8"))
+
+        monkeypatch.setattr("tactus.reference_checker.urllib.request.urlopen", urlopen)
+        return urls
+
+    def test_experiment_status_gives_the_dashboard_url(self, tmp_path, monkeypatch):
+        """Test the dashboard address, as davai-ciboulai_init prints it."""
+        xpinfo_file = tmp_path / "xpinfo.json"
+        write_xpinfo(
+            xpinfo_file,
+            "ttr-0004-atos_bologna@cvap",
+            davai_server="https://ciboulai.test/davai/",
+        )
+        summary = {"sum": 6, "ok": 5, "ko": 1}
+        urls = self._fake_get_summary(
+            monkeypatch, {"id": 3648, "summary": summary, "message": "OK"}
+        )
+        status = ciboulai_experiment_status(str(xpinfo_file))
+        assert urls == [
+            ("https://ciboulai.test/davai/getSummary/ttr-0004-atos_bologna@cvap", 10)
+        ]
+        assert status == {
+            "xpid": "ttr-0004-atos_bologna@cvap",
+            "url": "https://ciboulai.test/davai/lightView/3648",
+            "summary": summary,
+        }
+
+    def test_experiment_status_unknown_experiment(self, tmp_path, monkeypatch):
+        """Test an experiment the server does not know: no address."""
+        xpinfo_file = tmp_path / "xpinfo.json"
+        write_xpinfo(xpinfo_file, "ttr-0004@cvap", davai_server="https://c.test/")
+        self._fake_get_summary(
+            monkeypatch, {"message": "Ciboulexp ttr-0004@cvap do no exists"}
+        )
+        status = ciboulai_experiment_status(str(xpinfo_file))
+        assert status == {"xpid": "ttr-0004@cvap", "url": None, "summary": None}
+
+    def test_experiment_status_unreachable_server(self, tmp_path, monkeypatch):
+        """Test that an unreachable server only loses the address."""
+        xpinfo_file = tmp_path / "xpinfo.json"
+        write_xpinfo(xpinfo_file, "ttr-0004@cvap", davai_server="https://c.test/")
+        self._fake_get_summary(monkeypatch, OSError("unreachable"))
+        status = ciboulai_experiment_status(str(xpinfo_file))
+        assert status == {"xpid": "ttr-0004@cvap", "url": None, "summary": None}
+
+    def test_experiment_status_without_experiment(self, tmp_path, monkeypatch):
+        """Test that nothing is asked when no experiment was created."""
+        urls = self._fake_get_summary(monkeypatch, {})
+        assert ciboulai_experiment_status(str(tmp_path / "xpinfo.json")) is None
+        assert urls == []
 
     def test_invalid_xpinfo_creates_a_new_experiment(
         self, ciboulai_server, ciboulai_platform, tmp_path
