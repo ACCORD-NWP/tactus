@@ -2,10 +2,12 @@
 
 import atexit
 import contextlib
+import io
 import os
 import shutil
 import sys
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from pathlib import Path
 from subprocess import run
 from time import sleep
@@ -28,27 +30,77 @@ from .os_utils import remove_ifexists
 from .toolbox import Platform
 
 
-def mars_selection(selection: str, config: ParsedConfig) -> dict:
-    """Copy default settings if requested.
+def mars_selection(
+    selection: str, config: ParsedConfig, date: datetime | None = None
+) -> dict:
+    """Get a mars selection, including its default settings.
 
     Args:
-        selection             (str): The selection to use.
-        config (ParsedConfig): Configuration object
+        selection: The selection to use.
+        config: Configuration object
+        date: Date to select the data for. Defaults to None (no date switch).
 
     Returns:
-         mars                (dict): mars config section
+        mars config section
 
+    Raises:
+        ValueError: If the selections form a cycle.
     """
+    visited = []
+    while True:
+        if selection in visited:
+            raise ValueError(f"Cyclic mars selection: {' -> '.join(visited)}")
+        visited.append(selection)
+        mars = _mars_selection_with_defaults(selection, config)
+        if date is None or "selection_by_date" not in mars:
+            break
+        valid = [
+            (as_datetime(start), sel)
+            for start, sel in mars["selection_by_date"].items()
+            if as_datetime(start) <= date
+        ]
+        if not valid:
+            break
+        new_selection = max(valid)[1]
+        logger.info(
+            "Using mars selection {} instead of {} for {}", new_selection, selection, date
+        )
+        selection = new_selection
+
+    mars.pop("selection_by_date", None)
+    return mars
+
+
+def _mars_selection_with_defaults(
+    selection: str, config: ParsedConfig, visited: tuple = ()
+) -> dict:
+    """Get a mars selection with settings inherited from its "default" selection.
+
+    Args:
+        selection: The selection to use.
+        config: Configuration object
+        visited: Selections already visited, used to detect cycles.
+
+    Returns:
+        mars config section
+
+    Raises:
+        ValueError: If the default selections form a cycle.
+    """
+    if selection in visited:
+        raise ValueError(f"Cyclic mars default: {' -> '.join((*visited, selection))}")
     mars = config.get_as_dict(f"mars.{selection}")
     if "expver" not in mars:
         mars["expver"] = selection
 
-    # Copy default settings if requested
     if "default" in mars:
-        default = config[f"mars.{mars['default']}"]
-        for k in default:
-            if k not in mars:
-                mars[k] = default[k]
+        default = _mars_selection_with_defaults(
+            mars["default"], config, (*visited, selection)
+        )
+        default.pop("selection_by_date", None)
+        for k, v in default.items():
+            if k not in mars and k != "default":
+                mars[k] = v
 
     return mars
 
@@ -662,38 +714,13 @@ class BaseRequest:
         """
         self.request.update(upd)
 
-    def add_levelist(self, levelist: str):
-        """Set multilevel if needed.
-
-        Args:
-            levelist (string): list of levels
-        Returns:
-            None
-        """
-        if self.levtype == "ML" and self.param == "129":
-            local_levelist = 1
-
-        elif self.levtype == "ML":
-            local_levelist = get_value_from_dict(levelist, self.date)
-            logger.info("levelist:{}", local_levelist)
-
-        elif self.levtype == "SOL":
-            local_levelist = "1/2/3/4/5"
-            logger.info("levelist:{}", local_levelist)
-
-        else:
-            return
-
-        # Add levelist to request
-        self.request["LEVELIST"] = local_levelist
-
     def add_database_options(self):
         """Add database options."""
         if self.request["CLASS"] == "D1":
             self.request.update({
                 "DATASET": "extremes-dt",
             })
-            if "latlon" not in self.target:
+            if self.request.get("SOURCE") is None:
                 self.request.update({
                     "DATABASE": "fdb",
                 })
@@ -713,25 +740,50 @@ def fix_snow_layer(tag: str, steps: List[int], members_dict: Dict[str, List[int]
         for members in members_dict.values():
             for member in members:
                 filename = f"{tag}_{member or 0}+{step}"
-
-                with open(filename, "rb") as fin, open("ICMGGtmp", "wb") as fout:
-                    while True:
-                        gid = codes_grib_new_from_file(fin)
+                grid_asn = None
+                position = 0
+                with open(filename, "r+b") as file:
+                    while grid_asn is None:
+                        position = file.tell()
+                        gid = codes_grib_new_from_file(file)
                         if gid is None:
                             break
                         try:
                             short_name = str(codes_get(gid, "shortName"))
                             if short_name == "asn":
-                                logger.info(
-                                    "Fixing snow layer for snow albedo in file: {}",
-                                    filename,
-                                )
-                                codes_set(gid, "edition", 2)
-                                codes_set(gid, "typeOfLevel", "snowLayer")
-                                codes_set(gid, "level", 1)
-
-                            codes_write(gid, fout)
+                                grid_asn = gid
                         finally:
-                            codes_release(gid)
+                            if grid_asn is None:
+                                codes_release(gid)
 
-                shutil.move("ICMGGtmp", filename)
+                    if grid_asn:
+                        logger.info(
+                            f"Fixing snow layer for snow albedo in file :{filename}"
+                        )
+                        # The asn message is fixed in place for performance reason.
+                        # As the message size changes when snowLayer is set,
+                        # the message can't be updated in the middle of the file.
+                        # Therefore, the original message is invalidated by
+                        # setting paramId to an unused value (99), and the
+                        # correct message is appended at the end of the file.
+
+                        try:
+                            original_param_id = codes_get(grid_asn, "paramId")
+
+                            # Invalidate the original message in place
+                            # (size unchanged).
+                            dummy_param_id = 99
+                            codes_set(grid_asn, "paramId", dummy_param_id)
+                            file.seek(position)
+                            codes_write(grid_asn, file)
+
+                            # Append the fixed message at the end of the file.
+                            codes_set(grid_asn, "paramId", original_param_id)
+                            codes_set(grid_asn, "edition", 2)
+                            codes_set(grid_asn, "typeOfLevel", "snowLayer")
+                            codes_set(grid_asn, "level", 1)
+
+                            file.seek(0, io.SEEK_END)
+                            codes_write(grid_asn, file)
+                        finally:
+                            codes_release(grid_asn)
