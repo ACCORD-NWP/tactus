@@ -270,7 +270,6 @@ f4_AROME:
     LSLHD_SVD: false
     LSLHD_T: false
     LSLHD_W: false
-    ND4SYS: 2
     SLHDEPSH: 0.08
     SLHDKMAX: 6
   NAMFPF:
@@ -612,7 +611,6 @@ f4_ALARO:
     LSLHD_SVD: true
     LSLHD_T: true
     LSLHD_W: true
-    ND4SYS: 2
     SLHDEPSH: 0.016
     SLHDEPSV: 0.0
     SLHDKMAX: 6.0
@@ -1415,12 +1413,11 @@ f4_common_forecast:
     ZSLHDP1: 1.7
     ZSLHDP3: 0.6
   NAMDYNA:
-    LGWADV: true
-    LRDBBC: false
     LSETTLST: true
     LTWOTL: true
     NPDVAR: 2
     NVDVAR: 4
+    ND4SYS: 0
   NAMGFL:
     YG_NL%NCOUPLING: 0
     YG_NL%NREQIN: 0
