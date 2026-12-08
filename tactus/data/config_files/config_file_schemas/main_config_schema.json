@@ -188,6 +188,7 @@
               "description": "Selection",
               "enum": [
                 "atos_bologna_DT",
+                "atos_bologna_DT_GRIB2",
                 "lumi_DT",
                 "ATOS_DT",
                 "HRES",

@@ -4,6 +4,14 @@
   expver = "iekm"
   start_date = "2024-07-21T00:00:00Z"
 
+[mars.atos_bologna_DT.selection_by_date]
+  "2028-01-01T00:00:00Z" = "atos_bologna_DT_GRIB2"
+
+[mars.atos_bologna_DT_GRIB2]
+  default = "RD_DEFAULT_GRIB2"
+  expver = "iekm" # to be fixed
+  start_date = "2028-01-01T00:00:00Z"
+
 [mars.ATOS_DT]
   default = "RD_DEFAULT"
   end_date = "2024-11-11T00:00:00Z"
@@ -261,3 +269,11 @@
   UA = "133/75/76/246/247/248"
   use_static_gg = true
   Zlev_type = "ML"
+
+[mars.RD_DEFAULT_GRIB2]
+  default = "RD_DEFAULT"
+  GG = "228032/33/228141/172/160198/235/238/244/245"
+  GG_snow_albedo = "228032"
+  GG_soil_layer = "260199/260360/262024"
+  GG_soil_layer_levelist = "1/2/3/4"
+  SH = "138/155/130/152"

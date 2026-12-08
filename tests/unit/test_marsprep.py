@@ -23,13 +23,13 @@ def base_parsed_config(default_config):
 
 @pytest.fixture(
     name="parsed_config_and_selection",
-    # (selection, basetime). HRES from 2028 switches to HRES_GRIB2.
     params=[
         ("HRES", None),
         ("HRES", "2028-01-02T00:00:00Z"),
         ("atos_bologna_DT", None),
+        ("atos_bologna_DT", "2028-01-02T00:00:00Z"),
     ],
-    ids=["HRES", "HRES-2028", "atos_bologna_DT"],
+    ids=["HRES", "HRES-2028", "atos_bologna_DT", "atos_bologna_DT-2028"],
     scope="module",
 )
 def fixture_parsed_config_and_selection(request, base_parsed_config, tmp_directory):
@@ -224,19 +224,21 @@ def test_get_lat_lon_data_soil_layer(marsprep_instance: Marsprep, monkeypatch):
         assert soil_requests == []
 
 
-def test_hres_grib2_sh_lnsp_not_first(base_parsed_config):
+@pytest.mark.parametrize("selection_name", ["HRES_GRIB2", "atos_bologna_DT_GRIB2"])
+def test_grib2_sh_lnsp_not_first(base_parsed_config, selection_name):
     """In GRIB2, lnsp (152) has no pv, and IAL reads pv from the first SH field."""
-    selection = mars_selection(selection="HRES_GRIB2", config=base_parsed_config)
+    selection = mars_selection(selection=selection_name, config=base_parsed_config)
     sh_params = str(selection["SH"]).split("/")
 
     assert "152" in sh_params
     assert sh_params[0] != "152"
 
 
-def test_hres_selection_by_date(base_parsed_config, tmp_directory):
-    """HRES uses the GRIB1 settings before the switch date and GRIB2 after it."""
+@pytest.mark.parametrize("selection_name", ["HRES", "atos_bologna_DT"])
+def test_selection_by_date_grib2(base_parsed_config, tmp_directory, selection_name):
+    """The GRIB1 settings are used before the switch date and GRIB2 after it."""
     for basetime, snow_albedo, soil_layer in [
-        ("2027-12-31T18:00:00Z", "32", False),
+        ("2027-12-31T00:00:00Z", "32", False),
         ("2028-01-01T00:00:00Z", "228032", True),
     ]:
         config = base_parsed_config.copy(
@@ -249,7 +251,7 @@ def test_hres_selection_by_date(base_parsed_config, tmp_directory):
                     validtime = "{basetime}"
                 [boundaries]
                     bdshift = "PT0H"
-                    ifs.selection = "HRES"
+                    ifs.selection = "{selection_name}"
                 [system]
                     wrk = "{tmp_directory}"
                 """
