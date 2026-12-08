@@ -6,6 +6,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -1531,9 +1532,26 @@ class TestPublishToCiboulai:
         assert ciboulai_server.posts == []
         assert not list((tmp_path / "checks").glob("*.tmp"))
 
-    def test_git_info_has_log(self):
-        """Test that the git information holds the one line log of HEAD."""
-        assert get_git_info()["log"]
+    def test_git_info_has_log(self, tmp_path, monkeypatch):
+        """Test that the git information holds the one line log of HEAD.
+
+        A repository is created for the test: the tests may run outside a git
+        checkout of tactus (e.g. from an installed copy), where get_git_info
+        returns no log.
+        """
+        git = shutil.which("git")
+        if git is None:
+            pytest.skip("git is not available")
+        identity = ["-c", "user.name=tactus", "-c", "user.email=tactus@test"]
+        for args in (
+            ["init", "-q"],
+            [*identity, "commit", "-q", "--allow-empty", "-m", "Publish to Ciboulai"],
+        ):
+            subprocess.run([git, *args], cwd=tmp_path, check=True)
+        monkeypatch.chdir(tmp_path)
+        log = get_git_info()["log"]
+        assert log.endswith("Publish to Ciboulai")
+        assert "HEAD ->" in log
 
     def test_task_prefix(self, ciboulai_server, ciboulai_platform, tmp_path):
         """Test that the task name sent to the server carries the prefix."""
