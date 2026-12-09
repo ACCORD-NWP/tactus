@@ -9,12 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/destination-earth-digital-twins/Deode-Prototype/tree/HEAD)
 
+### Added
+- Support for HRES boundaries with GRIB2 encoded surface fields (`HRES_GRIB2`): soil layer fields are retrieved into the SURFEX input and `lnsp` is not the first ICMSH field, as it has no `pv`. Prepared the same for the global DT (`atos_bologna_DT_GRIB2`, placeholder expver and switch date). [#PR](https://github.com/ACCORD-NWP/tactus/pull/PR)(@kastelecn)
+
 ### Changed
 - Restructure csc config settings per cycle. [#229](https://github.com/ACCORD-NWP/tactus/issues/229)(@uandrae)
 
 ### Fixed
+- Enable proper GRIB EPS encoding for files from CY50t2. [#298](https://github.com/ACCORD-NWP/tactus/pull/298)(@uandrae)
 - Fix leading zeros in c903 inputs. [#290](https://github.com/ACCORD-NWP/tactus/pull/290)(@kastelecn)
 - Change order of remove/start in test runner to avoid race condition. [#291](https://github.com/ACCORD-NWP/tactus/pull/291)(@uandrae)
+- Complete the missing configuration section schema [#295](https://github.com/ACCORD-NWP/tactus/pull/295) (@dhaumont)
 
 ## [1.5.0] - 2026-11-10
 
