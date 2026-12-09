@@ -24,6 +24,8 @@ _PREDICTORS = {
     6: 58,  # NAH2: rh2m
     9: 11,  # NAST: SST
 }
+# Data types of canari.json read only by the SURFEX OI
+_SURFEX_INPUT_DATA = ("climate_sfx", "ecoclimap")
 
 
 def canari_iprsa():
@@ -42,25 +44,31 @@ def canari_iprsa():
     return iprsa
 
 
-def canari_namelists(config, ext_sst=False):
+def canari_namelists(config, ext_sst=False, surfex=True):
     """Write the CANARI namelists fort.4 and EXSEG1.nam to the current directory.
 
     Args:
         config (ParsedConfig): Configuration
         ext_sst (bool): The external SST/SIC is linked as ICMSHANALESST
+        surfex (bool): Analyse the surface with the SURFEX OI, else the ISBA
+            fields of the upper-air file (and write no EXSEG1.nam)
 
     """
     nlgen = NamelistGenerator(config, "canari")
     nlgen.load("canari")
+    # Above canari_base, below any namelist_update from the config
     if ext_sst:
-        # Above canari_base, below any namelist_update from the config
         nlgen.cndict["canari"].insert(1, "canari_ext_sst")
+    if not surfex:
+        nlgen.cndict["canari"].insert(1, "canari_nosfx")
     nml = nlgen.assemble_namelist("canari")
     if "NAMPRE" not in nml:
         nml["NAMPRE"] = {}
     nml["NAMPRE"]["IPRSA"] = canari_iprsa()
     nml.repeat_counter = True
     write_namelist(nml, "fort.4")
+    if not surfex:
+        return
 
     # SURFEX OI: the forecast's SURFEX configuration plus NAM_NACVEG/NAM_ASSIM
     nlgen_surfex = NamelistGenerator(config, "surfex")
@@ -72,6 +80,8 @@ def canari_namelists(config, ext_sst=False):
 class Canari(Task):
     """Run the CANARI surface OI analysis on the merged surface ECMA ODB.
 
+    With SURFEX the surface is analysed in the .sfx file (SURFEX OI), without
+    SURFEX in the ISBA fields of the upper-air file (LAEICS).
     The analysis is archived to ``<dadir>/surface/canari``.
     """
 
@@ -85,6 +95,7 @@ class Canari(Task):
         Task.__init__(self, config, __class__.__name__)
         self.basetime = as_datetime(config["general.times.basetime"])
         self.da_dir = self.platform.get_system_value("dadir")
+        self.surfex = config["general.surfex"]
         self.obs = Observations(config)
         self.masterodb = self.get_binary("MASTERODB")
         logger.debug("Constructed Canari task")
@@ -123,10 +134,14 @@ class Canari(Task):
         (yyyy, mm, dd, hh) = split_date(self.basetime)
         da_dir = self.platform.substitute(self.da_dir)
         odb_dir = os.path.join(da_dir, self.obs.family, "odbmerge")
-        ext_sst = self.external_sst()
+        if self.surfex:
+            ext_sst = self.external_sst()
+        else:
+            ext_sst = None
+            logger.info("Canari: without SURFEX the external SST is not used")
 
         # --- namelists ---
-        canari_namelists(self.config, ext_sst=ext_sst is not None)
+        canari_namelists(self.config, ext_sst=ext_sst is not None, surfex=self.surfex)
 
         # --- static input data and climate files ---
         # The climate file of the neighbouring month in time is read as well
@@ -139,11 +154,14 @@ class Canari(Task):
         logger.info("Read data spec from: {}", input_definition)
         with open(input_definition, "r", encoding="utf-8") as f:
             input_data = json.load(f)
+        if not self.surfex:
+            for data_type in _SURFEX_INPUT_DATA:
+                input_data.pop(data_type, None)
         self.fmanager.input_data_iterator(input_data)
 
         # --- first guess ---
         fg_atm, fg_sfx, _ = InitialConditions(self.config).find_initial_files(
-            "Canari", fail=True
+            "Canari", fail=True, types=("atm", "surfex") if self.surfex else ("atm",)
         )
         for link in [
             "ICMSHCYCLINIT",
@@ -153,13 +171,14 @@ class Canari(Task):
             "ICMSHANALINIT",
         ]:
             self.fmanager.input(fg_atm, link)
-        self.fmanager.input(fg_sfx, "ICMSHCYCLINIT.sfx")
-        self.fmanager.input(fg_sfx, "ICMSHANALINIT.sfx", provider_id="copy")
         # The analysis is written into copies of the first guess. MASTERODB then
         # only rewrites the fields it analyses, so the hydrometeors, TKE and the
         # non-hydrostatic fields of the guess survive in ICMSHANAL+0000.
         self.fmanager.input(fg_atm, "ICMSHANAL+0000", provider_id="copy")
-        self.fmanager.input(fg_sfx, "ICMSHANAL+0000.sfx", provider_id="copy")
+        if self.surfex:
+            self.fmanager.input(fg_sfx, "ICMSHCYCLINIT.sfx")
+            self.fmanager.input(fg_sfx, "ICMSHANALINIT.sfx", provider_id="copy")
+            self.fmanager.input(fg_sfx, "ICMSHANAL+0000.sfx", provider_id="copy")
         if ext_sst is not None:
             self.fmanager.input(ext_sst, "ICMSHANALESST")
 
@@ -215,7 +234,12 @@ class Canari(Task):
         # --- archive output ---
         out_dir = os.path.join(da_dir, self.obs.family, "canari")
         tactusmakedirs(out_dir)
-        for fname in [output_file, f"{output_file}.sfx"]:
+        outputs = [output_file]
+        logs = ["fort.4", "NODE.001_01"]
+        if self.surfex:
+            outputs.append(f"{output_file}.sfx")
+            logs.append("EXSEG1.nam")
+        for fname in outputs:
             self.fmanager.output(fname, os.path.join(out_dir, fname), provider_id="copy")
         logger.info("Canari: analysis archived to {}", out_dir)
-        self.archive_logs(["fort.4", "EXSEG1.nam", "NODE.001_01"])
+        self.archive_logs(logs)

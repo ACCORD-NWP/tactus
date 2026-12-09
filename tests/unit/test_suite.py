@@ -280,6 +280,22 @@ class TestSuite:
                     "upper_air": {"active": True},
                 },
             },
+            # Data assimilation without SURFEX: Canari on the upper-air file + BlendSur.
+            {
+                "general": {"surfex": False},
+                "suite_control": {"do_assimilation": True},
+                "da": {
+                    "upper_air": {"active": True},
+                },
+            },
+            # Data assimilation with SURFEX and BlendSur requested explicitly.
+            {
+                "suite_control": {"do_assimilation": True},
+                "da": {
+                    "surface": {"blendsur": True},
+                    "upper_air": {"active": True},
+                },
+            },
             # Data assimilation: 3D-Var upper-air chain only, no surface OI chain.
             {
                 "suite_control": {"do_assimilation": True},

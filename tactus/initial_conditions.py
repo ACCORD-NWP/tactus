@@ -7,6 +7,37 @@ from .logs import logger
 from .toolbox import Platform
 
 
+def blendsur_active(config):
+    """Tell if BlendSur follows Canari in the surface assimilation chain.
+
+    By default only without SURFEX. The surface is then in the upper-air file and
+    BlendSur takes it over sea (the SST) from the LBC. With SURFEX, Canari writes
+    the SST into the .sfx file (LECSST). da.surface.blendsur overrides the default.
+
+    Args:
+        config (ParsedConfig): Configuration
+
+    Returns:
+        bool: BlendSur runs
+    """
+    return config.get("da.surface.blendsur", not config["general.surfex"])
+
+
+def surface_analysis(config, da_dir):
+    """Return the upper-air file the surface assimilation chain ends with.
+
+    Args:
+        config (ParsedConfig): Configuration
+        da_dir (str): The assimilation directory of the cycle
+
+    Returns:
+        str: The BlendSur output, else the Canari analysis
+    """
+    if blendsur_active(config):
+        return f"{da_dir}/surface/blendsur/ICMSHANAL+0000_updated_surface"
+    return f"{da_dir}/surface/canari/ICMSHANAL+0000"
+
+
 class InitialConditions(object):
     """FirstGuess."""
 
@@ -135,10 +166,10 @@ class InitialConditions(object):
         """Use this cycle's analysis instead of the first guess, when there is one.
 
         The upper-air file is the last one the assimilation chain produced:
-        OopsVar, else BlendSur, else Canari. The surface file comes from Canari.
-        Each is a complete model state, as the analyses are written into copies
-        of the first guess. Without an analysis (e.g. the bgcycle) the first
-        guess is kept.
+        OopsVar, else BlendSur (if it runs), else Canari. The surface file comes
+        from Canari. Each is a complete model state, as the analyses are written
+        into copies of the first guess. Without an analysis (e.g. the bgcycle)
+        the first guess is kept.
         """
         if not self.config["suite_control.do_assimilation"]:
             return
@@ -149,10 +180,10 @@ class InitialConditions(object):
         candidates = []
         if self.config.get("da.upper_air.active", False):
             candidates.append(f"{da_dir}/upper_air/oopsvar/ICMSHOOPS+0000")
-        candidates += [
-            f"{da_dir}/surface/blendsur/ICMSHANAL+0000_updated_surface",
-            f"{da_dir}/surface/canari/ICMSHANAL+0000",
-        ]
+        # Without BlendSur in the suite, a BlendSur output must be a stale one
+        if blendsur_active(self.config):
+            candidates.append(f"{da_dir}/surface/blendsur/ICMSHANAL+0000_updated_surface")
+        candidates.append(f"{da_dir}/surface/canari/ICMSHANAL+0000")
         for candidate in candidates:
             if os.path.isfile(candidate):
                 logger.info("Using analysis {}", candidate)
@@ -161,6 +192,8 @@ class InitialConditions(object):
         else:
             logger.warning("No analysis found, using the first guess {}", self.source)
 
+        if not self.surfex:
+            return
         sfx_analysis = f"{da_dir}/surface/canari/ICMSHANAL+0000.sfx"
         if os.path.isfile(sfx_analysis):
             logger.info("Using surface analysis {}", sfx_analysis)

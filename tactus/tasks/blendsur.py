@@ -5,6 +5,7 @@ Two BLENDSUR runs:
   2. Subtract the CANARI SST again: land surface from CANARI, sea from the LBC.
 
 The result is the background for OopsVar and the initial file of the Forecast.
+By default the task only runs without SURFEX (see initial_conditions.blendsur_active).
 """
 
 import os

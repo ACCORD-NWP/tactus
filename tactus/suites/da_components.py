@@ -7,6 +7,7 @@ CANARI (surface OI) + 3D-Var upper-air DA cycle.
 
 from typing import List
 
+from ..initial_conditions import blendsur_active
 from ..submission import TaskSettings
 from .base import EcflowSuiteFamily, EcflowSuiteTask
 from .suite_utils import combine_triggers
@@ -180,7 +181,10 @@ class SurfaceAnalysisFamily(EcflowSuiteFamily):
     Tasks and families within this family (in dependency order):
     1. ``ObservationFamily``  : Process observations.
     2. ``Canari``   : run CANARI surface analysis (MASTERODB conf 701).
-    3. ``BlendSur`` : blend CANARI with LBC SST (BLENDSUR executable).
+    3. ``BlendSur`` : blend CANARI with LBC SST (BLENDSUR executable). By default
+                      only without SURFEX, see ``blendsur_active``.
+
+    ``last_task`` is the task the surface analysis is complete with.
     """
 
     def __init__(
@@ -234,16 +238,18 @@ class SurfaceAnalysisFamily(EcflowSuiteFamily):
             ecf_files_remotely=ecf_files_remotely,
         )
 
-        self.blendsur = EcflowSuiteTask(
-            "BlendSur",
-            self,
-            config,
-            task_settings,
-            ecf_files,
-            input_template=input_template,
-            trigger=canari,
-            ecf_files_remotely=ecf_files_remotely,
-        )
+        self.last_task = canari
+        if blendsur_active(config):
+            self.last_task = EcflowSuiteTask(
+                "BlendSur",
+                self,
+                config,
+                task_settings,
+                ecf_files,
+                input_template=input_template,
+                trigger=canari,
+                ecf_files_remotely=ecf_files_remotely,
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -257,7 +263,7 @@ class VariationalFamily(EcflowSuiteFamily):
     Tasks and families within this family (in dependency order):
     1. ``ObservationFamily``  : Process observations.
     2. ``OopsVar`` : OOPS-based screening + minimisation; triggered by both
-                     ``Odb`` and ``Surface/BlendSur`` (blended first guess).
+                     ``Odb`` and the surface analysis (its first guess).
     """
 
     def __init__(
@@ -267,7 +273,7 @@ class VariationalFamily(EcflowSuiteFamily):
         task_settings: TaskSettings,
         input_template,
         ecf_files,
-        blendsur_node,
+        surface_node,
         trigger=None,
         ecf_files_remotely=None,
     ):
@@ -279,8 +285,8 @@ class VariationalFamily(EcflowSuiteFamily):
             task_settings: Submission configuration.
             input_template: ecFlow job template.
             ecf_files: Local ecf script path prefix.
-            blendsur_node: The ``BlendSur`` EcflowSuiteTask from the sibling
-                ``SurfaceAnalysisFamily``.  OopsVar will wait for it.
+            surface_node: The last task of the sibling ``SurfaceAnalysisFamily``
+                (``BlendSur``, else ``Canari``), or None.  OopsVar will wait for it.
             trigger: Optional trigger for the whole UpperAir family.
             ecf_files_remotely: Remote ecf script path prefix.
         """
@@ -302,7 +308,7 @@ class VariationalFamily(EcflowSuiteFamily):
             name="Observations",
             ecf_files_remotely=ecf_files_remotely,
         )
-        oopsvar_trigger = combine_triggers([obs_family, blendsur_node, trigger])
+        oopsvar_trigger = combine_triggers([obs_family, surface_node, trigger])
 
         # OOPS Var: a single OOVAR call handles screening + minimization.
         EcflowSuiteTask(
@@ -386,7 +392,7 @@ class AssimilationFamily(EcflowSuiteFamily):
                 ecf_files,
                 ecf_files_remotely=ecf_files_remotely,
             )
-            variational_trigger = surface_family.blendsur
+            variational_trigger = surface_family.last_task
 
         # Upper-air 3D-Var chain — optional (da.upper_air, default false)
         if config.get("da.upper_air.active", False):
@@ -396,7 +402,7 @@ class AssimilationFamily(EcflowSuiteFamily):
                 task_settings,
                 input_template,
                 ecf_files,
-                blendsur_node=variational_trigger,
+                surface_node=variational_trigger,
                 trigger=trigger,
                 ecf_files_remotely=ecf_files_remotely,
             )

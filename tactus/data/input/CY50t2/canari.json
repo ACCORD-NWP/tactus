@@ -3,7 +3,12 @@
     "path": "@CLIMDIR@",
     "files": {
       "ICMSHANALCLIM": "Const.Clim.@MM@",
-      "ICMSHANALCLI2": "Const.Clim.@MM2@",
+      "ICMSHANALCLI2": "Const.Clim.@MM2@"
+    }
+  },
+  "climate_sfx": {
+    "path": "@CLIMDIR@",
+    "files": {
       "Const.Clim.sfx": "Const.Clim@MM@15.sfx"
     }
   },
