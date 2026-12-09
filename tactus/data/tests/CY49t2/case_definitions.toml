@@ -5,10 +5,6 @@
 # Place local tactus config changes under [cases.x.modifs...]
 #
 
-[cases.alaro]
-
-[cases.arome]
-
 [cases.cy48t3_arome]
   base = "CY48t3/arome"
 
@@ -416,6 +412,3 @@
 
 [cases.cy49t2_harmonie_arome_target.modifs.system]
   bdclimdir = "@REFERENCE_DATA@/@CASE_PREFIX@/cy49t2_harmonie_arome/climate/@HOST_DOMAIN@"
-
-[cases.harmonie_arome]
-  base = "harmonie_arome"

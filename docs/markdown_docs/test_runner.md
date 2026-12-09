@@ -123,8 +123,8 @@ Here we define the config settings per case.
 
 ```
 [cases.cy49t2_alaro_eps]
-  host = "alaro"
-  base = "cy49t2_alaro"
+  host = "cy49t2_alaro"
+  base = "CY49t2/alaro"
   extra = [
     "tactus/data/config_files/modifications/eps/eps_7members.toml",
     "tactus/data/config_files/modifications/CY49t2/alaro/eps.toml",
