@@ -37,8 +37,8 @@
     },
     "bator_dir": {
       "type": "string",
-      "description": "Path to data assimilation static data",
-      "da_const_dir": "@STATIC_DATA@/BATOR"
+      "description": "Path to the BATOR static data",
+      "default": "@STATIC_DATA@/BATOR"
     },
     "pgd_data_path": {
       "type": "string",

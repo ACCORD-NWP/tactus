@@ -11,10 +11,6 @@
   bator_slot_len = "PT0H"
   bator_nbslot = 1
   nbpool = 16
-  # Also select observations up to bator_canzone km outside the domain
-  # (BATOR's .NOT.LVAR branch). Keep false: obatabs.F90 places observations
-  # only inside C+I, so halo observations reach MKGLOBSTAB_MODEL with
-  # lat=lon=0 and abort it with 'IWRONG1 NE 0'.
   canari_halo = false
 
 [da.upper_air]

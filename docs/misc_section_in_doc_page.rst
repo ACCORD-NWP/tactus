@@ -33,6 +33,10 @@ Miscellaneous Documentation
    :parser: myst_parser.sphinx_
 
 .. include::
+    markdown_docs/data_assimilation.md
+   :parser: myst_parser.sphinx_
+
+.. include::
     markdown_docs/domains.md
    :parser: myst_parser.sphinx_
 

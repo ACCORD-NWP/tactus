@@ -11,7 +11,7 @@
   install_dir = "/perm/prt2342/IAL-bins/"
 
 [da]
-  bgcycle = "2025020900"
+  bgcycle = "2025-02-09T00:00:00Z"
 
 [da.surface]
   active = true
