@@ -88,7 +88,7 @@
 
 [compile]
   ial_git_repo = "git@github.com:ACCORD-NWP/IAL"
-  ial_git_version = "CY50T3"
+  ial_git_version = "CY50T2_T3rc.01"
 
 [include]
   archiving = "include/archiving/@HOST@.toml"
