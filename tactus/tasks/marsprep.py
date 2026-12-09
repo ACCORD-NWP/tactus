@@ -95,6 +95,9 @@ class Marsprep(Task):
 
         # Get boundary informations
         self.boundary = Boundary(config)
+        # Index 0 is dropped at run time when the start cycle boundary is not
+        # needed (see Boundary): then the first step and the Prep data are skipped
+        self.start_cycle_boundary = 0 in self.boundary.bd_index_time_dict
 
         # path to sfcdata on disk
         resolution = self.mars["resolution"]
@@ -290,6 +293,8 @@ class Marsprep(Task):
                 if not self.steps:
                     logger.info("No boundaries to process for this cycle")
                     return
+            elif not self.start_cycle_boundary:
+                self.steps = self.steps[1:]
 
             logger.info("Need steps:{}", self.steps)
 
@@ -306,7 +311,11 @@ class Marsprep(Task):
             ):
                 self.get_sst_data()
 
-        if not self.config["boundaries.bd_has_surfex"] and self.type in ("latlon", "all"):
+        if (
+            not self.config["boundaries.bd_has_surfex"]
+            and self.type in ("latlon", "all")
+            and self.start_cycle_boundary
+        ):
             self.get_sfx_data()
 
     def get_grid_point_surface_data(self):
