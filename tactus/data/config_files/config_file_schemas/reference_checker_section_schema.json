@@ -148,18 +148,92 @@
         "properties": {
           "file": {
             "type": "string",
-            "description": "Name of the summary file",
+            "description": "Name of the summary file, or of the summary stack directory for the ciboulai format",
             "default": "@WRK@/checks/summary.txt"
           },
           "format": {
             "type": "string",
             "description": "Format of the summary file",
             "enum": [
-              "json",
-              "txt"
+              "txt",
+              "ciboulai"
             ],
             "default": "txt"
+          },
+          "analysis_file": {
+            "type": "string",
+            "description": "For the ciboulai format: json file holding the results of all the tasks and their analysis",
+            "default": "@CASEDIR@/checks/summary.json"
           }
+        }
+      }
+    },
+    "ciboulai": {
+      "type": "object",
+      "description": "Publication of the ciboulai summaries to a Ciboulai server",
+      "additionalProperties": true,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Publish the ciboulai summary files to the server. When false, the files are only written on disk",
+          "default": false
+        },
+        "server": {
+          "type": "string",
+          "description": "Url of the Ciboulai server, its api/ endpoint is used",
+          "default": "https://www.umr-cnrm.fr/davai/"
+        },
+        "token_file": {
+          "type": "string",
+          "description": "File whose first line holds the access token. Defaults to the platform value ciboulai_token_file"
+        },
+        "experiment_name": {
+          "type": "string",
+          "description": "Pattern of the experiment name, using the fields {counter}, {machine} and {user}",
+          "default": "ttr-{counter}-{machine}@{user}"
+        },
+        "xpinfo_file": {
+          "type": "string",
+          "description": "File describing the experiment (xpinfo.json, as Davai writes it), including its name shared by all the tasks of the case",
+          "default": "@CASEDIR@/checks/xpinfo.json"
+        },
+        "manage_experiment": {
+          "type": "boolean",
+          "description": "Create and reset the experiment from this case. Set to false by tactus test, which creates one experiment shared by all its cases",
+          "default": true
+        },
+        "task_prefix": {
+          "type": "string",
+          "description": "Prefix of the task names sent to the server, to identify the case in a shared experiment. Empty for no prefix",
+          "default": "@CASE@"
+        },
+        "usecase": {
+          "type": "string",
+          "description": "Usecase shown on the experiment page, next to the tested commit. tactus test uses the name of its configuration",
+          "default": "@CASE@"
+        },
+        "counter_file": {
+          "type": "string",
+          "description": "File holding the experiment counter, shared by all the cases",
+          "default": "@SCRATCH@/@SYS_NAME@/ciboulai/counter"
+        },
+        "tries": {
+          "type": "integer",
+          "description": "Number of tries of one send",
+          "minimum": 1,
+          "default": 3
+        },
+        "sleep": {
+          "type": "integer",
+          "description": "Delay in seconds between two tries",
+          "minimum": 0,
+          "default": 3
+        },
+        "timeout": {
+          "type": "integer",
+          "description": "Timeout in seconds of one send",
+          "minimum": 1,
+          "default": 60
         }
       }
     },
