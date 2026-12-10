@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Support for HRES boundaries with GRIB2 encoded surface fields (`HRES_GRIB2`): soil layer fields are retrieved into the SURFEX input and `lnsp` is not the first ICMSH field, as it has no `pv`. Prepared the same for the global DT (`atos_bologna_DT_GRIB2`, placeholder expver and switch date). [#PR](https://github.com/ACCORD-NWP/tactus/pull/PR)(@kastelecn)
+- Reference checker: output results to Ciboulai server [#294](
+https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
 
 ### Changed
 - Update IAL reference to CY50T2\_T3rc.01. [#313](https://github.com/ACCORD-NWP/tactus/pull/313)(@uandrae)
@@ -22,17 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Change order of remove/start in test runner to avoid race condition. [#291](https://github.com/ACCORD-NWP/tactus/pull/291)(@uandrae)
 - Complete the missing configuration section schema [#295](https://github.com/ACCORD-NWP/tactus/pull/295)(@dhaumont)
 
-### Added
-
-- Reference checker: output results to Ciboulai server [#294](
-https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
-
-### Changed
-
-- Reference checker: the `json` summary format is removed, the json analysis file
-  read by `tactus test` is now produced by the `ciboulai` summary (`analysis_file`).
-  A `format = "json"` summary in a case configuration must be removed.
-  [#294](https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
 
 ## [1.5.0] - 2026-11-10
 
