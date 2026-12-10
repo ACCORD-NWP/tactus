@@ -9,16 +9,16 @@ START = "2025-02-09T00:00:00Z"
 
 
 def boundary(default_config, basetime, args, mode="start", control=None, **kwargs):
+    control = dict(control or {})
+    upd_sst_sic = control.pop("upd_sst_sic", False)
     config = default_config.copy(
         update={
-            "general": {"times": {"start": START, "basetime": basetime}},
-            "boundaries": {"bdmodel": "lam", "bdint": "PT6H"},
-            "suite_control": {
-                "mode": mode,
-                "do_interpolsstsic": False,
-                "do_assimilation": False,
-                **(control or {}),
+            "general": {
+                "times": {"start": START, "basetime": basetime},
+                "upd_sst_sic": upd_sst_sic,
             },
+            "boundaries": {"bdmodel": "lam", "bdint": "PT6H"},
+            "suite_control": {"mode": mode, "do_assimilation": False, **control},
             "task": {"args": args},
         }
     )
@@ -49,7 +49,7 @@ def test_boundary_times_from_offsets(default_config, args, expected):
 
 
 LATER = "2025-02-10T00:00:00Z"
-SST_DA = {"do_interpolsstsic": True, "do_assimilation": True}
+SST_DA = {"upd_sst_sic": True, "do_assimilation": True}
 
 
 @pytest.mark.parametrize(
@@ -63,7 +63,7 @@ SST_DA = {"do_interpolsstsic": True, "do_assimilation": True}
         (LATER, "cold_start", None, {}, [0, 1, 2]),
         # ... nor when the assimilation uses it with the SST/SIC interpolation
         (LATER, "start", SST_DA, {}, [0, 1, 2]),
-        (LATER, "start", {"do_interpolsstsic": True}, {}, [1, 2]),
+        (LATER, "start", {"upd_sst_sic": True}, {}, [1, 2]),
         # ... nor for the SST/SIC interpolation itself
         (LATER, "start", None, {"start_only_bd0": False}, [0, 1, 2]),
     ],

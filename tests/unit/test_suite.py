@@ -459,6 +459,55 @@ class TestSuite:
         assert "P1DT6H" in args["20220503"][-1][1]
         assert args["20220503"] == args["20220504"]
 
+    def test_cams_args_do_not_depend_on_the_date(
+        self, default_config, tmp_path, mocker, fake_ecflow
+    ):
+        config = default_config.copy(
+            update={
+                "general": {
+                    "case": "test_cycles",
+                    "cycle": "CY49t2",
+                    "times": {
+                        "start": "2022-05-02T00:00:00Z",
+                        "end": "2022-05-04T00:00:00Z",
+                        "cycle_length": "P1D",
+                        "forecast_range": "PT30H",
+                    },
+                },
+                "nrt_aerosols": {"active": True, "available": True},
+                "scheduler": {
+                    "ecfvars": {
+                        "ecf_files": str(tmp_path / "ecf_files"),
+                        "ecf_jobout": str(tmp_path / "jobout"),
+                    }
+                },
+                "platform": {
+                    "tactus_home": f"{os.path.dirname(__file__)}/../..",
+                    "unix_group": "",
+                },
+            }
+        )
+        config = config.copy(update=set_times(config))
+        spy = mocker.spy(EcflowSuiteTask, "__init__")
+        assert fake_ecflow is not None
+        TactusSuiteDefinition(config, dry_run=False)
+        # The family and ARGS of the CAMS tasks of each day
+        args = {}
+        for call in spy.call_args_list:
+            task = dict(zip(("self", "name"), call.args), **call.kwargs)
+            if task["name"] in ("C903Cams", "MergeCamsLbc"):
+                day = task["self"].path.split("/Cycles/")[1][:8]
+                family = task["self"].path.split("/")[-2]
+                args.setdefault((task["name"], day), []).append((
+                    family,
+                    task["variables"]["ARGS"],
+                ))
+        for name in ("C903Cams", "MergeCamsLbc"):
+            later = args[(name, "20220503")]
+            assert [family for family, _ in later][:2] == ["part_1", "part_2"]
+            assert all("bd_index_offset_dict" in arg for _, arg in later)
+            assert later == args[(name, "20220504")]
+
     @pytest.mark.parametrize("do_repeat", [False, True])
     def test_final_tasks_trigger_on_cycles(
         self, default_config, tmp_path, fake_ecflow, do_repeat
