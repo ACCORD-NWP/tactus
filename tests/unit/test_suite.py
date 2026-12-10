@@ -549,6 +549,60 @@ class TestSuite:
         c903 = [n for n in nodes if n.name == "C903" and f"/Cycles/{first}/" in n.path]
         assert c903[0].variables["ARGS"].startswith("bd_index_offset_dict={0: 'P0D', 1:")
 
+    @pytest.mark.parametrize("do_repeat", [False, True])
+    def test_repeated_first_cycle_has_cycle_cleaning(
+        self, default_config, tmp_path, fake_ecflow, do_repeat
+    ):
+        config = default_config.copy(
+            update={
+                "general": {
+                    "case": "test_cycles",
+                    "times": {
+                        "start": "2022-05-02T00:00:00Z",
+                        "end": "2022-05-03T12:00:00Z",
+                        "cycle_length": "PT12H",
+                    },
+                },
+                "scheduler": {
+                    "ecfvars": {
+                        "ecf_files": str(tmp_path / "ecf_files"),
+                        "ecf_jobout": str(tmp_path / "jobout"),
+                    }
+                },
+                "platform": {
+                    "tactus_home": f"{os.path.dirname(__file__)}/../..",
+                    "unix_group": "",
+                },
+                "suite_control": {"do_repeat": do_repeat, "do_cleaning": True},
+            }
+        )
+        config = config.copy(update=set_times(config))
+        assert fake_ecflow is not None
+        defs = TactusSuiteDefinition(config, dry_run=False)
+
+        def walk(node):
+            yield node
+            for child in node.children:
+                yield from walk(child)
+
+        (cycles,) = [n for n in defs.suite.ecf_node.children if n.name == "Cycles"]
+        cleaning = {
+            n.path.split("/Cycles/")[1].split("/")[0]: n.triggers
+            for n in walk(cycles)
+            if n.name == "CycleCleaning"
+        }
+        # In a repeat, the first cycle is the first cycle of every day, so it
+        # also cleans. Only the later cycles wait for the previous cycle.
+        if do_repeat:
+            assert sorted(cleaning) == ["0000", "1200"]
+            assert not any("PostCycle" in t for t in cleaning["0000"])
+            later = ["1200"]
+        else:
+            later = ["20220502_1200", "20220503_0000", "20220503_1200"]
+            assert sorted(cleaning) == later
+        for cycle in later:
+            assert any("PostCycle" in t for t in cleaning[cycle])
+
     def test_repeat_day_must_start_at_midnight(self, default_config, tmp_path):
         config = default_config.copy(
             update={
