@@ -358,7 +358,7 @@ class XToolChecker(ReferenceChecker):
                 cmd = [self.binary, *args.split()]
                 with open(out_file, "w") as out:
                     completed = subprocess.run(cmd, check=False, stdout=out, stderr=out)
-                if completed.returncode == self.EXIT_CODE_IDENTICAL :
+                if completed.returncode == self.EXIT_CODE_IDENTICAL:
                     results.append(
                         f"SUCCESS - "
                         f"All results within Tolerance Level = {self.tolerance}\n"
@@ -371,8 +371,8 @@ class XToolChecker(ReferenceChecker):
                 else:
                     results.append(
                         "ERROR - executing XtoolChecker\n"
-                            f"Command '{cmd}' "
-                            f"failed with exit code: {completed.returncode}\n"
+                        f"Command '{cmd}' "
+                        f"failed with exit code: {completed.returncode}\n"
                     )
             # catching blind exception to make sure that we don't miss any error.
             # The exception is stored unhandled_exception and raised again at the end
