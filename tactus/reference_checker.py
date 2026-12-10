@@ -2,13 +2,23 @@
 
 from __future__ import annotations
 
+import contextlib
 import filecmp
+import http.client
 import json
 import os
+import shutil
+import socket
 import subprocess
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timezone
 
 from arpifs_listings import norms
 
+from tactus.config_parser import ParsedConfig
 from tactus.experiment import get_git_info
 from tactus.logs import logger
 from tactus.os_utils import FileLock, Search, tactusmakedirs
@@ -573,7 +583,7 @@ class CheckSummary:
         """Creation of a CheckSummary.
 
         Args:
-           fileformat: the format of the summary file (e.g. "txt", "json")
+           fileformat: the format of the summary file (e.g. "txt", "ciboulai")
            filename: the pattern defining the name of the summary file
         """
         self.fileformat = fileformat
@@ -591,14 +601,30 @@ class CheckSummary:
 
         """
         summary_list = []
+        summaries = config.get("summary", {})
 
         for summary in config["summary_active"]:
-            file_format = config["summary"][summary]["format"]
-            file_name = config["summary"][summary]["file"]
-            if file_format == "json":
-                summary_list.append(CheckSummaryJson(file_format, file_name))
-            elif file_format == "txt":
+            if summary not in summaries:
+                logger.warning(
+                    "Reference Checker Summary - no definition found for "
+                    f"{summary!r}: add a "
+                    f"[reference_checker.summary.{summary}] section or remove it "
+                    "from summary_active"
+                )
+                continue
+            file_format = summaries[summary]["format"]
+            file_name = summaries[summary]["file"]
+            if file_format == "txt":
                 summary_list.append(CheckSummaryTxt(file_format, file_name))
+            elif file_format == "ciboulai":
+                summary_list.append(
+                    CheckSummaryCiboulai(
+                        file_format,
+                        file_name,
+                        config.get("ciboulai"),
+                        summaries[summary].get("analysis_file"),
+                    )
+                )
             else:
                 logger.warning(
                     f"Reference Checker Summary - format unknown: {file_format}"
@@ -670,6 +696,46 @@ class CheckSummaryAnalysis:
     def total_count(self):
         """Retern total number of files tested and missing."""
         return self.error_count + self.success_count + self.missing_count
+
+    @staticmethod
+    def from_tasks(tasks, check) -> CheckSummaryAnalysis:
+        """Build the analysis of the results of a summary.
+
+        Args:
+            tasks: the results, {task: {rule: {..., "items": [...]}}}, items
+                holding either a 'result' or a 'warning'
+            check: boolean indicating if the check was performed
+
+        Returns:
+            the CheckSummaryAnalysis counting the results of all the items
+        """
+        analysis = CheckSummaryAnalysis(check)
+        for rules in tasks.values():
+            for rule in rules.values():
+                for item in rule.get("items", []):
+                    if "result" in item:
+                        if check:
+                            if "SUCCESS" not in item["result"]:
+                                analysis.increment_error_count()
+                            else:
+                                analysis.increment_success_count()
+                    elif "warning" in item and "No file found" in item["warning"]:
+                        analysis.increment_missing_count()
+                    if item.get("generate_file", "N/A") != "N/A":
+                        analysis.increment_generated_count()
+        return analysis
+
+    def to_dict(self):
+        """Return the analysis section of a json summary."""
+        return {
+            "generated_count": self.generated_count,
+            "success_count": self.success_count,
+            "error_count": self.error_count,
+            "missing_count": self.missing_count,
+            "total_count": self.total_count(),
+            "success": self.success(),
+            "result": self.message(),
+        }
 
     def message(self):
         """Return a summary message."""
@@ -771,7 +837,7 @@ class CheckSummaryTxt(CheckSummary):
         """Creation of a CheckSummaryTxt object.
 
         Args:
-           fileformat: the format of the summary file (e.g. "txt", "json")
+           fileformat: the format of the summary file (e.g. "txt", "ciboulai")
            filename: the pattern defining the name of the summary file
         """
         CheckSummary.__init__(self, fileformat, filename)
@@ -900,151 +966,920 @@ class CheckSummaryTxt(CheckSummary):
         return False
 
 
-class CheckSummaryJson(CheckSummary):
-    """Class to generate summary File in txt format."""
+# Timeout in seconds when waiting for the lock of a Ciboulai name or counter file
+LOCK_TIMEOUT = 60
 
-    def __init__(self, fileformat, filename):
-        """Creation of a CheckSummaryJson.
+
+def utc_now_iso() -> str:
+    """Return the current UTC time, ISO formatted to the second, as Davai does.
+
+    Returns:
+        the time as "YYYY-MM-DDTHH:MM:SS", without timezone suffix
+    """
+    return datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="seconds")
+
+
+class PublishToCiboulai:
+    """Class to publish summary stack files to a Ciboulai server, like Davai."""
+
+    def __init__(self, ciboulai_config, platform, stack_dir):
+        """Creation of a PublishToCiboulai.
 
         Args:
-           fileformat: the format of the summary file (e.g. "txt", "json")
-           filename: the pattern defining the name of the summary file
+           ciboulai_config: the [reference_checker.ciboulai] configuration
+           platform: Platform, used for path substitution and machine name
+           stack_dir: the summary stack directory to publish
+        """
+        ciboulai_default_server = "https://www.umr-cnrm.fr/davai/"
+        self.enabled = bool(ciboulai_config.get("enabled", False))
+        server = str(
+            self._expand(platform, ciboulai_config.get("server"), ciboulai_default_server)
+        )
+        if not server.endswith("/api/"):
+            server = "/".join([server.rstrip("/"), "api", ""])
+        self.api_url = server
+        self.token_file = self._expand(
+            platform,
+            ciboulai_config.get("token_file"),
+            platform.get_platform_value("ciboulai_token_file"),
+        )
+        self.xpinfo_file = self._expand(
+            platform,
+            ciboulai_config.get("xpinfo_file"),
+            os.path.join(os.path.dirname(stack_dir), "xpinfo.json"),
+        )
+        self.counter_file = self._expand(
+            platform,
+            ciboulai_config.get("counter_file"),
+            os.path.join(os.path.dirname(self.xpinfo_file), "ciboulai_counter"),
+        )
+
+        default_xp_name = "ttr-{counter}-{machine}@{user}"
+        self.name_pattern = str(ciboulai_config.get("experiment_name", default_xp_name))
+        self.tries = int(ciboulai_config.get("tries", 3))
+        self.sleep = int(ciboulai_config.get("sleep", 3))
+        self.timeout = int(ciboulai_config.get("timeout", 60))
+        self.manage_experiment = bool(ciboulai_config.get("manage_experiment", True))
+        prefix = platform.substitute(str(ciboulai_config.get("task_prefix", "@CASE@")))
+        self.task_prefix = prefix.replace("/", ".").strip(".")
+        self.stack_dir = stack_dir
+        self.machine = platform.get_platform_value("host") or socket.gethostname()
+        self.user = os.environ.get("USER", "unknown")
+        self.unix_group = platform.get_platform_value("unix_group")
+        self.experiment_info = self._experiment_info(
+            platform, ciboulai_config.get("usecase", "@CASE@")
+        )
+        self.xpid = None
+        self._token = None
+        self._skipped = False
+
+    def _experiment_info(self, platform, usecase):
+        """Describe the experiment, as shown in the header of its Ciboulai page.
+
+        Ciboulai displays 'against <ref_xpid>' and '<comment> (<usecase>)', like
+        the xpinfo of a Davai experiment: the tested code is the tactus checkout
+        recorded in the git_info section of the case configuration. The other
+        Davai keys are filled with their tactus equivalent when there is one:
+        'tests_version' and 'ref_vconf' are shown in the experiment header,
+        'commonenv' gives the base cycle column of the experiment list.
+
+        Args:
+            platform: Platform, providing the case configuration
+            usecase: the usecase pattern, e.g. the tactus test configuration name
+
+        Returns:
+            the dictionary added to the xpinfo of the experiment
+        """
+        git_info = dict(platform.config.get("git_info") or {})
+        comment = git_info.get("log")
+        if not comment and git_info.get("commit"):
+            comment = f"{git_info['commit'][:10]} ({git_info.get('branch')})"
+        references_folder = platform.get_platform_value("references_folder")
+        check = bool(platform.config.get("reference_checker.check", False))
+        ref_xpid = None
+        if check:
+            ref_xpid = platform.get_platform_value("reference_tag") or references_folder
+        cycle = platform.config.get("general.cycle", None)
+        usecase = platform.substitute(str(usecase)) if usecase else None
+        return {
+            "bufr_tables": platform.get_platform_value("bufr_tables"),
+            "ciboulai_send_tries": str(self.tries),
+            "comment": comment or None,
+            # Ciboulai derives the base cycle of the experiment from commonenv
+            "commonenv": str(cycle).lower() if cycle else None,
+            "cycle": cycle,
+            "davai_server": self.api_url[: -len("api/")],
+            "ial_git_ref": git_info.get("branch"),
+            "ial_repository": git_info.get("remote_url"),
+            "ignore_reference": not check,
+            "ref_vconf": references_folder if check else None,
+            "ref_xpid": ref_xpid,
+            "references_folder": references_folder,
+            "tactus_version": git_info.get("describe"),
+            "target_host": self.machine,
+            "tests_version": git_info.get("describe"),
+            "usecase": usecase,
+            "vapp": "tactus",
+            "vconf": usecase,
+        }
+
+    @staticmethod
+    def _expand(platform, value, default=None):
+        """Substitute the macros of a configured path, or return the default.
+
+        Args:
+            platform: Platform, providing the substitution service
+            value: the configured path pattern, possibly None or empty
+            default: fallback path when no value is configured
+
+        Returns:
+            the expanded absolute path, or default
+        """
+        if not value:
+            return default
+        return os.path.expanduser(platform.substitute(value))
+
+    def _makedirs(self, directory):
+        """Create a directory of the publication environment if missing."""
+        if directory and not os.path.exists(directory):
+            tactusmakedirs(directory, unixgroup=self.unix_group)
+
+    def _get_token(self):
+        """Read the Ciboulai token from the token file.
+
+        Returns:
+            the token string, or None when it cannot be found
+        """
+        if self._token is None:
+            token = None
+            if self.token_file and os.path.exists(self.token_file):
+                with open(self.token_file, "r", encoding="utf8") as file:
+                    token = file.readline().strip()
+            self._token = token or None
+        return self._token
+
+    def _resolve_experiment(self, reset):
+        """Read the experiment name from the xpinfo file, or create a new one.
+
+        The xpinfo file (xpinfo.json) holds the description of the experiment,
+        as Davai writes it, including its name (xpid). Its lock is held from
+        the read to the write, so that concurrent tasks agree on a single
+        experiment name. When the experiment is not managed here (shared
+        experiment created by tactus test), the file is only read: self.xpid
+        stays None if missing. Otherwise the description is (re)written when
+        the experiment is new or reset is requested.
+
+        Args:
+            reset: rewrite the description of an existing experiment
+
+        Returns:
+            the description to post to the server, or None when there is none
+        """
+        self._makedirs(os.path.dirname(self.xpinfo_file))
+        with FileLock(self.xpinfo_file, timeout=LOCK_TIMEOUT, check_interval=1):
+            self.xpid = read_ciboulai_xpid(self.xpinfo_file)
+            is_new = self.xpid is None
+            if is_new:
+                if not self.manage_experiment:
+                    logger.warning(
+                        f"No shared Ciboulai experiment found in {self.xpinfo_file}, "
+                        "skipping publication to the server"
+                    )
+                    self._skipped = True
+                    return None
+                self.xpid = self._build_name(self._next_counter())
+            if not (self.manage_experiment and (reset or is_new)):
+                return None
+            xpinfo = dict(self.experiment_info)
+            xpinfo["initial_time_of_launch"] = utc_now_iso()
+            xpinfo["xpid"] = self.xpid
+            xpinfo["user"] = self.user
+            self._write_xpinfo(xpinfo)
+        if is_new:
+            logger.info(f"Created the Ciboulai experiment: {self.xpid}")
+        return xpinfo
+
+    def _next_counter(self):
+        """Return the next experiment counter.
+
+        Returns:
+            the incremented counter value
+        """
+        self._makedirs(os.path.dirname(self.counter_file))
+        counter = 0
+        with FileLock(self.counter_file, timeout=LOCK_TIMEOUT, check_interval=1):
+            if os.path.exists(self.counter_file):
+                with open(self.counter_file, "r", encoding="utf8") as file:
+                    value = file.read().strip()
+                counter = int(value) if value else 0
+            counter += 1
+            with open(self.counter_file, "w", encoding="utf8") as file:
+                file.write(f"{counter}\n")
+        return counter
+
+    def _build_name(self, counter):
+        """Build the experiment name from the configured pattern.
+
+        Args:
+            counter: the experiment counter, padded to 4 digits
+
+        Returns:
+            the experiment name, e.g. ttr-0112-atos_bologna@cvap
+        """
+        return self.name_pattern.format(
+            counter=f"{counter:04d}", machine=self.machine, user=self.user
+        )
+
+    def _write_xpinfo(self, xpinfo):
+        """Write the experiment description to the xpinfo file, atomically.
+
+        Must be called while holding the lock of the xpinfo file. A failure is
+        raised: the file holds the experiment name shared by all the tasks.
+
+        Args:
+            xpinfo: the experiment description sent to the server
+        """
+        tmppath = f"{self.xpinfo_file}.{os.getpid()}.tmp"
+        try:
+            with open(tmppath, "w", encoding="utf8") as file:
+                json.dump(xpinfo, file, indent=4, sort_keys=True)
+                file.write("\n")
+            os.replace(tmppath, self.xpinfo_file)
+        except OSError:
+            with contextlib.suppress(OSError):
+                os.remove(tmppath)
+            raise
+
+    def _http_post_form(self, url, form):
+        """POST a form-encoded dictionary, return (http_status, body_text).
+
+        Args:
+            url: the destination url
+            form: dictionary of form fields
+
+        Returns:
+            the HTTP status code and the body text
+        """
+        data = urllib.parse.urlencode(form).encode("utf-8")
+        request = urllib.request.Request(  # noqa: S310
+            url=url,
+            data=data,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+        try:
+            # S310: the url is built from the configured ciboulai server
+            with urllib.request.urlopen(  # noqa: S310
+                request, timeout=self.timeout
+            ) as response:
+                return response.getcode(), response.read().decode(
+                    "utf-8", errors="replace"
+                )
+        except urllib.error.HTTPError as error:
+            return error.code, error.read().decode("utf-8", errors="replace")
+
+    def _post_api(self, jsondata, kind, token):
+        """Send data to the Ciboulai api, with retries on network failures.
+
+        Args:
+            jsondata: the payload, formatted as output from json.dumps
+            kind: the type of data, 'xpinfo' or 'taskinfo'
+            token: the Ciboulai token
+
+        Returns:
+            (ok, info): ok is True when the server accepted the payload
+            (returnCode == 0), info the parsed server answer or the error
+        """
+        form = {
+            "jsonData": jsondata,
+            "xpid": self.xpid,
+            "type": kind,
+            "token": token,
+        }
+        info = None
+        for attempt in range(1, self.tries + 1):
+            try:
+                status, body = self._http_post_form(self.api_url, form)
+            except (OSError, http.client.HTTPException) as error:
+                info = {"error": f"connection to {self.api_url} failed: {error}"}
+                if attempt < self.tries:
+                    logger.warning(f"Ciboulai publication: {info['error']}, retrying...")
+                    time.sleep(self.sleep)
+                    continue
+                # the server is unreachable: do not delay the task any further
+                logger.warning(
+                    "Ciboulai server unreachable, skipping publication for this task"
+                )
+                self._skipped = True
+                return False, info
+            try:
+                answer = json.loads(body)
+            except ValueError:
+                return False, {"http_status": status, "body": body[:500]}
+            if not isinstance(answer, dict) or "returnCode" not in answer:
+                return False, {"http_status": status, "body": body[:500]}
+            ok = answer["returnCode"] == 0
+            info = {
+                "http_status": status,
+                "returnCode": answer["returnCode"],
+                "message": " ".join(str(answer.get("message", "")).split()),
+            }
+            if not ok and "Token is not present or wrong" in info["message"]:
+                # No point in hammering the server: the token is invalid.
+                self._skipped = True
+                return ok, info
+            if ok or attempt == self.tries:
+                return ok, info
+            time.sleep(self.sleep)
+        return False, info
+
+    def ensure_experiment(self, reset):
+        """Make sure the experiment exists on the server for publishing.
+
+        The experiment name is read from the xpinfo file, or built from a
+        new counter value. The experiment is created or cleared by writing
+        its description to the xpinfo file and posting it, like Davai: always
+        on creation and, when reset is requested, at every stack (re)creation.
+
+        Args:
+            reset: also post the xpinfo when reusing an existing name
+
+        Returns:
+            True when the experiment name is available for publishing
+        """
+        if not self.enabled or self._skipped:
+            return False
+        token = self._get_token()
+        if token is None:
+            logger.warning("No ciboulai token found, skipping publication to the server")
+            self._skipped = True
+            return False
+        xpinfo = None
+        if self.xpid is None or (reset and self.manage_experiment):
+            xpinfo = self._resolve_experiment(reset)
+        if self.xpid is None:
+            # shared experiment not created yet
+            return False
+        if xpinfo is not None:
+            payload = json.dumps({"xpinfo": xpinfo}, indent=4, sort_keys=True)
+            ok, info = self._post_api(payload, "xpinfo", token)
+            if ok:
+                logger.info(f"Initialised the Ciboulai experiment: {info['message']}")
+            else:
+                logger.warning(
+                    f"Could not initialise the Ciboulai experiment {self.xpid}: {info}"
+                )
+        return True
+
+    def publish(self, task, scope, summary):
+        """Send one summary dictionary to the server.
+
+        Args:
+            task: the task name, first level key of the payload
+            scope: the scope of the summary, 'itself', 'consistency' or
+                'continuity'
+            summary: the dictionary written to <task>.<scope>.json
+
+        Returns:
+            True when the server accepted the payload
+        """
+        if not self.enabled or self._skipped:
+            return False
+        if self.xpid is None and not self.ensure_experiment(reset=False):
+            return False
+        if self.task_prefix:
+            task = f"{self.task_prefix}.{task}"
+        jsondata = json.dumps({task: {scope: summary}})
+        ok, info = self._post_api(jsondata, "taskinfo", self._token)
+        if ok:
+            logger.info(f"Published to Ciboulai: {self.xpid} {task}.{scope}")
+        else:
+            logger.warning(f"Could not publish {task}.{scope} to Ciboulai: {info}")
+        return ok
+
+
+def read_ciboulai_xpid(xpinfo_file):
+    """Return the experiment name stored in an xpinfo file.
+
+    Args:
+        xpinfo_file: path of the xpinfo.json describing the experiment
+
+    Returns:
+        the experiment name (xpid), or None when the file is missing or invalid
+    """
+    if not os.path.exists(xpinfo_file):
+        return None
+    try:
+        with open(xpinfo_file, "r", encoding="utf8") as file:
+            xpinfo = json.load(file)
+    except (OSError, ValueError) as error:
+        logger.warning(f"Invalid Ciboulai experiment info {xpinfo_file}: {error}")
+        return None
+    xpid = xpinfo.get("xpid") if isinstance(xpinfo, dict) else None
+    return str(xpid) if xpid else None
+
+
+def ciboulai_experiment_status(xpinfo_file, timeout=10):
+    """Return the address and the status of an experiment on its Ciboulai server.
+
+    Like davai-ciboulai_init, the experiment id is asked to the server
+    (getSummary), which gives the address of its dashboard, lightView/<id>.
+    Best effort: errors are logged, never raised.
+
+    Args:
+        xpinfo_file: path of the xpinfo.json describing the experiment
+        timeout: timeout in seconds of the request
+
+    Returns:
+        None when there is no experiment description, else a dictionary with
+        the experiment name 'xpid', the dashboard 'url' and the 'summary'
+        counts of the server (None when the server does not know them)
+    """
+    xpid = read_ciboulai_xpid(xpinfo_file)
+    if xpid is None:
+        return None
+    status = {"xpid": xpid, "url": None, "summary": None}
+    try:
+        with open(xpinfo_file, "r", encoding="utf8") as file:
+            server = str(json.load(file).get("davai_server") or "").rstrip("/")
+    except (OSError, ValueError):
+        return status
+    if not server:
+        return status
+    url = f"{server}/getSummary/{urllib.parse.quote(xpid, safe='@')}"
+    try:
+        # S310: the url is built from the configured ciboulai server
+        with urllib.request.urlopen(url, timeout=timeout) as response:  # noqa: S310
+            answer = json.loads(response.read().decode("utf-8", errors="replace"))
+    except (OSError, http.client.HTTPException, ValueError) as error:
+        logger.warning(f"Could not get the Ciboulai experiment {xpid}: {error}")
+        return status
+    if isinstance(answer, dict) and answer.get("id") is not None:
+        status["url"] = f"{server}/lightView/{answer['id']}"
+        status["summary"] = answer.get("summary")
+    else:
+        logger.warning(f"Ciboulai experiment {xpid} not found on {server}")
+    return status
+
+
+def shared_ciboulai_modifs(xpinfo_file) -> dict:
+    """Return the modifications making a case publish to a shared experiment.
+
+    Used by tactus test: all its cases publish to the experiment described in
+    xpinfo_file, and never create nor reset it.
+
+    Args:
+        xpinfo_file: absolute path of the xpinfo.json of the shared experiment
+
+    Returns:
+        the configuration modifications to merge into the case modifs
+    """
+    return {
+        "reference_checker": {
+            "ciboulai": {"xpinfo_file": xpinfo_file, "manage_experiment": False}
+        }
+    }
+
+
+def _shared_publisher(config_files, xpinfo_file, usecase=None):
+    """Return the publisher managing the experiment shared by test cases.
+
+    Args:
+        config_files: the configuration files of the test cases
+        xpinfo_file: absolute path of the xpinfo.json of the shared experiment
+        usecase: the usecase shown on the experiment page, None to keep the
+            configured one
+
+    Returns:
+        a PublishToCiboulai built from the first case configuration where the
+        publication is enabled, or None when there is none
+    """
+    for config_file in config_files:
+        case_config = ParsedConfig.from_file(config_file, json_schema={})
+        ciboulai_config = case_config.get("reference_checker.ciboulai")
+        if ciboulai_config and ciboulai_config.get("enabled", False):
+            ciboulai_config = dict(ciboulai_config)
+            ciboulai_config.update({
+                "xpinfo_file": xpinfo_file,
+                "manage_experiment": True,
+            })
+            if usecase:
+                ciboulai_config["usecase"] = usecase
+            return PublishToCiboulai(
+                ciboulai_config, Platform(case_config), os.path.dirname(xpinfo_file)
+            )
+    return None
+
+
+def init_shared_ciboulai_experiment(config_files, xpinfo_file, usecase=None):
+    """Create, or reset, the Ciboulai experiment shared by test cases.
+
+    The Ciboulai settings (server, token, counter...) are taken from the first
+    case configuration where the publication is enabled. The experiment name is
+    read from xpinfo_file, or built from a new counter value; the description
+    is (re)written there, then the experiment is (re)initialised on the server,
+    which clears it.
+    Best effort: errors are logged, never raised.
+
+    Args:
+        config_files: the configuration files of the test cases
+        xpinfo_file: absolute path of the xpinfo.json of the shared experiment
+        usecase: the usecase shown on the experiment page, e.g. the name of
+            the tactus test configuration
+
+    Returns:
+        the experiment name, or None when no case publishes to Ciboulai
+    """
+    try:
+        publisher = _shared_publisher(config_files, xpinfo_file, usecase)
+        created = publisher is not None and publisher.ensure_experiment(reset=True)
+    except Exception as error:  # noqa: BLE001
+        logger.warning(f"Could not initialise the shared Ciboulai experiment: {error!r}")
+        return None
+    if not created:
+        return None
+    server = publisher.api_url.removesuffix("api/")
+    logger.info(f"Ciboulai experiment: {publisher.xpid} ({server})")
+    return publisher.xpid
+
+
+class CheckSummaryCiboulai(CheckSummary):
+    """Class to generate summary files in the Ciboulai summary stack format.
+
+    Instead of one aggregate file, this writer produces three files per
+    checked task, as a Davai task does:
+    - <task>.itself.json: the run status of the task
+    - <task>.continuity.json: the comparison to the same task of the reference
+      (the reference files), with the details of every compared file
+    - <task>.consistency.json: the comparison to another task of the same
+      experiment, never performed here ("No ref")
+    When a [reference_checker.ciboulai] section is configured and enabled,
+    the files of the stack are also published to the Ciboulai server, see
+    PublishToCiboulai.
+
+    The analysis gathers the details of all the continuity files of the stack
+    into one json analysis file: {"header", "tasks", "analysis"}.
+    """
+
+    #: scopes of the task files, in the order they are published: the server
+    #: replaces the task on 'itself' and merges the other scopes
+    SCOPES = ("itself", "consistency", "continuity")
+
+    VERSION = "1.0.0"
+    DEFAULT_ANALYSIS_FILE = "@CASEDIR@/checks/summary.json"
+
+    STATUS_ENDED = {
+        "symbol": "E",
+        "short": "Ended",
+        "text": "Ended: Task ended without crash.",
+    }
+    STATUS_NO_REF = {
+        "symbol": "0",
+        "short": "- No ref -",
+        "text": "No reference to be compared to",
+    }
+    STATUS_OK = {
+        "symbol": "OK",
+        "short": "OK",
+        "text": 'Success: "all comparisons against the reference were successful"',
+    }
+    STATUS_KO = {
+        "symbol": "KO",
+        "short": "KO",
+        "text": 'Fail: "all comparisons against the reference were successful" is False',
+    }
+
+    def __init__(self, fileformat, filename, ciboulai_config=None, analysis_file=None):
+        """Creation of a CheckSummaryCiboulai.
+
+        Args:
+           fileformat: the format of the summary file (e.g. "txt", "ciboulai")
+           filename: the pattern defining the summary stack directory
+           ciboulai_config: the [reference_checker.ciboulai] configuration,
+               when present and enabled the files are also published to the
+               Ciboulai server
+           analysis_file: the pattern defining the analysis file
+               (Default: @CASEDIR@/checks/summary.json)
         """
         CheckSummary.__init__(self, fileformat, filename)
-        self.version = "1.0.0"
+        self.analysis_file = analysis_file or self.DEFAULT_ANALYSIS_FILE
+        self.analysis_path = None
+        self.rundir = None
+        self.unix_group = None
+        self.ciboulai_config = ciboulai_config
+        self.publisher = None
+
+    def init_full_path(self, platform):
+        """Init self.fullpath and the run context using platform substitute.
+
+        Args:
+           platform: Platform
+        """
+        if not self.fullpath:
+            self.fullpath = platform.substitute(self.filename)
+            self.analysis_path = platform.substitute(self.analysis_file)
+            self.rundir = platform.get_system_value("wrk") or os.getcwd()
+            self.unix_group = platform.get_platform_value("unix_group")
+            if self.ciboulai_config is not None and bool(
+                self.ciboulai_config.get("enabled", False)
+            ):
+                self.publisher = PublishToCiboulai(
+                    self.ciboulai_config, platform, self.fullpath
+                )
 
     def create(self):
-        """Create a summary file with header."""
-        complete_dict = {}
-        complete_dict["header"] = self._header_to_dict()
-        complete_dict["tasks"] = {}
-        complete_dict["tasks"]["Prep"] = {}
-        complete_dict["tasks"]["Prep"]["Create"] = {}
-        complete_dict["tasks"]["Prep"]["Create"]["description"] = (
-            f"Creation of {self.fullpath}"
-        )
-        with (
-            FileLock(self.fullpath, delete_existing=True),
-            open(self.fullpath, mode="w", encoding="utf8") as outfile,
-        ):
-            json.dump(complete_dict, outfile, indent=True)
-            outfile.write("\n")
+        """Create the summary stack directory, and initialise the experiment.
+
+        The analysis file is initialised without analysis: the case is running.
+        """
+        self._ensure_dir()
+        self._write_analysis_placeholder()
+        self._best_effort(lambda publisher: publisher.ensure_experiment(reset=True))
+
+    def delete(self):
+        """Delete the summary stack directory and the analysis file."""
+        if os.path.isdir(self.fullpath):
+            logger.info(f"Delete reference checker summary: {self.fullpath}")
+            shutil.rmtree(self.fullpath)
+        if self.analysis_path and os.path.exists(self.analysis_path):
+            logger.info(f"Delete reference checker analysis: {self.analysis_path}")
+            os.remove(self.analysis_path)
 
     def append(self, check_definitions: list[CheckDefinition]):
-        """Write the summary file to disk in the json format.
+        """Write one pair of summary files per task contained in the definitions.
 
         Args:
             check_definitions: the input list of check definitions
-
-        Raises:
-            FileNotFoundError: First call CheckSummaryJson.create to generate
         """
-        if not os.path.exists(self.fullpath):
-            raise FileNotFoundError(
-                f"First call CheckSummaryJson.create to generate {self.fullpath}"
+        self._ensure_dir()
+        if self._analysis_is_stale():
+            # new results make a previous analysis obsolete
+            self._write_analysis_placeholder()
+
+        tasks: dict[str, list[CheckDefinition]] = {}
+        for check_definition in check_definitions:
+            stem = self._stem(check_definition)
+            tasks.setdefault(stem, []).append(check_definition)
+
+        for stem, definitions in tasks.items():
+            summaries = {
+                "itself": self._itself_to_dict(definitions),
+                "consistency": self._consistency_to_dict(),
+                "continuity": self._continuity_to_dict(definitions),
+            }
+            for scope in self.SCOPES:
+                self._write(
+                    os.path.join(self.fullpath, f"{stem}.{scope}.json"), summaries[scope]
+                )
+            self._best_effort(
+                lambda publisher, stem=stem, summaries=summaries: self._publish_task(
+                    publisher, stem, summaries
+                )
             )
 
-        complete_dict = {}
-
-        if check_definitions:
-            results_dict = {}
-            for check_definition in check_definitions:
-                for item in check_definition.items:
-                    CheckSummaryJson._to_dict(results_dict, check_definition, item)
-                if len(check_definition.items) == 0:
-                    CheckSummaryJson._to_dict(results_dict, check_definition)
-            complete_dict["tasks"] = results_dict
-
-        lines = json.dumps(complete_dict, indent=True)
-        with FileLock(self.fullpath):
-            if os.path.exists(self.fullpath):
-                # Avoid to re-read the full summary.
-                # We make the assumption that the json file ends with a list of tasks
-                # and remove the closing braces to append new tasks
-                with open(self.fullpath, "rb+") as f:
-                    f.seek(-6, os.SEEK_END)
-                    f.truncate()
-                # To merge correctly into existing "tasks" section, remove
-                # the first line and add a comma
-                header_length = len("""{\n "tasks": { """)
-                lines = f",\n{lines[header_length:]}"
-            with open(self.fullpath, "a") as outfile:
-                outfile.write(lines)
-                outfile.write("\n")
-        logger.info(f"Appended results to reference checking summary: {self.fullpath}")
-
-    def _header_to_dict(self):
-        header_dict = {}
-        header_dict["header"] = {}
-        header_dict["header"]["version"] = self.version
-        header_dict["header"]["git_info"] = get_git_info()
-
-        return header_dict
+        logger.info(
+            f"Appended Ciboulai results to reference checking summary: {self.fullpath}"
+        )
 
     def compute_and_append_analysis(self, check):
-        """Perform an analysis of the json summary and append it at the end."""
-        analysis = CheckSummaryAnalysis(check)
-        data = {}
-        with FileLock(self.fullpath):
-            with open(self.fullpath, "r") as file:
-                data = json.load(file)
-            if "analysis" in data:
-                analysis.append_error_message(
-                    f"Summary analysis already present in {self.fullpath}."
-                )
-                return analysis
-            for task in data["tasks"]:
-                for rule in data["tasks"][task]:
-                    if "items" in data["tasks"][task][rule]:
-                        for item in data["tasks"][task][rule]["items"]:
-                            if "result" in item:
-                                result = item["result"]
-                                if check:
-                                    if "SUCCESS" not in result:
-                                        analysis.increment_error_count()
-                                    else:
-                                        analysis.increment_success_count()
-                            elif "warning" in item:
-                                result = item["warning"]
-                                if "No file found" in result:
-                                    analysis.increment_missing_count()
-                            if "generate_file" in item:
-                                generated = item["generate_file"]
-                                if generated != "N/A":
-                                    analysis.increment_generated_count()
+        """Analyze the continuity files and write the analysis file.
 
-            analysis_dict = {}
-            analysis_dict["generated_count"] = analysis.generated_count
-            analysis_dict["success_count"] = analysis.success_count
-            analysis_dict["error_count"] = analysis.error_count
-            analysis_dict["missing_count"] = analysis.missing_count
-            analysis_dict["total_count"] = analysis.total_count()
-            analysis_dict["success"] = analysis.success()
-            analysis_dict["result"] = analysis.message()
+        The details of all the continuity files are gathered into the 'tasks'
+        section of the analysis file, followed by the 'analysis' section.
 
-            # Since we had to parse the json to perform the analysis,
-            # We just append the analysis to data, and rewrite the complete summary
+        Args:
+            check: boolean indicating if the check was performed
 
-            data["analysis"] = analysis_dict
-            with open(self.fullpath, mode="w", encoding="utf8") as outfile:
-                json.dump(data, outfile, indent=True)
-                outfile.write("\n")
+        Returns:
+            A CheckSummaryAnalysis built from the continuity files
+        """
+        if not os.path.isdir(self.fullpath):
+            analysis = CheckSummaryAnalysis(check)
+            analysis.append_error_message(f"No Ciboulai summary found in {self.fullpath}")
+            return analysis
+
+        tasks = {}
+        verdicts = []
+        for filename in sorted(os.listdir(self.fullpath)):
+            if not filename.endswith(".continuity.json"):
+                continue
+            with open(
+                os.path.join(self.fullpath, filename), "r", encoding="utf8"
+            ) as file:
+                continuity = json.load(file)
+            if "details" in continuity:
+                tasks.update(continuity["details"])
+            else:
+                verdicts.append(continuity.get("comparisonStatus", {}))
+
+        analysis = CheckSummaryAnalysis.from_tasks(tasks, check)
+        for status in verdicts:
+            # continuity file without details: count its verdict only
+            self._count_verdict(analysis, status, check)
+
+        content = {
+            "header": self._header_to_dict(),
+            "tasks": tasks,
+            "analysis": analysis.to_dict(),
+        }
+        self._write(self.analysis_path, content)
+        logger.info(f"Reference checking analysis written to: {self.analysis_path}")
         return analysis
 
     def contains_summary_analysis(self):
-        """Return True if the summary file contains an analysis."""
-        with FileLock(self.fullpath), open(self.fullpath, "r") as file:
-            data = json.load(file)
-            if "analysis" in data:
-                return True
+        """Return False: Ciboulai files never contain an aggregate analysis."""
         return False
+
+    @classmethod
+    def _publish_task(cls, publisher, stem, summaries):
+        """Publish the summary files of one task.
+
+        Args:
+            publisher: the PublishToCiboulai
+            stem: the task stem, first level key of the payloads
+            summaries: the content of the <stem>.<scope>.json files, by scope
+        """
+        publisher.ensure_experiment(reset=False)
+        # the server merges scopes unless 'itself' replaces the task,
+        # so itself must be published first
+        for scope in cls.SCOPES:
+            publisher.publish(stem, scope, summaries[scope])
+
+    def _best_effort(self, action):
+        """Run a publication action, never letting it fail the task.
+
+        Any unexpected error disables the publication for the rest of the task.
+
+        Args:
+            action: callable taking the PublishToCiboulai as argument
+        """
+        if self.publisher is None:
+            return
+        try:
+            action(self.publisher)
+        except Exception as error:  # noqa: BLE001
+            logger.warning(
+                f"Ciboulai publication failed, skipping it for this task: {error!r}"
+            )
+            self.publisher = None
+
+    @staticmethod
+    def _count_verdict(analysis, status, check):
+        """Count the verdict of a continuity file in an analysis.
+
+        Args:
+            analysis: the CheckSummaryAnalysis to update
+            status: the comparisonStatus section of the continuity file
+            check: boolean indicating if the check was performed
+        """
+        symbol = status.get("symbol")
+        if check and symbol == "OK":
+            analysis.increment_success_count()
+        elif check and symbol != "0":
+            analysis.increment_error_count()
+        if "No file found" in status.get("text", ""):
+            analysis.increment_missing_count()
+
+    def _header_to_dict(self):
+        """Return the header section of the analysis file."""
+        return {"version": self.VERSION, "git_info": get_git_info()}
+
+    def _write_analysis_placeholder(self):
+        """Write the analysis file without analysis, while the case is running."""
+        self._write(self.analysis_path, {"header": self._header_to_dict(), "tasks": {}})
+
+    def _analysis_is_stale(self):
+        """Return True when the analysis file is missing or holds an analysis."""
+        if not os.path.exists(self.analysis_path):
+            return True
+        try:
+            with open(self.analysis_path, "r", encoding="utf8") as file:
+                return "analysis" in json.load(file)
+        except ValueError:
+            return True
+
+    def _ensure_dir(self):
+        """Create the summary stack and analysis directories if missing."""
+        for directory in (self.fullpath, os.path.dirname(self.analysis_path)):
+            if directory and not os.path.exists(directory):
+                tactusmakedirs(directory, unixgroup=self.unix_group)
+
+    def _write(self, filepath, content):
+        """Write a JSON file atomically.
+
+        Args:
+            filepath: path of the file to write
+            content: dictionary to serialize
+        """
+        tmppath = f"{filepath}.{os.getpid()}.tmp"
+        with open(tmppath, mode="w", encoding="utf8") as outfile:
+            json.dump(content, outfile, indent=2, sort_keys=True)
+            outfile.write("\n")
+        # atomic replacement: readers never see a partially written file
+        os.replace(tmppath, filepath)
+
+    @staticmethod
+    def _stem(check_definition: CheckDefinition) -> str:
+        """Return the file stem of the task owning the check definition.
+
+        Args:
+            check_definition: the check definition being processed
+
+        Returns:
+            the task stem, suitable for a file name
+        """
+        return check_definition.uniquename.replace("/", ".").rstrip(".")
+
+    def _itself_to_dict(self, definitions: list[CheckDefinition]) -> dict:
+        """Build the content of the <stem>.itself.json file.
+
+        Args:
+            definitions: the check definitions of the task
+
+        Returns:
+            the dictionary describing the run status of the task
+        """
+        content = {
+            "Context": {
+                "jobname": definitions[0].taskname,
+                "rundir": self.rundir,
+            },
+            "Status": dict(self.STATUS_ENDED),
+            # written once the task and its comparisons are finished (UTC, as Davai)
+            "Updated": utc_now_iso(),
+        }
+        listings = sorted({
+            item.result_file
+            for definition in definitions
+            for item in definition.items
+            if os.path.exists(item.result_file)
+        })
+        if listings:
+            content["Listing"] = {"Task listing uri(s)": listings}
+        return content
+
+    @staticmethod
+    def _consistency_to_dict() -> dict:
+        """Build the content of the <stem>.consistency.json file.
+
+        The consistency is the comparison to another task of the same
+        experiment, which the reference checker never performs.
+
+        Returns:
+            the dictionary stating that there is no reference
+        """
+        return {"comparisonStatus": dict(CheckSummaryCiboulai.STATUS_NO_REF)}
+
+    @staticmethod
+    def _continuity_to_dict(definitions: list[CheckDefinition]) -> dict:
+        """Build the content of the <stem>.continuity.json file.
+
+        The continuity is the comparison to the same task of the reference: the
+        verdict is OK when all the comparisons succeeded, KO when one failed, and
+        0 (No ref) when no comparison was performed.
+
+        Args:
+            definitions: the check definitions of the task
+
+        Returns:
+            the dictionary containing the comparison verdict and the details
+            of every compared file
+        """
+        results = [item.result for definition in definitions for item in definition.items]
+        warnings = [
+            f"No file found using {definition.files_pattern} at {definition.inpath}"
+            for definition in definitions
+            if len(definition.items) == 0
+        ]
+
+        if len(results) == 0:
+            status = dict(CheckSummaryCiboulai.STATUS_NO_REF)
+            if warnings:
+                status["text"] = "; ".join(warnings)
+        elif all(result == "N/A" for result in results):
+            status = dict(CheckSummaryCiboulai.STATUS_NO_REF)
+        elif all("SUCCESS" in result for result in results):
+            status = dict(CheckSummaryCiboulai.STATUS_OK)
+        else:
+            status = dict(CheckSummaryCiboulai.STATUS_KO)
+
+        if warnings and status["symbol"] != "0":
+            status["text"] = f"{status['text']} ({'; '.join(warnings)})"
+
+        details = {}
+        for definition in definitions:
+            for item in definition.items:
+                CheckSummaryCiboulai._to_dict(details, definition, item)
+            if len(definition.items) == 0:
+                CheckSummaryCiboulai._to_dict(details, definition)
+
+        return {"comparisonStatus": status, "details": details}
 
     @staticmethod
     def _to_dict(summary_dict, check_definition: CheckDefinition, item: CheckItem = None):
         """Append the SummaryItem to an existing dictionary.
 
         Args:
-            summary_dict: the JSON file (needs to be already opened)
+            summary_dict: the dictionary to complete, {task: {rule: {...}}}
             check_definition: the check definition being processed
             item: the check item being processed
         """

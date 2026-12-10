@@ -2,25 +2,35 @@
 """Unit tests for reference_checker.py."""
 
 import datetime
+import io
 import json
 import os
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 import tomlkit
 
 from tactus.derived_variables import set_times
+from tactus.experiment import get_git_info
 from tactus.reference_checker import (
+    CheckDefinition,
+    CheckItem,
     CheckSummary,
     CheckSummaryAnalysis,
-    CheckSummaryJson,
+    CheckSummaryCiboulai,
     CheckSummaryTxt,
     NamelistChecker,
     NormsChecker,
+    PublishToCiboulai,
     ReferenceChecker,
     ReferenceCheckManager,
     XToolChecker,
+    ciboulai_experiment_status,
+    init_shared_ciboulai_experiment,
+    read_ciboulai_xpid,
+    shared_ciboulai_modifs,
 )
 from tactus.toolbox import FileManager
 
@@ -557,13 +567,1150 @@ class TestCheckSummary:
         """Test create_summary_list static method."""
         summaries = CheckSummary.create_summary_list(basic_config["reference_checker"])
         assert len(summaries) == 2
-        assert isinstance(summaries[1], CheckSummaryJson)
-        assert summaries[1].fileformat == "json"
-        assert summaries[1].filename == "@CASEDIR@/checks/summary.json"
-
         assert isinstance(summaries[0], CheckSummaryTxt)
         assert summaries[0].fileformat == "txt"
         assert summaries[0].filename == "@CASEDIR@/checks/summary.txt"
+
+        # the default configuration writes the ciboulai stack, without publishing
+        assert isinstance(summaries[1], CheckSummaryCiboulai)
+        assert summaries[1].fileformat == "ciboulai"
+        assert summaries[1].filename == "@CASEDIR@/checks/summaries_stack"
+        assert summaries[1].analysis_file == "@CASEDIR@/checks/summary.json"
+        assert summaries[1].ciboulai_config["enabled"] is False
+
+    def test_check_summary_create_summary_list_unknown_name(self, basic_config):
+        """Test that an undefined summary name is skipped with a warning."""
+        config = basic_config.copy(
+            update={
+                "reference_checker": {
+                    "summary_active": ["txt", "not_defined", "ciboulai"],
+                }
+            }
+        )
+        summaries = CheckSummary.create_summary_list(config["reference_checker"])
+        assert [summary.fileformat for summary in summaries] == ["txt", "ciboulai"]
+
+    def test_check_summary_create_summary_list_json_is_unknown(self):
+        """Test that the removed json format is skipped with a warning.
+
+        The configuration schema rejects it, this covers unvalidated configurations.
+        """
+        config = {
+            "summary": {
+                "txt": {"file": "summary.txt", "format": "txt"},
+                "oldjson": {"file": "summary.json", "format": "json"},
+            },
+            "summary_active": ["txt", "oldjson"],
+        }
+        summaries = CheckSummary.create_summary_list(config)
+        assert [summary.fileformat for summary in summaries] == ["txt"]
+
+
+def make_ciboulai_definition(taskname, rulename, results, empty=False):
+    """Create a check definition with given task name and item results.
+
+    Args:
+        taskname: the name of the task
+        rulename: the name of the rule
+        results: the list of result strings for the items
+        empty: if True, the definition gets no items (missing files)
+
+    Returns:
+        a CheckDefinition ready to be used by CheckSummaryCiboulai
+    """
+    definition = CheckDefinition(
+        taskname,
+        rulename,
+        ".ut",
+        "utMethod",
+        "@WRK@/inpath",
+        "PATTERN*",
+        "@REFERENCES_FOLDER@/ref",
+        "@WRK@/checks",
+        "@WRK@/gen",
+    )
+    definition.uniquename = f"{taskname}.0001"
+    definition.files_pattern = "PATTERN*"
+    definition.inpath = "/some/inpath"
+    definition.items = []
+    if not empty:
+        for index, result in enumerate(results):
+            definition.items.append(
+                CheckItem(
+                    f"/test/file{index}",
+                    f"/ref/file{index}",
+                    "N/A",
+                    f"/res/file{index}.diff",
+                    result,
+                )
+            )
+    return definition
+
+
+class TestCheckSummaryCiboulai:
+    """Tests for the CheckSummaryCiboulai class."""
+
+    @staticmethod
+    def _load(summary, filename):
+        with open(os.path.join(summary.fullpath, filename), "r") as file:
+            return json.load(file)
+
+    @pytest.fixture
+    def ciboulai_summary(self, basic_config, tmp_path):
+        """A CheckSummaryCiboulai initialized on a temporary stack directory."""
+        fmanager = FileManager(basic_config)
+        summary = CheckSummaryCiboulai(
+            "ciboulai",
+            str(tmp_path / "summaries_stack"),
+            analysis_file=str(tmp_path / "summary.json"),
+        )
+        summary.init_full_path(fmanager.platform)
+        summary.create()
+        return summary
+
+    def test_create_summary_list_accepts_ciboulai_format(self, basic_config):
+        """Test that the ciboulai format is instantiated from the configuration."""
+        config = configure_for_check_and_generate(
+            basic_config, "ciboulai_cfg", True, False, 12, 5, False
+        )
+        config = config.copy(
+            update={
+                "reference_checker": {
+                    "summary_active": ["uttxt", "utciboulai"],
+                }
+            }
+        )
+        summaries = CheckSummary.create_summary_list(config["reference_checker"])
+        assert len(summaries) == 2
+        assert isinstance(summaries[1], CheckSummaryCiboulai)
+        assert summaries[1].fileformat == "ciboulai"
+        assert summaries[1].filename == "@WRK@/checks/summaries_stack"
+        assert summaries[1].analysis_file == "@WRK@/checks/summary.json"
+        # the ciboulai section of the configuration is passed to the ciboulai summary
+        assert summaries[1].ciboulai_config is not None
+        assert summaries[1].ciboulai_config["enabled"] is False
+
+    def test_init_full_path(self, basic_config):
+        """Test the path resolution of the stack directory."""
+        fmanager = FileManager(basic_config)
+        wrk = fmanager.platform.get_system_value("wrk")
+        summary = CheckSummaryCiboulai(
+            "ciboulai", "@WRK@/checks/summaries_stack", None, "@WRK@/checks/an.json"
+        )
+        summary.init_full_path(fmanager.platform)
+        assert summary.fullpath == os.path.join(wrk, "checks/summaries_stack")
+        assert summary.analysis_path == os.path.join(wrk, "checks/an.json")
+        assert summary.rundir == wrk
+
+    def test_append_success_writes_both_files(self, ciboulai_summary, tmp_path):
+        """Test that successful checks produce E/Ended and OK verdicts."""
+        result_file = tmp_path / "a.diff"
+        result_file.write_text("detailed comparison result\n")
+        definition = make_ciboulai_definition(
+            "Forecast", "utlog", ["SUCCESS - Files are bit identical"]
+        )
+        definition.items[0].result_file = str(result_file)
+
+        before = datetime.datetime.now(datetime.timezone.utc).replace(
+            tzinfo=None, microsecond=0
+        )
+        ciboulai_summary.append([definition])
+        after = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+
+        itself = self._load(ciboulai_summary, "Forecast.0001.itself.json")
+        assert itself["Status"] == CheckSummaryCiboulai.STATUS_ENDED
+        assert itself["Context"]["jobname"] == "Forecast"
+        assert itself["Context"]["rundir"] == ciboulai_summary.rundir
+        # UTC, to the second, taken when the finished task is appended (as Davai)
+        parsed_date = datetime.datetime.fromisoformat(itself["Updated"])
+        assert parsed_date.strftime("%Y-%m-%dT%H:%M:%S") == itself["Updated"]
+        assert before <= parsed_date <= after
+        assert itself["Listing"] == {"Task listing uri(s)": [str(result_file)]}
+
+        consistency = self._load(ciboulai_summary, "Forecast.0001.consistency.json")
+        assert consistency == {"comparisonStatus": CheckSummaryCiboulai.STATUS_NO_REF}
+
+        continuity = self._load(ciboulai_summary, "Forecast.0001.continuity.json")
+        assert set(continuity) == {"comparisonStatus", "details"}
+        assert continuity["comparisonStatus"]["symbol"] == "OK"
+        assert continuity["details"] == {
+            "Forecast.0001": {
+                "utlog": {
+                    "rule": "utlog",
+                    "method": "utMethod",
+                    "task": "Forecast",
+                    "tool": "",
+                    "items": [
+                        {
+                            "test_file": "/test/file0",
+                            "reference_file": "/ref/file0",
+                            "generate_file": "N/A",
+                            "result": "SUCCESS - Files are bit identical",
+                            "result_file": str(result_file),
+                        }
+                    ],
+                }
+            }
+        }
+
+    def test_append_failure_is_inconsistent(self, ciboulai_summary):
+        """Test that a failed comparison produces the IC verdict."""
+        definition = make_ciboulai_definition(
+            "Forecast",
+            "utlog",
+            ["SUCCESS - Files are bit identical", "FAILURE - Differences found"],
+        )
+        ciboulai_summary.append([definition])
+        continuity = self._load(ciboulai_summary, "Forecast.0001.continuity.json")
+        assert continuity["comparisonStatus"]["symbol"] == "KO"
+        assert continuity["comparisonStatus"]["short"] == "KO"
+        consistency = self._load(ciboulai_summary, "Forecast.0001.consistency.json")
+        assert consistency["comparisonStatus"]["symbol"] == "0"
+
+    def test_append_missing_files_is_no_ref(self, ciboulai_summary):
+        """Test that definitions without items produce the 0 verdict."""
+        definition = make_ciboulai_definition("Forecast", "utlog", [], empty=True)
+        ciboulai_summary.append([definition])
+        continuity = self._load(ciboulai_summary, "Forecast.0001.continuity.json")
+        status = continuity["comparisonStatus"]
+        assert status["symbol"] == "0"
+        assert status["text"] == "No file found using PATTERN* at /some/inpath"
+        items = continuity["details"]["Forecast.0001"]["utlog"]["items"]
+        assert items == [{"warning": "No file found using PATTERN* at /some/inpath\n"}]
+
+    def test_append_generate_only_is_no_ref(self, ciboulai_summary):
+        """Test that unperformed comparisons (result N/A) produce the 0 verdict."""
+        definition = make_ciboulai_definition("Forecast", "utlog", ["N/A"])
+        ciboulai_summary.append([definition])
+        continuity = self._load(ciboulai_summary, "Forecast.0001.continuity.json")
+        status = continuity["comparisonStatus"]
+        assert status["symbol"] == "0"
+        assert status["text"] == "No reference to be compared to"
+
+    def test_append_groups_rules_of_same_task(self, ciboulai_summary):
+        """Test that all rules of a task end up in a single pair of files."""
+        definitions = [
+            make_ciboulai_definition("Forecast", "utlog", ["SUCCESS - Files identical"]),
+            make_ciboulai_definition("Forecast", "uthistory", [], empty=True),
+        ]
+        ciboulai_summary.append(definitions)
+
+        files = sorted(os.listdir(ciboulai_summary.fullpath))
+        assert files == [
+            "Forecast.0001.consistency.json",
+            "Forecast.0001.continuity.json",
+            "Forecast.0001.itself.json",
+        ]
+
+        status = self._load(ciboulai_summary, "Forecast.0001.continuity.json")[
+            "comparisonStatus"
+        ]
+        assert status["symbol"] == "OK"
+        assert "No file found using PATTERN* at /some/inpath" in status["text"]
+
+    def test_compute_analysis(self, ciboulai_summary):
+        """Test the analysis computed from the continuity files."""
+        ciboulai_summary.append([
+            make_ciboulai_definition("Forecast", "utlog", ["SUCCESS - identical"]),
+            make_ciboulai_definition("Interpol", "uthistory", ["FAILURE - differ"]),
+        ])
+
+        analysis = ciboulai_summary.compute_and_append_analysis(True)
+        assert analysis.success_count == 1
+        assert analysis.error_count == 1
+        assert analysis.missing_count == 0
+        assert not analysis.success()
+
+        analysis = ciboulai_summary.compute_and_append_analysis(False)
+        assert analysis.success_count == 0
+        assert analysis.error_count == 0
+        assert analysis.success()
+
+    def test_analysis_counts_every_file(self, ciboulai_summary):
+        """Test that the analysis counts the files, not the tasks."""
+        ciboulai_summary.append([
+            make_ciboulai_definition(
+                "Forecast", "utlog", ["SUCCESS - identical", "SUCCESS - identical"]
+            ),
+            make_ciboulai_definition("Forecast", "uthistory", [], empty=True),
+            make_ciboulai_definition(
+                "Interpol", "uthistory", ["SUCCESS - identical", "FAILURE - differ"]
+            ),
+        ])
+        analysis = ciboulai_summary.compute_and_append_analysis(True)
+        assert analysis.success_count == 3
+        assert analysis.error_count == 1
+        assert analysis.missing_count == 1
+        assert analysis.total_count() == 5
+
+    def test_analysis_file_content(self, ciboulai_summary):
+        """Test the header, tasks and analysis sections of the analysis file."""
+        forecast = make_ciboulai_definition("Forecast", "utlog", ["SUCCESS - identical"])
+        forecast.items[0].generate_file = "/gen/file0"
+        ciboulai_summary.append([forecast])
+        ciboulai_summary.append([
+            make_ciboulai_definition("Interpol", "uthistory", ["FAILURE - differ"])
+        ])
+        ciboulai_summary.compute_and_append_analysis(True)
+
+        with open(ciboulai_summary.analysis_path, "r") as file:
+            data = json.load(file)
+        assert set(data) == {"header", "tasks", "analysis"}
+        assert data["header"]["version"] == CheckSummaryCiboulai.VERSION
+        assert sorted(data["tasks"]) == ["Forecast.0001", "Interpol.0001"]
+        item = data["tasks"]["Interpol.0001"]["uthistory"]["items"][0]
+        assert item["result"] == "FAILURE - differ"
+        assert data["analysis"] == {
+            "generated_count": 1,
+            "success_count": 1,
+            "error_count": 1,
+            "missing_count": 0,
+            "total_count": 2,
+            "success": False,
+            "result": "FAILURE - 1 error(s), 1 success(es), 0 missing(s)",
+        }
+
+    def test_analysis_placeholder(self, ciboulai_summary):
+        """Test that the analysis file has no analysis while the case is running."""
+        with open(ciboulai_summary.analysis_path, "r") as file:
+            assert "analysis" not in json.load(file)
+
+        ciboulai_summary.append([make_ciboulai_definition("Forecast", "utlog", ["N/A"])])
+        ciboulai_summary.compute_and_append_analysis(False)
+        with open(ciboulai_summary.analysis_path, "r") as file:
+            assert "analysis" in json.load(file)
+
+        # a task run after the analysis makes it obsolete, the stack is kept
+        ciboulai_summary.append([make_ciboulai_definition("Interpol", "utlog", ["N/A"])])
+        with open(ciboulai_summary.analysis_path, "r") as file:
+            assert "analysis" not in json.load(file)
+        assert len(os.listdir(ciboulai_summary.fullpath)) == 6
+
+    def test_analysis_of_continuity_without_details(self, ciboulai_summary):
+        """Test that continuity files without details count their verdict."""
+        with open(
+            os.path.join(ciboulai_summary.fullpath, "Old.0001.continuity.json"), "w"
+        ) as file:
+            json.dump({"comparisonStatus": {"symbol": "KO", "text": "differ"}}, file)
+        ciboulai_summary.append([
+            make_ciboulai_definition("Forecast", "utlog", ["SUCCESS - identical"])
+        ])
+        analysis = ciboulai_summary.compute_and_append_analysis(True)
+        assert analysis.success_count == 1
+        assert analysis.error_count == 1
+
+    def test_analysis_without_stack(self, ciboulai_summary):
+        """Test that a missing stack directory is reported as an error."""
+        ciboulai_summary.delete()
+        analysis = ciboulai_summary.compute_and_append_analysis(True)
+        assert not analysis.success()
+        assert "No Ciboulai summary found" in analysis.message()
+
+    def test_contains_summary_analysis_is_false(self, ciboulai_summary):
+        """Test that ciboulai summaries never report an embedded analysis."""
+        ciboulai_summary.append([make_ciboulai_definition("Forecast", "utlog", ["N/A"])])
+        assert ciboulai_summary.contains_summary_analysis() is False
+
+    def test_delete_removes_the_stack(self, ciboulai_summary):
+        """Test that delete removes the stack directory and the analysis file."""
+        ciboulai_summary.append([make_ciboulai_definition("Forecast", "utlog", ["N/A"])])
+        assert os.path.exists(ciboulai_summary.analysis_path)
+        ciboulai_summary.delete()
+        assert not os.path.exists(ciboulai_summary.fullpath)
+        assert not os.path.exists(ciboulai_summary.analysis_path)
+
+    def test_reference_check_manager_writes_ciboulai_stack(self, basic_config):
+        """Run a complete check with ciboulai activated and validate the stack."""
+        config = configure_for_check_and_generate(
+            basic_config, "check_identical", True, False, 12, 5, False
+        )
+        config = config.copy(
+            update={
+                "reference_checker": {
+                    "summary_active": ["uttxt", "utciboulai"],
+                }
+            }
+        )
+        TestReferenceCheckManager._simulate_forecast_execution(config, True)
+        fmanager = FileManager(config)
+        wrk = fmanager.platform.get_system_value("wrk")
+        stack = os.path.join(wrk, "checks/summaries_stack")
+
+        for task in [
+            "Prep",
+            "Forecast",
+            "Interpol",
+            "Marsprep",
+            "Creategrib",
+            "PostMortem",
+        ]:
+            manager = ReferenceCheckManager.create_reference_check_manager(config, task)
+            assert manager
+            manager.execute(fmanager)
+
+        expected_tasks = ["Forecast", "Interpol", "Marsprep", "Creategrib"]
+        files = sorted(f for f in os.listdir(stack) if f.endswith(".json"))
+        assert len(files) == 3 * len(expected_tasks)
+
+        for task in expected_tasks:
+            stems = [f for f in files if f.startswith(f"{task}.")]
+            assert len(stems) == 3
+            for stem in stems:
+                with open(os.path.join(stack, stem), "r") as file:
+                    content = json.load(file)
+                if stem.endswith(".itself.json"):
+                    assert content["Status"]["symbol"] == "E"
+                    assert content["Context"]["jobname"] == task
+                    assert content["Context"]["rundir"] == wrk
+                elif stem.endswith(".continuity.json"):
+                    assert content["comparisonStatus"]["symbol"] == "OK"
+                else:
+                    assert content["comparisonStatus"]["symbol"] == "0"
+
+
+class FakeCiboulaiServer:
+    """Stands in for the Ciboulai api, recording the posts of the client."""
+
+    def __init__(self, answer=None):
+        """Create the fake server, answering returnCode 0 unless specified."""
+        self.posts = []
+        self.answer = (
+            answer
+            if answer is not None
+            else json.dumps({"returnCode": 0, "message": "Data received"})
+        )
+
+    def post(self, url, form):
+        """Record one form post and return the canned answer."""
+        self.posts.append((url, dict(form)))
+        return 200, self.answer
+
+    def types(self):
+        """Return the list of posted types, in order."""
+        return [form["type"] for _, form in self.posts]
+
+    def json_data(self, index=0):
+        """Return the parsed jsonData of one post."""
+        return json.loads(self.posts[index][1]["jsonData"])
+
+
+@pytest.fixture
+def ciboulai_server(monkeypatch):
+    """Patch the HTTP layer of PublishToCiboulai with a recording fake."""
+    server = FakeCiboulaiServer()
+    monkeypatch.setattr(
+        PublishToCiboulai,
+        "_http_post_form",
+        lambda _self, url, form: server.post(url, form),
+    )
+    monkeypatch.setenv("USER", "cvap")
+    return server
+
+
+@pytest.fixture
+def ciboulai_platform(basic_config):
+    """A platform to substitute the paths of the ciboulai configuration."""
+    return FileManager(basic_config).platform
+
+
+def make_ciboulai_config(tmp_path, **overrides):
+    """Build a [reference_checker.ciboulai] configuration in a temp directory.
+
+    A token file is created unless the tests overrides token_file.
+    """
+    (tmp_path / "token.txt").write_text("s3cr3t\n")
+    config = {
+        "enabled": True,
+        "server": "https://ciboulai.test/davai/",
+        "token_file": str(tmp_path / "token.txt"),
+        "xpinfo_file": str(tmp_path / "checks" / "xpinfo.json"),
+        "counter_file": str(tmp_path / "shared" / "ciboulai_counter"),
+        "experiment_name": "ttr-{counter}-{machine}@{user}",
+        "task_prefix": "",
+        "tries": 1,
+        "sleep": 0,
+        "timeout": 5,
+    }
+    config.update(overrides)
+    return config
+
+
+def write_xpinfo(path, xpid, **extra):
+    """Write an xpinfo file describing the experiment xpid."""
+    os.makedirs(os.path.dirname(str(path)), exist_ok=True)
+    with open(path, "w", encoding="utf8") as file:
+        json.dump({"xpid": xpid, "user": "user", **extra}, file)
+
+
+def make_publisher(tmp_path, platform, **overrides):
+    """Build a PublishToCiboulai on temporary files."""
+    stack_dir = str(tmp_path / "checks" / "summaries_stack")
+    os.makedirs(stack_dir, exist_ok=True)
+    return PublishToCiboulai(
+        make_ciboulai_config(tmp_path, **overrides), platform, stack_dir
+    )
+
+
+class TestPublishToCiboulai:
+    """Tests for the PublishToCiboulai class, with a fake HTTP layer."""
+
+    def test_api_url(self, ciboulai_platform, tmp_path):
+        """Test the construction of the api url from the server url."""
+        publisher = make_publisher(tmp_path, ciboulai_platform)
+        assert publisher.api_url == "https://ciboulai.test/davai/api/"
+
+    def test_new_experiment_posts_xpinfo(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test that a first run increments the counter and initialises the experiment."""
+        publisher = make_publisher(tmp_path, ciboulai_platform)
+        assert publisher.ensure_experiment(reset=True) is True
+
+        name = f"ttr-0001-{publisher.machine}@cvap"
+        assert publisher.xpid == name
+        with open(publisher.xpinfo_file, "r") as file:
+            assert json.load(file) == ciboulai_server.json_data(0)["xpinfo"]
+        with open(publisher.counter_file, "r") as file:
+            assert file.read().strip() == "1"
+
+        assert ciboulai_server.types() == ["xpinfo"]
+        _, form = ciboulai_server.posts[0]
+        assert form["xpid"] == name
+        assert form["token"] == "s3cr3t"  # noqa: S105
+        xpinfo = ciboulai_server.json_data(0)["xpinfo"]
+        assert xpinfo["xpid"] == name
+        assert xpinfo["user"] == "cvap"
+
+    def test_counter_is_read_before_being_incremented(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test that the counter file value provides the next experiment number."""
+        os.makedirs(
+            os.path.dirname(make_ciboulai_config(tmp_path)["counter_file"]), exist_ok=True
+        )
+        publisher = make_publisher(tmp_path, ciboulai_platform)
+        with open(publisher.counter_file, "w") as file:
+            file.write("5\n")
+
+        assert publisher.ensure_experiment(reset=True) is True
+        assert publisher.xpid == f"ttr-0006-{publisher.machine}@cvap"
+        with open(publisher.counter_file, "r") as file:
+            assert file.read().strip() == "6"
+        assert ciboulai_server.types() == ["xpinfo"]
+
+    def test_existing_name_is_reused_without_increment(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test that a stored experiment name survives a rerun unchanged."""
+        write_xpinfo(tmp_path / "checks" / "xpinfo.json", "ttr-0042-previous@user")
+        publisher = make_publisher(tmp_path, ciboulai_platform)
+
+        assert publisher.ensure_experiment(reset=True) is True
+        assert publisher.xpid == "ttr-0042-previous@user"
+        assert not os.path.exists(publisher.counter_file)
+        assert ciboulai_server.posts[0][1]["xpid"] == "ttr-0042-previous@user"
+
+    def test_reset_false_does_not_post_xpinfo(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test that tasks other than the creator do not reset the experiment."""
+        write_xpinfo(tmp_path / "checks" / "xpinfo.json", "ttr-0042-previous@user")
+        publisher = make_publisher(tmp_path, ciboulai_platform)
+
+        assert publisher.ensure_experiment(reset=False) is True
+        assert ciboulai_server.posts == []
+
+    def test_publish_wraps_the_summary(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test the payload shape of a task summary publication."""
+        publisher = make_publisher(tmp_path, ciboulai_platform)
+        publisher.ensure_experiment(reset=True)
+        summary = {"comparisonStatus": {"symbol": "OK"}}
+
+        assert publisher.publish("Forecast.0001", "consistency", summary) is True
+        assert ciboulai_server.types() == ["xpinfo", "taskinfo"]
+        _, form = ciboulai_server.posts[1]
+        assert form["xpid"] == publisher.xpid
+        assert ciboulai_server.json_data(1) == {"Forecast.0001": {"consistency": summary}}
+
+    def test_publish_resolves_a_missing_name(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test that publishing without a prior ensure_experiment still works."""
+        publisher = make_publisher(tmp_path, ciboulai_platform)
+        assert publisher.publish("Forecast.0001", "itself", {"Status": {}}) is True
+        assert publisher.xpid == f"ttr-0001-{publisher.machine}@cvap"
+        assert ciboulai_server.types() == ["xpinfo", "taskinfo"]
+
+    def test_disabled_publisher_is_inert(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test that enabled = false prevents any file creation or post."""
+        publisher = make_publisher(tmp_path, ciboulai_platform, enabled=False)
+        assert publisher.ensure_experiment(reset=True) is False
+        assert publisher.publish("Forecast.0001", "itself", {}) is False
+        assert ciboulai_server.posts == []
+        assert not os.path.exists(publisher.xpinfo_file)
+        assert not os.path.exists(publisher.counter_file)
+
+    def test_missing_token_skips_publication(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test that no token means no attempt and no counter increment."""
+        publisher = make_publisher(
+            tmp_path, ciboulai_platform, token_file=str(tmp_path / "absent.txt")
+        )
+        assert publisher.ensure_experiment(reset=True) is False
+        assert publisher.publish("Forecast.0001", "itself", {}) is False
+        assert ciboulai_server.posts == []
+        assert not os.path.exists(publisher.counter_file)
+
+    def test_server_error_is_not_fatal(self, ciboulai_platform, tmp_path, monkeypatch):
+        """Test that a rejected payload is reported but never raises."""
+        server = FakeCiboulaiServer(
+            json.dumps({"returnCode": 1, "message": "Problem with data"})
+        )
+        monkeypatch.setattr(
+            PublishToCiboulai,
+            "_http_post_form",
+            lambda _self, url, form: server.post(url, form),
+        )
+        publisher = make_publisher(tmp_path, ciboulai_platform)
+        assert publisher.ensure_experiment(reset=True) is True
+        assert publisher.publish("Forecast.0001", "itself", {}) is False
+        # the publication of the next file is still attempted
+        assert publisher.publish("Forecast.0001", "consistency", {}) is False
+        assert server.types() == ["xpinfo", "taskinfo", "taskinfo"]
+
+    def test_wrong_token_stops_further_attempts(
+        self, ciboulai_platform, tmp_path, monkeypatch
+    ):
+        """Test that an invalid token disables the publisher."""
+        server = FakeCiboulaiServer(
+            json.dumps({"returnCode": 1, "message": "Token is not present or wrong"})
+        )
+        monkeypatch.setattr(
+            PublishToCiboulai,
+            "_http_post_form",
+            lambda _self, url, form: server.post(url, form),
+        )
+        publisher = make_publisher(tmp_path, ciboulai_platform)
+        assert publisher.ensure_experiment(reset=True) is True
+        assert publisher.publish("Forecast.0001", "itself", {}) is False
+        assert server.types() == ["xpinfo"]
+
+    def test_connection_error_is_not_fatal(
+        self, ciboulai_platform, tmp_path, monkeypatch
+    ):
+        """Test that a network failure during retries is reported, not raised."""
+
+        def raise_oserror(self, url, form):
+            raise OSError("network is down")
+
+        monkeypatch.setattr(PublishToCiboulai, "_http_post_form", raise_oserror)
+        publisher = make_publisher(tmp_path, ciboulai_platform)
+        assert publisher.ensure_experiment(reset=True) is True
+        assert publisher.publish("Forecast.0001", "itself", {}) is False
+        # the experiment name is still resolved and stored
+        assert publisher.xpid == f"ttr-0001-{publisher.machine}@{publisher.user}"
+
+    def test_enabled_defaults_to_false(self, ciboulai_platform, tmp_path):
+        """Test that a section without 'enabled' does not publish."""
+        config = make_ciboulai_config(tmp_path)
+        del config["enabled"]
+        stack_dir = str(tmp_path / "checks" / "summaries_stack")
+        summary = CheckSummaryCiboulai(
+            "ciboulai", stack_dir, config, str(tmp_path / "summary.json")
+        )
+        summary.init_full_path(ciboulai_platform)
+        assert summary.publisher is None
+        assert PublishToCiboulai(config, ciboulai_platform, stack_dir).enabled is False
+
+    def test_token_file_defaults_to_platform_value(self, ciboulai_platform, tmp_path):
+        """Test that the platform value ciboulai_token_file is the default token file."""
+        token_file = str(tmp_path / "platform_token.txt")
+        ciboulai_platform.config = ciboulai_platform.config.copy(
+            update={"platform": {"ciboulai_token_file": token_file}}
+        )
+        config = make_ciboulai_config(tmp_path)
+        del config["token_file"]
+        publisher = PublishToCiboulai(config, ciboulai_platform, str(tmp_path))
+        assert publisher.token_file == token_file
+
+    @pytest.mark.usefixtures("ciboulai_server")
+    def test_existing_lock_is_respected(self, ciboulai_platform, tmp_path, monkeypatch):
+        """Test that the counter lock of another process is never deleted."""
+        monkeypatch.setattr("tactus.reference_checker.LOCK_TIMEOUT", 0)
+        publisher = make_publisher(tmp_path, ciboulai_platform)
+        os.makedirs(os.path.dirname(publisher.counter_file), exist_ok=True)
+        lockfile = f"{publisher.counter_file}.lock"
+        with open(lockfile, "w") as file:
+            file.write("held by another case")
+
+        with pytest.raises(TimeoutError):
+            publisher.ensure_experiment(reset=True)
+        assert os.path.exists(lockfile)
+        assert not os.path.exists(publisher.counter_file)
+
+    def test_unreachable_server_is_given_up(
+        self, ciboulai_platform, tmp_path, monkeypatch
+    ):
+        """Test that the publisher stops sending once the server is unreachable."""
+        calls = []
+
+        def raise_oserror(self, url, form):
+            calls.append(form["type"])
+            raise OSError("network is down")
+
+        monkeypatch.setattr(PublishToCiboulai, "_http_post_form", raise_oserror)
+        publisher = make_publisher(tmp_path, ciboulai_platform, tries=2)
+        publisher.ensure_experiment(reset=True)
+        assert publisher.publish("Forecast.0001", "itself", {}) is False
+        assert publisher.publish("Forecast.0001", "consistency", {}) is False
+        assert calls == ["xpinfo", "xpinfo"]
+
+    def test_invalid_answer_is_not_fatal(self, ciboulai_platform, tmp_path, monkeypatch):
+        """Test that a non JSON answer of the server is reported, not raised."""
+        server = FakeCiboulaiServer("<html>Bad gateway</html>")
+        monkeypatch.setattr(
+            PublishToCiboulai,
+            "_http_post_form",
+            lambda _self, url, form: server.post(url, form),
+        )
+        publisher = make_publisher(tmp_path, ciboulai_platform)
+        assert publisher.ensure_experiment(reset=True) is True
+        assert publisher.publish("Forecast.0001", "itself", {}) is False
+
+    @pytest.mark.usefixtures("ciboulai_server")
+    def test_ciboulai_summary_survives_publication_errors(
+        self, ciboulai_platform, tmp_path
+    ):
+        """Test that an unexpected publication error never fails the task."""
+        config = make_ciboulai_config(tmp_path)
+        os.makedirs(os.path.dirname(config["counter_file"]), exist_ok=True)
+        with open(config["counter_file"], "w") as file:
+            file.write("corrupted\n")
+        stack_dir = str(tmp_path / "checks" / "summaries_stack")
+        summary = CheckSummaryCiboulai(
+            "ciboulai", stack_dir, config, str(tmp_path / "summary.json")
+        )
+        summary.init_full_path(ciboulai_platform)
+
+        summary.create()
+        assert summary.publisher is None
+        summary.append([
+            make_ciboulai_definition("Forecast", "utlog", ["SUCCESS - identical"])
+        ])
+        assert os.path.exists(os.path.join(stack_dir, "Forecast.0001.continuity.json"))
+
+    GIT_INFO = {
+        "branch": "feature/davai_summary",
+        "commit": "61556a04c0ffee0000000000000000000000000",
+        "describe": "v1.5.0-12-g61556a0",
+        "log": "61556a04 (HEAD -> feature/davai_summary) Publish to Ciboulai",
+        "remote_url": "git@github.com:ACCORD-NWP/tactus.git",
+    }
+
+    @staticmethod
+    def _platform(basic_config, check=True, git_info=None, platform=None):
+        """Build a platform from a configuration describing the tested code."""
+        update = {"reference_checker": {"check": check}}
+        if git_info is not None:
+            update["git_info"] = git_info
+        if platform is not None:
+            update["platform"] = platform
+        return FileManager(basic_config.copy(update=update)).platform
+
+    def _posted_xpinfo(self, ciboulai_server, platform, tmp_path, **overrides):
+        """Create an experiment and return the xpinfo sent to the server."""
+        publisher = make_publisher(tmp_path, platform, **overrides)
+        assert publisher.ensure_experiment(reset=True) is True
+        assert ciboulai_server.types() == ["xpinfo"]
+        return ciboulai_server.json_data(0)["xpinfo"], publisher
+
+    def test_xpinfo_describes_the_experiment(
+        self, ciboulai_server, basic_config, tmp_path
+    ):
+        """Test the experiment description shown in the Ciboulai header."""
+        platform = self._platform(
+            basic_config,
+            git_info=self.GIT_INFO,
+            platform={"reference_tag": "v1.5.0", "references_folder": "/refs/v1.5.0"},
+        )
+        xpinfo, publisher = self._posted_xpinfo(
+            ciboulai_server, platform, tmp_path, usecase="atos_bologna_CY50t2"
+        )
+        assert xpinfo["comment"] == self.GIT_INFO["log"]
+        assert xpinfo["ial_git_ref"] == "feature/davai_summary"
+        assert xpinfo["ref_xpid"] == "v1.5.0"
+        assert xpinfo["references_folder"] == "/refs/v1.5.0"
+        assert xpinfo["usecase"] == "atos_bologna_CY50t2"
+        assert xpinfo["tactus_version"] == "v1.5.0-12-g61556a0"
+        assert xpinfo["target_host"] == publisher.machine
+        # other Davai keys, with their tactus equivalent
+        assert xpinfo["tests_version"] == "v1.5.0-12-g61556a0"
+        assert xpinfo["ref_vconf"] == "/refs/v1.5.0"
+        assert xpinfo["ignore_reference"] is False
+        assert xpinfo["ial_repository"] == "git@github.com:ACCORD-NWP/tactus.git"
+        cycle = platform.config["general.cycle"]
+        assert xpinfo["cycle"] == cycle
+        assert xpinfo["commonenv"] == cycle.lower()
+        assert xpinfo["vapp"] == "tactus"
+        assert xpinfo["vconf"] == "atos_bologna_CY50t2"
+        assert xpinfo["davai_server"] == "https://ciboulai.test/davai/"
+        assert xpinfo["ciboulai_send_tries"] == str(publisher.tries)
+        launch = datetime.datetime.fromisoformat(xpinfo["initial_time_of_launch"])
+        assert launch.isoformat(timespec="seconds") == xpinfo["initial_time_of_launch"]
+        assert xpinfo["xpid"] == publisher.xpid
+        assert xpinfo["user"] == "cvap"
+
+    def test_xpinfo_reference_without_tag(self, ciboulai_server, basic_config, tmp_path):
+        """Test that the references folder is the reference without a tag."""
+        platform = self._platform(
+            basic_config, platform={"references_folder": "/refs/latest"}
+        )
+        xpinfo, _ = self._posted_xpinfo(ciboulai_server, platform, tmp_path)
+        assert xpinfo["ref_xpid"] == "/refs/latest"
+
+    def test_xpinfo_without_check_has_no_reference(
+        self, ciboulai_server, basic_config, tmp_path
+    ):
+        """Test that a reference generation is not compared to any reference."""
+        platform = self._platform(
+            basic_config, check=False, platform={"reference_tag": "v1.5.0"}
+        )
+        xpinfo, _ = self._posted_xpinfo(ciboulai_server, platform, tmp_path)
+        assert xpinfo["ref_xpid"] is None
+        assert xpinfo["ref_vconf"] is None
+        assert xpinfo["ignore_reference"] is True
+
+    def test_xpinfo_without_git_info(self, ciboulai_server, basic_config, tmp_path):
+        """Test the description of a configuration without git information."""
+        platform = self._platform(basic_config)
+        xpinfo, _ = self._posted_xpinfo(ciboulai_server, platform, tmp_path)
+        assert xpinfo["comment"] is None
+        assert xpinfo["ial_git_ref"] is None
+        assert xpinfo["usecase"] == platform.substitute("@CASE@")
+
+    def test_xpinfo_comment_without_log(self, ciboulai_server, basic_config, tmp_path):
+        """Test the comment built from the commit when the log line is missing."""
+        git_info = {k: v for k, v in self.GIT_INFO.items() if k != "log"}
+        platform = self._platform(basic_config, git_info=git_info)
+        xpinfo, _ = self._posted_xpinfo(ciboulai_server, platform, tmp_path)
+        assert xpinfo["comment"] == "61556a04c0 (feature/davai_summary)"
+
+    def test_xpinfo_written_to_disk(self, ciboulai_server, ciboulai_platform, tmp_path):
+        """Test that the xpinfo file holds exactly what was posted, like Davai."""
+        xpinfo, publisher = self._posted_xpinfo(
+            ciboulai_server, ciboulai_platform, tmp_path
+        )
+        assert publisher.xpinfo_file == str(tmp_path / "checks" / "xpinfo.json")
+        with open(publisher.xpinfo_file, encoding="utf8") as file:
+            assert json.load(file) == xpinfo
+        assert not list((tmp_path / "checks").glob("*.tmp"))
+
+    def test_reset_rewrites_the_xpinfo(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test that a reset keeps the name but rewrites the description."""
+        xpinfo_file = tmp_path / "checks" / "xpinfo.json"
+        write_xpinfo(xpinfo_file, "ttr-0042-previous@user", extra="stale")
+        xpinfo, publisher = self._posted_xpinfo(
+            ciboulai_server, ciboulai_platform, tmp_path
+        )
+        assert publisher.xpid == "ttr-0042-previous@user"
+        assert xpinfo["xpid"] == "ttr-0042-previous@user"
+        # the previous description is not carried forward
+        assert "extra" not in xpinfo
+        assert json.loads(xpinfo_file.read_text()) == xpinfo
+
+    def test_xpinfo_survives_the_stack_deletion(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test that a rerun, which deletes the stack, reuses the experiment."""
+        publisher = make_publisher(tmp_path, ciboulai_platform)
+        assert publisher.ensure_experiment(reset=True) is True
+        shutil.rmtree(publisher.stack_dir)
+        rerun = make_publisher(tmp_path, ciboulai_platform)
+        assert rerun.ensure_experiment(reset=True) is True
+        assert rerun.xpid == publisher.xpid
+        assert ciboulai_server.types() == ["xpinfo", "xpinfo"]
+        with open(publisher.counter_file, "r") as file:
+            assert file.read().strip() == "1"
+
+    @staticmethod
+    def _fake_get_summary(monkeypatch, answer):
+        """Make urlopen answer the getSummary request, record the urls asked."""
+        urls = []
+
+        class Response(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+        def urlopen(url, timeout):
+            urls.append((url, timeout))
+            if isinstance(answer, Exception):
+                raise answer
+            return Response(json.dumps(answer).encode("utf-8"))
+
+        monkeypatch.setattr("tactus.reference_checker.urllib.request.urlopen", urlopen)
+        return urls
+
+    def test_experiment_status_gives_the_dashboard_url(self, tmp_path, monkeypatch):
+        """Test the dashboard address, as davai-ciboulai_init prints it."""
+        xpinfo_file = tmp_path / "xpinfo.json"
+        write_xpinfo(
+            xpinfo_file,
+            "ttr-0004-atos_bologna@cvap",
+            davai_server="https://ciboulai.test/davai/",
+        )
+        summary = {"sum": 6, "ok": 5, "ko": 1}
+        urls = self._fake_get_summary(
+            monkeypatch, {"id": 3648, "summary": summary, "message": "OK"}
+        )
+        status = ciboulai_experiment_status(str(xpinfo_file))
+        assert urls == [
+            ("https://ciboulai.test/davai/getSummary/ttr-0004-atos_bologna@cvap", 10)
+        ]
+        assert status == {
+            "xpid": "ttr-0004-atos_bologna@cvap",
+            "url": "https://ciboulai.test/davai/lightView/3648",
+            "summary": summary,
+        }
+
+    def test_experiment_status_unknown_experiment(self, tmp_path, monkeypatch):
+        """Test an experiment the server does not know: no address."""
+        xpinfo_file = tmp_path / "xpinfo.json"
+        write_xpinfo(xpinfo_file, "ttr-0004@cvap", davai_server="https://c.test/")
+        self._fake_get_summary(
+            monkeypatch, {"message": "Ciboulexp ttr-0004@cvap do no exists"}
+        )
+        status = ciboulai_experiment_status(str(xpinfo_file))
+        assert status == {"xpid": "ttr-0004@cvap", "url": None, "summary": None}
+
+    def test_experiment_status_unreachable_server(self, tmp_path, monkeypatch):
+        """Test that an unreachable server only loses the address."""
+        xpinfo_file = tmp_path / "xpinfo.json"
+        write_xpinfo(xpinfo_file, "ttr-0004@cvap", davai_server="https://c.test/")
+        self._fake_get_summary(monkeypatch, OSError("unreachable"))
+        status = ciboulai_experiment_status(str(xpinfo_file))
+        assert status == {"xpid": "ttr-0004@cvap", "url": None, "summary": None}
+
+    def test_experiment_status_without_experiment(self, tmp_path, monkeypatch):
+        """Test that nothing is asked when no experiment was created."""
+        urls = self._fake_get_summary(monkeypatch, {})
+        assert ciboulai_experiment_status(str(tmp_path / "xpinfo.json")) is None
+        assert urls == []
+
+    def test_invalid_xpinfo_creates_a_new_experiment(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test that an unreadable xpinfo file is replaced by a new experiment."""
+        xpinfo_file = tmp_path / "checks" / "xpinfo.json"
+        xpinfo_file.parent.mkdir(parents=True)
+        xpinfo_file.write_text("ttr-0042-previous@user\n")
+        assert read_ciboulai_xpid(str(xpinfo_file)) is None
+        xpinfo, publisher = self._posted_xpinfo(
+            ciboulai_server, ciboulai_platform, tmp_path
+        )
+        assert publisher.xpid == f"ttr-0001-{publisher.machine}@cvap"
+        assert read_ciboulai_xpid(str(xpinfo_file)) == publisher.xpid
+
+    def test_xpinfo_write_failure_is_reported(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test that an experiment whose name cannot be stored is not posted."""
+        publisher = make_publisher(tmp_path, ciboulai_platform)
+        # a directory in place of the xpinfo file: it cannot be written
+        os.makedirs(publisher.xpinfo_file)
+        with pytest.raises(IsADirectoryError):
+            publisher.ensure_experiment(reset=True)
+        assert ciboulai_server.posts == []
+        assert not list((tmp_path / "checks").glob("*.tmp"))
+
+    def test_git_info_has_log(self, tmp_path, monkeypatch):
+        """Test that the git information holds the one line log of HEAD.
+
+        A repository is created for the test: the tests may run outside a git
+        checkout of tactus (e.g. from an installed copy), where get_git_info
+        returns no log.
+        """
+        git = shutil.which("git")
+        if git is None:
+            pytest.skip("git is not available")
+        identity = ["-c", "user.name=tactus", "-c", "user.email=tactus@test"]
+        for args in (
+            ["init", "-q"],
+            [*identity, "commit", "-q", "--allow-empty", "-m", "Publish to Ciboulai"],
+        ):
+            subprocess.run([git, *args], cwd=tmp_path, check=True)
+        monkeypatch.chdir(tmp_path)
+        log = get_git_info()["log"]
+        assert log.endswith("Publish to Ciboulai")
+        assert "HEAD ->" in log
+
+    def test_task_prefix(self, ciboulai_server, ciboulai_platform, tmp_path):
+        """Test that the task name sent to the server carries the prefix."""
+        publisher = make_publisher(tmp_path, ciboulai_platform, task_prefix="case/a")
+        assert publisher.publish("Forecast.0001", "itself", {}) is True
+        assert ciboulai_server.json_data(1) == {"case.a.Forecast.0001": {"itself": {}}}
+
+    def test_task_prefix_defaults_to_case(self, ciboulai_platform, tmp_path):
+        """Test that the case name is the default prefix of the task names."""
+        config = make_ciboulai_config(tmp_path)
+        del config["task_prefix"]
+        publisher = PublishToCiboulai(config, ciboulai_platform, str(tmp_path))
+        case = ciboulai_platform.substitute("@CASE@")
+        assert publisher.task_prefix == case.replace("/", ".").strip(".")
+        assert publisher.task_prefix
+
+    def test_unmanaged_experiment_is_never_reset(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test that a case of a shared experiment only publishes to it."""
+        config = make_ciboulai_config(tmp_path, manage_experiment=False)
+        write_xpinfo(config["xpinfo_file"], "ttr-0007-shared@user")
+        stack_dir = str(tmp_path / "checks" / "summaries_stack")
+        summary = CheckSummaryCiboulai(
+            "ciboulai", stack_dir, config, str(tmp_path / "summary.json")
+        )
+        summary.init_full_path(ciboulai_platform)
+
+        summary.create()
+        assert ciboulai_server.posts == []
+        summary.append([
+            make_ciboulai_definition("Forecast", "utlog", ["SUCCESS - identical"])
+        ])
+        assert ciboulai_server.types() == ["taskinfo", "taskinfo", "taskinfo"]
+        assert {form["xpid"] for _, form in ciboulai_server.posts} == {
+            "ttr-0007-shared@user"
+        }
+        assert not os.path.exists(config["counter_file"])
+
+    def test_unmanaged_experiment_without_name_is_skipped(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test that a missing shared experiment skips the publication."""
+        publisher = make_publisher(tmp_path, ciboulai_platform, manage_experiment=False)
+        assert publisher.ensure_experiment(reset=True) is False
+        assert publisher.publish("Forecast.0001", "itself", {}) is False
+        assert ciboulai_server.posts == []
+        assert not os.path.exists(publisher.counter_file)
+        assert not os.path.exists(publisher.xpinfo_file)
+
+    def test_shared_ciboulai_modifs(self):
+        """Test the modifications applied by tactus test to its cases."""
+        assert shared_ciboulai_modifs("/tests/xpinfo.json") == {
+            "reference_checker": {
+                "ciboulai": {
+                    "xpinfo_file": "/tests/xpinfo.json",
+                    "manage_experiment": False,
+                }
+            }
+        }
+
+    @staticmethod
+    def _case_config_file(basic_config, tmp_path, name, **overrides):
+        """Write a case configuration file with the given ciboulai settings."""
+        config = basic_config.copy(
+            update={
+                "reference_checker": {
+                    "ciboulai": make_ciboulai_config(tmp_path, **overrides)
+                }
+            }
+        )
+        config_file = str(tmp_path / f"{name}.toml")
+        config.save_as(config_file)
+        return config_file
+
+    def test_init_shared_experiment(self, ciboulai_server, basic_config, tmp_path):
+        """Test the creation, then the reset, of the shared experiment."""
+        disabled = self._case_config_file(basic_config, tmp_path, "a", enabled=False)
+        enabled = self._case_config_file(
+            basic_config, tmp_path, "b", manage_experiment=False
+        )
+        xpinfo_file = str(tmp_path / "ttr" / "xpinfo.json")
+
+        xpid = init_shared_ciboulai_experiment(
+            [disabled, enabled], xpinfo_file, usecase="ttr_conf"
+        )
+        assert xpid is not None
+        assert ciboulai_server.json_data(0)["xpinfo"]["usecase"] == "ttr_conf"
+        assert xpid.startswith("ttr-0001-")
+        assert read_ciboulai_xpid(xpinfo_file) == xpid
+        with open(xpinfo_file, "r") as file:
+            assert json.load(file) == ciboulai_server.json_data(0)["xpinfo"]
+        assert ciboulai_server.types() == ["xpinfo"]
+
+        # a new run reuses the experiment and resets it
+        assert init_shared_ciboulai_experiment([enabled], xpinfo_file) == xpid
+        assert ciboulai_server.types() == ["xpinfo", "xpinfo"]
+        assert {form["xpid"] for _, form in ciboulai_server.posts} == {xpid}
+
+    def test_init_shared_experiment_disabled(
+        self, ciboulai_server, basic_config, tmp_path
+    ):
+        """Test that nothing happens when no case publishes to Ciboulai."""
+        disabled = self._case_config_file(basic_config, tmp_path, "a", enabled=False)
+        xpinfo_file = str(tmp_path / "ttr" / "xpinfo.json")
+        assert init_shared_ciboulai_experiment([disabled], xpinfo_file) is None
+        assert ciboulai_server.posts == []
+        assert not os.path.exists(xpinfo_file)
+
+    def test_init_shared_experiment_errors_are_not_fatal(self, tmp_path):
+        """Test that an unreadable configuration is reported, not raised."""
+        xpinfo_file = str(tmp_path / "xpinfo.json")
+        missing = str(tmp_path / "missing.toml")
+        assert init_shared_ciboulai_experiment([missing], xpinfo_file) is None
+
+    def test_ciboulai_summary_publishes_written_files(
+        self, ciboulai_server, ciboulai_platform, tmp_path
+    ):
+        """Test the integration: append writes the files and publishes them."""
+        config = make_ciboulai_config(tmp_path)
+        stack_dir = str(tmp_path / "checks" / "summaries_stack")
+        os.makedirs(stack_dir, exist_ok=True)
+        summary = CheckSummaryCiboulai(
+            "ciboulai", stack_dir, config, str(tmp_path / "summary.json")
+        )
+        summary.init_full_path(ciboulai_platform)
+        assert summary.publisher is not None
+
+        summary.create()
+        summary.append([
+            make_ciboulai_definition("Forecast", "utlog", ["SUCCESS - identical"])
+        ])
+
+        # one xpinfo to initialise, then itself, consistency and continuity,
+        # in the order of a Davai task
+        assert ciboulai_server.types() == ["xpinfo", "taskinfo", "taskinfo", "taskinfo"]
+        scope_order = [
+            next(iter(ciboulai_server.json_data(index)["Forecast.0001"]))
+            for index in (1, 2, 3)
+        ]
+        assert scope_order == ["itself", "consistency", "continuity"]
+        for index, scope in ((2, "consistency"), (3, "continuity")):
+            published = ciboulai_server.json_data(index)["Forecast.0001"][scope]
+            assert published == TestCheckSummaryCiboulai._load(
+                summary, f"Forecast.0001.{scope}.json"
+            )
+
+    def test_ciboulai_summary_disabled_has_no_publisher(
+        self, ciboulai_platform, tmp_path
+    ):
+        """Test that an inactive ciboulai section leaves the stack offline."""
+        config = make_ciboulai_config(tmp_path, enabled=False)
+        stack_dir = str(tmp_path / "checks" / "summaries_stack")
+        os.makedirs(stack_dir, exist_ok=True)
+        summary = CheckSummaryCiboulai(
+            "ciboulai", stack_dir, config, str(tmp_path / "summary.json")
+        )
+        summary.init_full_path(ciboulai_platform)
+        assert summary.publisher is None
 
 
 class TestReferenceCheckManager:
@@ -715,7 +1862,8 @@ class TestReferenceCheckManager:
 
         Args:
            summary_path: the file path to the summary
-           file_format: the file format of the summary (json, txt)
+           file_format: the file format of the summary (json for the ciboulai
+               analysis file, txt)
         """
         with open(summary_path, "r") as f:
             content = f.read()
@@ -837,7 +1985,8 @@ class TestReferenceCheckManager:
                 + self.total_failure_count
             )
             data = json.load(file)
-            assert len(data["tasks"]) == 5
+            # the checked tasks: Forecast, Interpol, Marsprep, Creategrib
+            assert len(data["tasks"]) == 4
 
             assert data["analysis"]["success"] == self.expected_success
             assert data["analysis"]["error_count"] == self.total_failure_count
