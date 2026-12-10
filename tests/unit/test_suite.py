@@ -482,7 +482,7 @@ class TestLbcTimesGenerator:
             {2: "2022-01-01T06:00:00"},
         ]
 
-    def test_interpolsstsic_suppresses_shift(self):
+    def test_upd_sst_sic_suppresses_shift(self):
         result = list(
             lbc_times_generator(
                 basetime=datetime(2022, 1, 1, 0),
@@ -490,7 +490,7 @@ class TestLbcTimesGenerator:
                 step=timedelta(hours=3),
                 mode="restart",
                 is_first_cycle=True,
-                do_interpolsstsic=True,
+                upd_sst_sic=True,
             )
         )
         assert result == [
