@@ -194,9 +194,12 @@
               "description": "Selection",
               "enum": [
                 "atos_bologna_DT",
+                "atos_bologna_DT_GRIB2",
                 "lumi_DT",
                 "ATOS_DT",
                 "HRES",
+                "HRES_GRIB2",
+                "HRES_GRIB2_TEST",
                 "@HOST@_DT",
                 "DT12",
                 "i5qp",
@@ -434,10 +437,6 @@
         },
         "interpolate_boundaries": {
           "description": "Activates the boundary interpolation",
-          "type": "boolean"
-        },
-        "do_interpolsstsic": {
-          "description": "Activates the SST & SIC boundary interpolation",
           "type": "boolean"
         },
         "do_marsprep": {
@@ -1183,7 +1182,7 @@
           "default": true
         },
         "upd_sst_sic": {
-          "description": "Switch to update SST/SIC during forecast",
+          "description": "Activates the SST & SIC boundary interpolation and update during forecast",
           "type": "boolean",
           "default": false
         },
