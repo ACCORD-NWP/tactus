@@ -7,6 +7,7 @@ import pytest
 import tomlkit
 
 from tactus.boundary_utils import Boundary, use_cams_aerosols
+from tactus.datetime_utils import as_datetime
 from tactus.derived_variables import derived_variables, set_times
 from tactus.mars_utils import previous_archived_step
 from tactus.namelist import NamelistGenerator
@@ -159,6 +160,19 @@ class TestMarsprepCams:
             lambda src, step: f"{src}>{step};".encode(),
         )
         return requests
+
+    def test_start_cycle_boundary_decided_at_run_time(self, recent_config):
+        """With mode "start", only the start cycle retrieves the first step."""
+        start = as_datetime(recent_config["general.times.start"])
+        later = recent_config.copy(
+            update={
+                "general": {"times": {"start": (start - timedelta(days=1)).isoformat()}},
+                "suite_control": {"mode": "start"},
+            }
+        )
+        first = recent_config.copy(update={"suite_control": {"mode": "start"}})
+        steps = MarsprepCams(first).steps
+        assert MarsprepCams(later).steps == steps[1:]
 
     def test_requests_and_assembly(self, recent_config, monkeypatch, tmp_path):
         monkeypatch.chdir(tmp_path)

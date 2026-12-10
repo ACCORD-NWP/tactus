@@ -66,8 +66,7 @@ class Boundary:
             and config["suite_control.mode"] == "start"
             and basetime != as_datetime(config["general.times.start"])
             and not (
-                config["suite_control.do_interpolsstsic"]
-                and config["suite_control.do_assimilation"]
+                config["general.upd_sst_sic"] and config["suite_control.do_assimilation"]
             )
         ):
             bd_index_offset_dict.pop(0, None)

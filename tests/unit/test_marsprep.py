@@ -273,13 +273,14 @@ def test_start_cycle_boundary_decided_at_run_time(
     _, config = parsed_config_and_selection
     config_patch = tomlkit.parse(
         f"""
+        [general]
+            upd_sst_sic = false
         [general.times]
             start = "2025-02-09T00:00:00Z"
             basetime = "{basetime}"
         [suite_control]
             mode = "start"
             split_mars_by_step = false
-            do_interpolsstsic = false
         [boundaries]
             bd_has_surfex = false
         """
