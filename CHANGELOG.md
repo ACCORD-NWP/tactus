@@ -9,12 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/destination-earth-digital-twins/Deode-Prototype/tree/HEAD)
 
-
-### Changed
-- Activate SST/SIC for HARMONIE\_AROME cy50t2. [\#137](https://github.com/ACCORD-NWP/tactus/pull/137)(@kastelecn)
-
 ### Added
 - Support for HRES boundaries with GRIB2 encoded surface fields (`HRES_GRIB2`): soil layer fields are retrieved into the SURFEX input and `lnsp` is not the first ICMSH field, as it has no `pv`. Prepared the same for the global DT (`atos_bologna_DT_GRIB2`, placeholder expver and switch date). [#PR](https://github.com/ACCORD-NWP/tactus/pull/PR)(@kastelecn)
+
+### Changed
+- Update IAL reference to CY50T2\_T3rc.01. [#313](https://github.com/ACCORD-NWP/tactus/pull/313)(@uandrae)
+- Activate SST/SIC for HARMONIE\_AROME cy50t2. [\#137](https://github.com/ACCORD-NWP/tactus/pull/137)(@kastelecn)
 
 ### Fixed
 - Enable proper GRIB EPS encoding for files from CY50t2. [#298](https://github.com/ACCORD-NWP/tactus/pull/298)(@uandrae)
