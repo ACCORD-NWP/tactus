@@ -22,6 +22,7 @@ https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
 - Enable proper GRIB EPS encoding for files from CY50t2. [#298](https://github.com/ACCORD-NWP/tactus/pull/298)(@uandrae)
 - Fix leading zeros in c903 inputs. [#290](https://github.com/ACCORD-NWP/tactus/pull/290)(@kastelecn)
 - Change order of remove/start in test runner to avoid race condition. [#291](https://github.com/ACCORD-NWP/tactus/pull/291)(@uandrae)
+- `tactus compile` finds its modification files from `tactus_home`, so it also works outside the tactus directory. [#XXX](https://github.com/ACCORD-NWP/tactus/pull/XXX)(@pardallio)
 - Complete the missing configuration section schema [#295](https://github.com/ACCORD-NWP/tactus/pull/295)(@dhaumont)
 
 
