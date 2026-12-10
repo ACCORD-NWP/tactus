@@ -1123,10 +1123,7 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
                     self.add_cams_merge(args, interpolation_task, bd_index_time_dict)
             if self.do_slaf:
                 addpert_args += f";doer0={doer};part0={part};me={self.member}"
-            if (
-                self.config["suite_control.do_interpolsstsic"]
-                and interpolation_task_name == "C903"
-            ):
+            if self.config["general.upd_sst_sic"] and interpolation_task_name == "C903":
                 args = f"bd_index_time_dict={bd_index_time_dict_sst};prep_step=False"
                 variables = {"ARGS": args}
                 EcflowSuiteTask(
@@ -1312,6 +1309,21 @@ class LBCFamily(EcflowSuiteFamily):
         )
 
         lbc_limit = add_lbc_limit(self, "lbc_limit", config, dry_run)
+
+        basetime = as_datetime(cycles.current_cycle.basetime)
+        forecast_range = as_timedelta(config["general.times.forecast_range"])
+        endtime = basetime + forecast_range
+        bdint = as_timedelta(config["boundaries.bdint"])
+        is_first_cycle = cycles.current_index == 0
+        lbc_times_generator_instance = lbc_times_generator(
+            basetime,
+            endtime,
+            bdint,
+            mode=config["suite_control.mode"],
+            is_first_cycle=is_first_cycle,
+            upd_sst_sic=config["general.upd_sst_sic"],
+            lbc_per_task=int(config["boundaries.lbc_per_task"]),
+        )
 
         lbc_family_generator_instance = LBCSubFamilyGenerator(
             self,
