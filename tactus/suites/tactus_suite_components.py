@@ -1739,11 +1739,13 @@ class PostCycleFamily(EcflowSuiteFamily):
             cleaning_triggers.append(archive_hour)
             collectlogs_triggers.append(archive_hour)
 
-        if (
-            config["suite_control.do_cleaning"]
-            and external_cycle_cleaning_trigger is not None
+        # The first cycle has no previous cycle to clean, unless it is repeated
+        if config["suite_control.do_cleaning"] and (
+            external_cycle_cleaning_trigger is not None
+            or config.get("suite_control.do_repeat", False)
         ):
-            cleaning_triggers.append(external_cycle_cleaning_trigger)
+            if external_cycle_cleaning_trigger is not None:
+                cleaning_triggers.append(external_cycle_cleaning_trigger)
 
             cleaning_task = EcflowSuiteTask(
                 "CycleCleaning",
