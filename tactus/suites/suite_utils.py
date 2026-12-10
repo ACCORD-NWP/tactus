@@ -202,7 +202,7 @@ def cycle_lbc_batches(config, cycles: Cycles) -> Generator[Dict[int, str], None,
         as_timedelta(config["boundaries.bdint"]),
         mode=config["suite_control.mode"],
         is_first_cycle=cycles.current_index == 0,
-        do_interpolsstsic=config["suite_control.do_interpolsstsic"],
+        upd_sst_sic=config["general.upd_sst_sic"],
         lbc_per_task=int(config["boundaries.lbc_per_task"]),
     )
 

@@ -78,6 +78,8 @@ class MarsprepCams(Marsprep):
         )
         self.use_static_sh_oro = False
         self.use_static_gg_oro = False
+        # No snow albedo field is retrieved from CAMS
+        self.snow_albedo_param = None
         # CAMS has no ensemble members
         self.bdmember = [None]
 
