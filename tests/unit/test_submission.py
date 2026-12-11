@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Unit tests for the config file parsing module."""
 
+import subprocess
 from contextlib import suppress
 from pathlib import Path
 
@@ -221,3 +222,40 @@ class TestSubmission:
         assert config["namelist.nproc"] == 2
         with pytest.raises(KeyError, match="'nprocy'"):
             config["namelist.nprocy"]
+
+
+@pytest.mark.parametrize("exists", [True, False])
+def test_job_stops_without_env_file(default_config, tmp_path, exists):
+    """The job sources the environment file, and stops if it is missing."""
+    env_file = tmp_path / "env.sh"
+    if exists:
+        env_file.write_text("export FROM_ENV_FILE=yes\n")
+    config = default_config.copy(
+        update={
+            "submission": {
+                "default_submit_type": "unittest",
+                "types": {"unittest": {"ENV_FILE": {"env_file_path": str(env_file)}}},
+            },
+            "platform": {"unix_group": ""},
+        }
+    )
+    task_job = tmp_path / "UnitTest.job"
+    TaskSettings(config).parse_job(
+        task="UnitTest",
+        config=config,
+        input_template_job="tactus/templates/stand_alone.py",
+        task_job=task_job,
+        scheduler=None,
+    )
+    lines = [line for line in task_job.read_text().splitlines() if str(env_file) in line]
+    assert len(lines) == 2
+    script = "\n".join([*lines, "echo $FROM_ENV_FILE"])
+    result = subprocess.run(
+        ["/bin/bash", "-c", script], capture_output=True, text=True, check=False
+    )
+    if exists:
+        assert result.returncode == 0
+        assert result.stdout.strip() == "yes"
+    else:
+        assert result.returncode == 1
+        assert f"Environment file {env_file} not found" in result.stderr

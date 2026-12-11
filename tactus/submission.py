@@ -353,8 +353,13 @@ class TaskSettings(object):
             if env_file_settings is not None and len(env_file_settings) > 0:
                 env_file_path = env_file_settings.get("env_file_path")
                 if env_file_path:
-                    cmd = "source " + env_file_path
-                    file_handler.write(f"{cmd}\n")
+                    # Stop the job if the file is missing
+                    file_handler.write(
+                        f'[ -f "{env_file_path}" ] || '
+                        f'{{ echo "Environment file {env_file_path} not found" >&2; '
+                        "exit 1; }\n"
+                    )
+                    file_handler.write(f"source {env_file_path}\n")
 
             # Module settings
             module_settings = self.get_task_settings(
