@@ -103,6 +103,23 @@
             }
           }
         },
+        "IALClone": {
+          "type": "object",
+          "description": "Settings specific to TactusBundleCreate tasks",
+          "properties": {
+            "ENV_FILE": {
+              "description": "Sources an environment file before running the task",
+              "type": "object",
+              "properties": {
+                "env_file_path": {
+                  "description": "Path to the file to source. Nothing is sourced if empty",
+                  "type": "string",
+                  "default": ""
+                }
+              }
+            }
+          }
+        },
         "TactusBundleBuild": {
           "type": "object",
           "description": "Settings specific to TactusBundleBuild tasks",
@@ -118,6 +135,34 @@
                 }
               },
               "default": {}
+            },
+            "ENV_FILE": {
+              "description": "Sources an environment file before running the task",
+              "type": "object",
+              "properties": {
+                "env_file_path": {
+                  "description": "Path to the file to source. Nothing is sourced if empty",
+                  "type": "string",
+                  "default": ""
+                }
+              }
+            }
+          }
+        },
+        "TactusBundleCreate": {
+          "type": "object",
+          "description": "Settings specific to TactusBundleCreate tasks",
+          "properties": {
+            "ENV_FILE": {
+              "description": "Sources an environment file before running the task",
+              "type": "object",
+              "properties": {
+                "env_file_path": {
+                  "description": "Path to the file to source. Nothing is sourced if empty",
+                  "type": "string",
+                  "default": ""
+                }
+              }
             }
           }
         }

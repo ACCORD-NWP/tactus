@@ -6,12 +6,3 @@
 
 [submission.task_exceptions.Forecast.binaries.MASTERODB]
   bindir = "@CASEDIR@/install/@PRECISION@/bin"
-
-[submission.task_exceptions.IALClone.ENV_FILE]
-  env_file_path = ""
-
-[submission.task_exceptions.TactusBundleCreate.ENV_FILE]
-  env_file_path = ""
-
-[submission.task_exceptions.TactusBundleBuild.ENV_FILE]
-  env_file_path = ""
