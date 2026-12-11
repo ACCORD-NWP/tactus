@@ -1304,6 +1304,9 @@ f4_common:
     LELAM: true
     NCONF: 1
     NSUPERSEDE: 1
+  NAMMCC:
+    LMCC01_MSE: ${cfg:general.upd_sst_sic}
+    LMCCECSST: ${cfg:general.upd_sst_sic}
   NAMCFU:
     LWFPAC: ${cfg:general.windfarm}
   NAMCT0:
@@ -1415,8 +1418,6 @@ f4_common_forecast:
     ZSLHDP1: 1.7
     ZSLHDP3: 0.6
   NAMDYNA:
-    LGWADV: true
-    LRDBBC: false
     LSETTLST: true
     LTWOTL: true
     NPDVAR: 2
