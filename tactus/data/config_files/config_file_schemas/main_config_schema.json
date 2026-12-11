@@ -188,9 +188,12 @@
               "description": "Selection",
               "enum": [
                 "atos_bologna_DT",
+                "atos_bologna_DT_GRIB2",
                 "lumi_DT",
                 "ATOS_DT",
                 "HRES",
+                "HRES_GRIB2",
+                "HRES_GRIB2_TEST",
                 "@HOST@_DT",
                 "DT12",
                 "i5qp",
@@ -430,10 +433,6 @@
           "description": "Activates the boundary interpolation",
           "type": "boolean"
         },
-        "do_interpolsstsic": {
-          "description": "Activates the SST & SIC boundary interpolation",
-          "type": "boolean"
-        },
         "do_marsprep": {
           "description": "Run marsprep or skip extraction",
           "type": "boolean"
@@ -586,6 +585,11 @@
           "type": "string",
           "description": "Location of host model climate files used for e927/c903"
         },
+        "dadir": {
+          "description": "Data assimilation specific work area.",
+          "type": "string",
+          "default": "@CASEDIR@/da/@ARCHIVE_TIMESTAMP@/@MEMBER_STR@"
+        },
         "wrk": {
           "type": "string",
           "description": "Location of date specific working directory",
@@ -733,6 +737,11 @@
           "type": "boolean",
           "description": "Do not compile assimilation related binaries",
           "default": false
+        },
+        "relative_rpaths": {
+          "type": "boolean",
+          "description": "Link executables with relative RPATHs (ENABLE_RELATIVE_RPATHS=ON)",
+          "default": true
         }
       }
     },
@@ -1177,7 +1186,7 @@
           "default": true
         },
         "upd_sst_sic": {
-          "description": "Switch to update SST/SIC during forecast",
+          "description": "Activates the SST & SIC boundary interpolation and update during forecast",
           "type": "boolean",
           "default": false
         },

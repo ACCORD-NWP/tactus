@@ -7,7 +7,7 @@
   famodel = "@CYCLE@-@CSC@-oper"
   keep_workdirs = true
   surfex = true
-  upd_sst_sic = true
+  upd_sst_sic = false
 
 [general.namelist]
   nrazts = "PT1H"
@@ -88,7 +88,7 @@
 
 [compile]
   ial_git_repo = "git@github.com:ACCORD-NWP/IAL"
-  ial_git_version = "5c30c3d"
+  ial_git_version = "CY50T2_T3rc.01"
 
 [include]
   archiving = "include/archiving/@HOST@.toml"
@@ -103,6 +103,7 @@
   json2tab = "include/json2tab.toml"
   macros = "include/macros.toml"
   mars = "include/mars_settings.toml"
+  nrt_aerosols = "include/nrt_aerosols.toml"
   platform = "include/platform_paths/@HOST@.toml"
   reference_checker = "include/reference_checker.toml"
   remove = "include/remove.toml"
@@ -129,7 +130,6 @@
   do_addcalculatedfields = true
   do_cleaning = true
   do_extractsqlite = true
-  do_interpolsstsic = true
   do_marsprep = true
   do_mergesqlite = true
   do_pgd = true
@@ -148,5 +148,6 @@
   bddir_sst = "@BDDIR@"
   casedir = "@SCRATCH@/@SYS_NAME@/@CASE@"
   climdir = "@CASEDIR@/climate/@DOMAIN@"
+  dadir = "@CASEDIR@/da/@DOMAIN@/@ARCHIVE_TIMESTAMP@/@MEMBER_STR@"
   logs = "@ARCHIVE_ROOT@/logs"
   prev_case = "@CASE@"

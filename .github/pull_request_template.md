@@ -23,7 +23,7 @@ Please delete options that are not relevant.
 tactus test -c tactus/data/tests/atos_bologna_CY49t2.toml -m -r
 tactus test -c tactus/data/tests/atos_bologna_CY50t2.toml -m -r
 ```
-and added the corresponding lable 'bit-reproducible' or 'non-bit-reproducible' depending on the outcome of the tests.
+and added the corresponding lable 'bit-reproducible', 'non bit-reproducible' or 'updates-references' depending on the outcome of the tests. The latter is meant to be used for namelist changes or new tests.
 
 For further information see the [development guide](https://github.com/ACCORD-NWP/tactus/blob/develop/docs/markdown_docs/development_guide.md)
 
@@ -55,9 +55,8 @@ Each PR comes with its own improvements and flaws. The reviewer should check the
 ## Checklist for assignees
 - [ ] PR is up to date with the base branch
 - [ ] the tests passing
-- [ ] author has added an entry to the changelog (and designated the change as *added*, *changed* or *fixed*)
 - [ ] the PR has been approved by all the reviewers, that accepted to review.
-- Once the PR ready to be merged, squash commits and merge the PR.
+- Once the PR is ready to be merged, squash commits and merge the PR. If a PR has any failing tests, i.e. changes norms or updates references, do not merge without agreement about next reference update.
 
 ## Tag possible reviewers
 You can @-tag people to review this PR in addition to formal review requests.

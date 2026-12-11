@@ -1,5 +1,4 @@
 [da]
-  scratch = "@CASEDIR@/da/@YYYY@/@MM@/@DD@/@HH@/@MEMBER_STR@"
   obs_provider = "LACE"
 
 [da.surface]
@@ -12,6 +11,7 @@
   bator_slot_len = "PT0H"
   bator_nbslot = 1
   nbpool = 16
+  canari_halo = false
 
 [da.upper_air]
   method = "3DVAR"
