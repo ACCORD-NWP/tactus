@@ -8,3 +8,6 @@
   forecast_range = "PT6H"
   start = "2025-02-09T00:00:00Z"
   end = "2025-02-10T00:00:00Z"
+
+[cleaning.CycleCleaning.ecf_out]
+  active = false
