@@ -1,0 +1,2 @@
+[compile]
+  arch_dir = "@COMPILE.IAL_DIR@/bundle/arch/ecmwf/hpc2020"
