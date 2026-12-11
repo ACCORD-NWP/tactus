@@ -25,6 +25,7 @@ https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
 - Activate SST/SIC for HARMONIE\_AROME cy50t2. [\#137](https://github.com/ACCORD-NWP/tactus/pull/137)(@kastelecn)
 
 ### Fixed
+- Update dynamic namelist: ND4SYS=0, remove obsolete switches.[#316](https://github.com/ACCORD-NWP/tactus/pull/316)(@kastelecn)
 - Enable proper GRIB EPS encoding for files from CY50t2. [#298](https://github.com/ACCORD-NWP/tactus/pull/298)(@uandrae)
 - Fix leading zeros in c903 inputs. [#290](https://github.com/ACCORD-NWP/tactus/pull/290)(@kastelecn)
 - Change order of remove/start in test runner to avoid race condition. [#291](https://github.com/ACCORD-NWP/tactus/pull/291)(@uandrae)
