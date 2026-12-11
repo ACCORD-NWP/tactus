@@ -138,7 +138,7 @@
           },
           "inverted_comparison": {
             "type": "boolean",
-            "description": "Inverts the comparsion. I.e. success for differences larger than the tolerance.",
+            "description": "Inverts the comparison. I.e. success for differences larger than the tolerance.",
             "default": false
           }
         }
