@@ -503,10 +503,10 @@ class TestSuite:
                     task["variables"]["ARGS"],
                 ))
         for name in ("C903Cams", "MergeCamsLbc"):
-            later = args[(name, "20220503")]
+            later = args[name, "20220503"]
             assert [family for family, _ in later][:2] == ["part_1", "part_2"]
             assert all("bd_index_offset_dict" in arg for _, arg in later)
-            assert later == args[(name, "20220504")]
+            assert later == args[name, "20220504"]
 
     @pytest.mark.parametrize("do_repeat", [False, True])
     def test_final_tasks_trigger_on_cycles(
