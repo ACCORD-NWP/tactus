@@ -159,6 +159,12 @@
           "description": "Whether to fix snow layer in marsprep",
           "default": true
         },
+        "n_snow_layers": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of IFS snow layers in the input. Sets NAMDPHY:NCSNEC in the CY50t2 c903 namelist and the number of layers fix_snow_layer writes the snow albedo on. Use 5 when the IFS input has multi-layer snow (paramId 228141 on snowLayer 1-5), otherwise 1.",
+          "default": 1
+        },
         "lam": {
           "title": "LAM related boundary settings",
           "description": "LAM related boundary settings",

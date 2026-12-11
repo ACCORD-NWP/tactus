@@ -1510,6 +1510,8 @@ f4_c903_main:
     LRFILAF: false
   NAMDIM:
     NPROMA: ${cfg:submission.nproma}
+  NAMDPHY:
+    NCSNEC: ${cfg:boundaries.n_snow_layers}
   NAMDYNA:
     LSPRT: true
   NAMFA:
@@ -1566,6 +1568,7 @@ f4_c903_main:
     LFFTW: ${cfg:submission.lfftw,"true"}
 f4_c903_domain:
   NAMAFN:
+    GFP_SDSL%INTER: 0
     GFP_ST%IANO: 0
     TFP_Q%LLGP: ${cfg:boundaries.humi_gp}
   NAMCT0:

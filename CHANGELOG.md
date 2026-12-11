@@ -21,6 +21,7 @@ https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
 - Activate SST/SIC for HARMONIE\_AROME cy50t2. [\#137](https://github.com/ACCORD-NWP/tactus/pull/137)(@kastelecn)
 
 ### Fixed
+- Read all 5 IFS snow layers in c903 for CY50t2, so the total snow mass is used instead of only the top layer. [#308](https://github.com/ACCORD-NWP/tactus/pull/308)(@kastelecn)
 - Enable proper GRIB EPS encoding for files from CY50t2. [#298](https://github.com/ACCORD-NWP/tactus/pull/298)(@uandrae)
 - Fix leading zeros in c903 inputs. [#290](https://github.com/ACCORD-NWP/tactus/pull/290)(@kastelecn)
 - Change order of remove/start in test runner to avoid race condition. [#291](https://github.com/ACCORD-NWP/tactus/pull/291)(@uandrae)
