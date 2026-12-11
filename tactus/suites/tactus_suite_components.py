@@ -795,7 +795,7 @@ class CamsAerosolsFamily(EcflowSuiteFamily):
         ecf_files,
         cycles: Cycles,
         trigger=None,
-        ecf_files_remotely=None,
+        ecf_remote_files=None,
         dry_run: bool = False,
     ):
         """Class initialization."""
@@ -804,7 +804,7 @@ class CamsAerosolsFamily(EcflowSuiteFamily):
             parent,
             ecf_files,
             trigger=trigger,
-            ecf_files_remotely=ecf_files_remotely,
+            ecf_remote_files=ecf_remote_files,
         )
         self.marsprep = EcflowSuiteTask(
             "MarsprepCams",
@@ -813,11 +813,11 @@ class CamsAerosolsFamily(EcflowSuiteFamily):
             task_settings,
             ecf_files,
             input_template=input_template,
-            ecf_files_remotely=ecf_files_remotely,
+            ecf_remote_files=ecf_remote_files,
         )
 
         lbc_family = EcflowSuiteFamily(
-            "LBCs", self, ecf_files, ecf_files_remotely=ecf_files_remotely
+            "LBCs", self, ecf_files, ecf_remote_files=ecf_remote_files
         )
         limit = add_lbc_limit(lbc_family, "cams_lbc_limit", config, dry_run)
 
@@ -831,7 +831,7 @@ class CamsAerosolsFamily(EcflowSuiteFamily):
                 lbc_batch_name(bd_index_time_dict),
                 lbc_family,
                 ecf_files,
-                ecf_files_remotely=ecf_files_remotely,
+                ecf_remote_files=ecf_remote_files,
                 limit=limit,
             )
             task = EcflowSuiteTask(
@@ -845,7 +845,7 @@ class CamsAerosolsFamily(EcflowSuiteFamily):
                     "ARGS": f"bd_index_time_dict={bd_index_time_dict};prep_step=False"
                 },
                 trigger=self.marsprep,
-                ecf_files_remotely=ecf_files_remotely,
+                ecf_remote_files=ecf_remote_files,
             )
             for bd_index in bd_index_time_dict:
                 self.c903_tasks[bd_index] = task
@@ -1219,7 +1219,7 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
                 interpolation_task,
                 *self.cams_family.c903_tasks_for(bd_index_time_dict),
             ],
-            ecf_files_remotely=self.ecf_files_remotely,
+            ecf_remote_files=self.ecf_remote_files,
         )
 
     def slaf_worker(
@@ -1967,7 +1967,7 @@ class TimeDependentFamily(EcflowSuiteFamily):
                     trigger=[
                         node for node in (trigger, prev_cams_marsprep) if node is not None
                     ],
-                    ecf_files_remotely=ecf_files_remotely,
+                    ecf_remote_files=ecf_remote_files,
                     dry_run=dry_run,
                 )
                 prev_cams_marsprep = cams_family.marsprep
