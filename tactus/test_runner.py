@@ -22,7 +22,12 @@ from .fullpos import flatten_list
 from .general_utils import ial_compile_modifs, merge_dicts, sanitize_case_name
 from .host_actions import TactusHost
 from .logs import logger
-from .reference_checker import CheckSummaryAnalysis
+from .reference_checker import (
+    CheckSummaryAnalysis,
+    ciboulai_experiment_status,
+    init_shared_ciboulai_experiment,
+    shared_ciboulai_modifs,
+)
 from .toolbox import Platform
 
 
@@ -65,6 +70,8 @@ class TestCases:
         self.refchecks = definitions.get("refchecks", {})
         self.genchecks = definitions.get("genchecks", {})
         self.test_dir = definitions.get("test_dir", self._default_test_dir())
+        # description (xpinfo.json) of the Ciboulai experiment shared by the cases
+        self.ciboulai_xpinfo_file = os.path.abspath(f"{self.test_dir}/xpinfo.json")
         self.ial = definitions.get("ial", {})
         self.gl = definitions.get("gl", {})
         ial_options = {
@@ -303,6 +310,9 @@ class TestCases:
 
             # Merge and replace macros
             modifs = merge_dicts(self.modifs, self.refchecks, True)
+            modifs = merge_dicts(
+                modifs, shared_ciboulai_modifs(self.ciboulai_xpinfo_file), True
+            )
             if self.generate_refs:
                 modifs = merge_dicts(modifs, self.genchecks, True)
             modifs = merge_dicts(modifs, self.cases[case].get("modifs", {}), True)
@@ -412,6 +422,16 @@ class TestCases:
             raise FileNotFoundError(msg) from err
 
         cases = flatten_list(self._build_levels())
+        if not self.dry:
+            # one Ciboulai experiment, created or reset here, for all the cases
+            init_shared_ciboulai_experiment(
+                [
+                    f"{self.test_dir}/{config_names['config_names'][case]}.toml"
+                    for case in cases
+                ],
+                self.ciboulai_xpinfo_file,
+                usecase=self.config_name,
+            )
         remove_cmds = []
         start_cmds = []
         for case in cases:
@@ -623,7 +643,7 @@ class TestCases:
             validtime=case_config["general.times.start"],
         )
         json_file = platform.substitute(
-            case_config.get("reference_checker.summary.json.file"),
+            case_config.get("reference_checker.summary.ciboulai.analysis_file"),
             basetime=case_config["general.times.start"],
             validtime=case_config["general.times.start"],
         )
@@ -631,6 +651,36 @@ class TestCases:
         check = case_config["reference_checker"]["check"]
 
         return check, case_name, json_file, references_folder
+
+    def log_ciboulai_experiment(self):
+        """Log the Ciboulai experiment of the cases, with its dashboard address."""
+        status = ciboulai_experiment_status(self.ciboulai_xpinfo_file)
+        if status is None:
+            return
+        # markup first, then the values: an xpid or url is never read as markup
+        if status["url"] is None:
+            logger.opt(colors=True).info(
+                "<magenta>Ciboulai experiment {}</magenta>", status["xpid"]
+            )
+            return
+        # the address is shown as a hyperlink: blue and underlined
+        logger.opt(colors=True).info(
+            "<magenta>Ciboulai experiment {}:</magenta> <blue><u>{}</u></blue>",
+            status["xpid"],
+            status["url"],
+        )
+        summary = status["summary"]
+        if isinstance(summary, dict) and "sum" in summary:
+            counts = ", ".join(
+                f"{key} {value}"
+                for key, value in summary.items()
+                if key != "sum" and value
+            )
+            logger.info(
+                "Ciboulai status: {} tasks{}",
+                summary["sum"],
+                f" ({counts})" if counts else "",
+            )
 
     def collect_summaries(self):
         """Collect summaries from the runs."""
@@ -700,6 +750,9 @@ class TestCases:
 
             if not self.verbose:
                 logger.opt(colors=True).info("<blue>Add '-v' for more info</blue>")
+
+            # at the end of the report, where it is easy to find
+            self.log_ciboulai_experiment()
 
     def execute(self, args):
         """Execute test cases.
