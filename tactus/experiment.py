@@ -321,6 +321,8 @@ def case_setup(
     case=None,
     host=None,
     expand_config=False,
+    plugin_path=None,
+    plugin_name=None,
 ):
     """Do experiment setup.
 
@@ -331,6 +333,8 @@ def case_setup(
         case (str, optional): Case identifier. Defaults to None.
         host (str, optional): host name. Defaults to None.
         expand_config (boolean, optional): Flag for expanding macros in config
+        plugin_path (str, optional): Path to plugin to register. Defaults to None.
+        plugin_name (str, optional): Name of plugin to register. Defaults to None.
 
     Returns:
         output_file (str): Output config file.
@@ -362,6 +366,14 @@ def case_setup(
                         "stream": stream,
                     }
                 }
+            }
+        )
+
+    if plugin_path is not None and plugin_name is not None:
+        logger.info("Registering plugin {} from path {}", plugin_name, plugin_path)
+        exp.config = exp.config.copy(
+            update={
+                "general": {"plugin_registry": {"plugins": {plugin_name: plugin_path}}}
             }
         )
 

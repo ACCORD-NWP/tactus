@@ -11,12 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Add experimental data assimilation chain with surface OI (CANARI, BlendSur) and upper-air 3D-Var (OopsVar), using its own binaries and static data for now. [#309](https://github.com/ACCORD-NWP/tactus/pull/309)(@bstrajnar, @pardallio)
+- Add possibility to set plugin from command line [#305](https://github.com/ACCORD-NWP/tactus/pull/305)(@trygveasp)
+- Add inverted norm checker [#213](https://github.com/ACCORD-NWP/tactus/pull/213)(@uandrae)
 - Optional near-real-time CAMS aerosols in the lateral boundaries, only for CY49t2. [#292](https://github.com/ACCORD-NWP/tactus/pull/292)(@kastelecn)
 - Support for HRES boundaries with GRIB2 encoded surface fields (`HRES_GRIB2`): soil layer fields are retrieved into the SURFEX input and `lnsp` is not the first ICMSH field, as it has no `pv`. Prepared the same for the global DT (`atos_bologna_DT_GRIB2`, placeholder expver and switch date). [#PR](https://github.com/ACCORD-NWP/tactus/pull/PR)(@kastelecn)
 - Reference checker: output results to Ciboulai server [#294](
 https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
 
 ### Changed
+- Update gl package reference and the reference checker xtool signal handling [#317](https://github.com/ACCORD-NWP/tactus/pull/317)(@uandrae)
 - Update PR instructions for the case of norm changes [\#319](https://github.com/ACCORD-NWP/tactus/pull/319)(@uandrae)
 - Update IAL reference to CY50T2\_T3rc.01. [#313](https://github.com/ACCORD-NWP/tactus/pull/313)(@uandrae)
 - Activate SST/SIC for HARMONIE\_AROME cy50t2. [\#137](https://github.com/ACCORD-NWP/tactus/pull/137)(@kastelecn)
@@ -27,10 +30,10 @@ https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
 - Change order of remove/start in test runner to avoid race condition. [#291](https://github.com/ACCORD-NWP/tactus/pull/291)(@uandrae)
 - Complete the missing configuration section schema [#295](https://github.com/ACCORD-NWP/tactus/pull/295)(@dhaumont)
 
-
 ## [1.5.0] - 2026-11-10
 
 ### Added
+- Add `compile.relative_rpaths` option (on by default) to link executables with relative RPATHs. [#302](https://github.com/ACCORD-NWP/tactus/pull/302)(@pardallio)
 - Add check on update to `CHANGELOG.md` for PRs [#283](https://github.com/ACCORD-NWP/tactus/pull/283)(@ewhelan)
 - Add configs for RHEL 9 PC. [#259](https://github.com/ACCORD-NWP/tactus/pull/259)(@ewhelan)
 - Add command line options for compilation to `tactus test`. [#261](https://github.com/ACCORD-NWP/tactus/pull/261)(@uandrae), [#286](https://github.com/ACCORD-NWP/tactus/pull/286)(@uandrae)
