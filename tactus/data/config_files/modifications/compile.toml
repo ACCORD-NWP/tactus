@@ -15,4 +15,3 @@
 
 [submission.task_exceptions.TactusBundleBuild.ENV_FILE]
   env_file_path = ""
-
