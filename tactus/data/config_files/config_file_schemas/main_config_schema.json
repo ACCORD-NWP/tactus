@@ -585,6 +585,11 @@
           "type": "string",
           "description": "Location of host model climate files used for e927/c903"
         },
+        "dadir": {
+          "description": "Data assimilation specific work area.",
+          "type": "string",
+          "default": "@CASEDIR@/da/@ARCHIVE_TIMESTAMP@/@MEMBER_STR@"
+        },
         "wrk": {
           "type": "string",
           "description": "Location of date specific working directory",

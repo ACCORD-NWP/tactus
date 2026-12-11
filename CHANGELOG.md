@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased](https://github.com/destination-earth-digital-twins/Deode-Prototype/tree/HEAD)
 
 ### Added
+- Add experimental data assimilation chain with surface OI (CANARI, BlendSur) and upper-air 3D-Var (OopsVar), using its own binaries and static data for now. [#309](https://github.com/ACCORD-NWP/tactus/pull/309)(@bstrajnar, @pardallio)
 - Add possibility to set plugin from command line [#305](https://github.com/ACCORD-NWP/tactus/pull/305)(@trygveasp)
 - Add inverted norm checker [#213](https://github.com/ACCORD-NWP/tactus/pull/213)(@uandrae)
 - Optional near-real-time CAMS aerosols in the lateral boundaries, only for CY49t2. [#292](https://github.com/ACCORD-NWP/tactus/pull/292)(@kastelecn)
