@@ -1,6 +1,6 @@
 [scheduler.ecfvars]
   ecf_files = "/nobackup/forsk/@USER@/@SYS_NAME@_ecflow/ecf_files"
-  ecf_files_remotely = "/nobackup/forsk/@USER@/@SYS_NAME@_ecflow/ecf_files"
+  ecf_remote_files = "/nobackup/forsk/@USER@/@SYS_NAME@_ecflow/ecf_files"
   ecf_home = "/nobackup/forsk/@USER@/@SYS_NAME@_ecflow/jobout"
   ecf_host = "l1"
   ecf_jobout = "/nobackup/forsk/@USER@/@SYS_NAME@_ecflow/jobout"

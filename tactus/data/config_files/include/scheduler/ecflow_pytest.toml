@@ -2,7 +2,7 @@
 [scheduler.ecfvars]
   case_prefix = ""
   ecf_files = ""
-  ecf_files_remotely = ""
+  ecf_remote_files = ""
   ecf_home = ""
   ecf_host = "bogus"
   ecf_jobout = ""

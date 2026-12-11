@@ -73,7 +73,7 @@
           "type": "string",
           "description": "Path to Ecflow operating files."
         },
-        "ecf_files_remotely": {
+        "ecf_remote_files": {
           "type": "string",
           "description": "Path to Ecflow operating files if in remote location, different to ecf_files."
         },
