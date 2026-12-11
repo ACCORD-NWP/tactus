@@ -42,3 +42,9 @@
 
 [submission.task_exceptions.Prep.ENV]
   DR_HOOK_ASSERT_MPI_INITIALIZED = 0
+
+[submission.types.parallel.ENV_FILE]
+  env_file_path = "@SUBMISSION.BINDIR@/../share/ial-bundle/arch/env.sh"
+
+[submission.types.serial.ENV_FILE]
+  env_file_path = "@SUBMISSION.BINDIR@/../share/ial-bundle/arch/env.sh"

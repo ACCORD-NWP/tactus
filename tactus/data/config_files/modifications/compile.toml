@@ -6,6 +6,3 @@
 
 [submission.task_exceptions.Forecast.binaries.MASTERODB]
   bindir = "@CASEDIR@/install/@PRECISION@/bin"
-
-[compile]
-  arch_dir = "@COMPILE.IAL_DIR@/bundle/arch/ecmwf/hpc2020"

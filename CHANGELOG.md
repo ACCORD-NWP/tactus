@@ -28,6 +28,7 @@ https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
 - Enable proper GRIB EPS encoding for files from CY50t2. [#298](https://github.com/ACCORD-NWP/tactus/pull/298)(@uandrae)
 - Fix leading zeros in c903 inputs. [#290](https://github.com/ACCORD-NWP/tactus/pull/290)(@kastelecn)
 - Change order of remove/start in test runner to avoid race condition. [#291](https://github.com/ACCORD-NWP/tactus/pull/291)(@uandrae)
+- Source the IAL bundle environment file only for CY50t2, the CY49t2 builds have none, and stop the job if the environment file is missing. Fixes [#318](https://github.com/ACCORD-NWP/tactus/issues/318) [#320](https://github.com/ACCORD-NWP/tactus/pull/320)(@pardallio)
 - Complete the missing configuration section schema [#295](https://github.com/ACCORD-NWP/tactus/pull/295)(@dhaumont)
 
 ## [1.5.0] - 2026-11-10

@@ -15,9 +15,9 @@ This will:
 3. Generate a compilation case (named from `submission.ial_version`, see callout below)
 4. Start the compilation suite (`CompilationSuiteDefinition`) because `-d` (equivalent to `--dry-run`) is not passed as an argument
 
-To run the compilation as a part of a run amend the `compile_@HOST@.toml` to your case command. E.g. on ECMWF ATOS it may look like
+To run the compilation as a part of a run add `modifications/compile.toml` to your case command. E.g. on ECMWF ATOS it may look like
 ```
-tactus case ?tactus/data/config_files/configurations/cy50t2_arome tactus/data/config_files/configurations/modifications/compile_atos_bologna.toml [...]
+tactus case ?tactus/data/config_files/configurations/cy50t2_arome tactus/data/config_files/modifications/compile.toml [...]
 ```
 
 ### What the command does
@@ -461,6 +461,6 @@ exists, the build step is skipped. The shared-install symlink bookkeeping (when 
 * All compilation-related configuration lives under the flat `[compile]` section again — the nested `[ial]` / `[ial.compile]` schema explored at one point has been reverted; update any config files or macro references using `ial.*` keys back to `compile.*`
 * `@COMPILER@` is sourced from `submission.compiler`, and `@ARCH@` from `submission.arch` — architecture/compiler selection now lives entirely under `submission.*`, separate from the `compile.*` git/build-process settings
 * `@IAL_GIT_TAG@` (macro, sourced from `compile.ial_git_version`) is the git branch/tag/commit being compiled; `@IAL_VERSION@` (sourced from `submission.ial_version`) is the installed-binaries version name used elsewhere (e.g. in submission `bindir` defaults) — these are intentionally allowed to differ, since `submission.ial_version` can be `"latest"` with no corresponding git ref; see the known issues above for where this separation isn't fully connected yet
-* Host-specific overrides (e.g. `modifications/compile_atos_bologna.toml`) can set `submission.bindir`, a task-specific `MASTERODB` bindir override, and `compile.arch_dir` for a given platform
+* `modifications/compile.toml` points `submission.bindir` and the `MASTERODB` bindir at the install directory of the case, and the compilation tasks do not source an environment file (`env_file_path = ""`), as the bundle is not built yet. The host settings (e.g. `modifications/atos_bologna.toml`) set `compile.arch_dir`
 * The `ecbundle` binary is resolved as `<python-bin-dir>/ecbundle`, i.e. it must be installed in the same environment as Tactus
 * `IAL_DIR` is always exported from `compile.ial_dir`, regardless of whether `bundle_update` is enabled, so bundle YAMLs can rely on it being set
