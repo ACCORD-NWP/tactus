@@ -557,7 +557,7 @@ class EcflowEnvironmentFromConfig(EcflowEnvironment):
         # Assign Ecfvars
         ecf_out = config.get("scheduler.ecfvars.ecf_jobout")
         ecf_files = config.get("scheduler.ecfvars.ecf_files")
-        ecf_remote_files = config.get("scheduler.ecfvars.ecf_files_remotely")
+        ecf_remote_files = config.get("scheduler.ecfvars.ecf_remote_files")
         ecf_home = config.get("scheduler.ecfvars.ecf_home")
 
         ecf_user = config.get("scheduler.ecfvars.ecf_user")

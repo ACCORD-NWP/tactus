@@ -2,7 +2,7 @@
 [scheduler.ecfvars]
   case_prefix = ""
   ecf_files = "@HOME@/@SYS_NAME@_ecflow/ecf_files"
-  ecf_files_remotely = "@HOME@/@SYS_NAME@_ecflow/ecf_files"
+  ecf_remote_files = "@HOME@/@SYS_NAME@_ecflow/ecf_files"
   ecf_home = "@HOME@/@SYS_NAME@_ecflow/jobout"
   ecf_host = "@SUBMIT_HOST@"
   ecf_jobout = "@HOME@/@SYS_NAME@_ecflow/jobout"

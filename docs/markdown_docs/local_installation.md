@@ -24,7 +24,7 @@ The ecflow server setup is defined in `tactus/data/config_files/include/schedule
 ```toml
 [scheduler.ecfvars]
   ecf_files = "/nobackup/smhid20/users/@USER@/tactus_ecflow/ecf_files"
-  ecf_files_remotely = "/nobackup/smhid20/users/@USER@/tactus_ecflow/ecf_files"
+  ecf_remote_files = "/nobackup/smhid20/users/@USER@/tactus_ecflow/ecf_files"
   ecf_home = "/nobackup/smhid20/users/@USER@/tactus_ecflow/jobout"
   ecf_host = "le1"
   ecf_jobout = "/nobackup/smhid20/users/@USER@/tactus_ecflow/jobout"
@@ -147,7 +147,7 @@ Edit the configuration file : `tactus/data/config_files/include/scheduler/ecflow
   case_prefix = ""
   ecf_tactus_home = "@TACTUS_HOME@"
   ecf_files = "@HOME@/tactus_ecflow/ecf_files"
-  ecf_files_remotely = "@HOME@/tactus_ecflow/ecf_files"
+  ecf_remote_files = "@HOME@/tactus_ecflow/ecf_files"
   ecf_home = "@HOME@/tactus_ecflow/jobout"
   ecf_host = "belenoslogin0.belenoshpc.meteo.fr"
   ecf_jobout = "@HOME@/tactus_ecflow/jobout"

@@ -43,7 +43,7 @@
 [modifs.scheduler.ecfvars]
   case_prefix = "@TAG@_@SUBTAG@"
   ecf_files = "@PERM@/tactus_ecflow/ecf_files"
-  ecf_files_remotely = "@PERM@/tactus_ecflow/ecf_files"
+  ecf_remote_files = "@PERM@/tactus_ecflow/ecf_files"
   ecf_home = "@PERM@/tactus_ecflow/jobout"
   ecf_jobout = "@PERM@/tactus_ecflow/jobout"
   ecf_out = "@PERM@/tactus_ecflow/jobout"
