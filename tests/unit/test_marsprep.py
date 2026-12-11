@@ -260,3 +260,48 @@ def test_selection_by_date_grib2(base_parsed_config, tmp_directory, selection_na
         marsprep = Marsprep(config)
         assert marsprep.snow_albedo_param == snow_albedo
         assert marsprep.exist_soil_layer == soil_layer
+
+
+@pytest.mark.parametrize(
+    ("basetime", "start_cycle_boundary"),
+    [("2025-02-09T00:00:00Z", True), ("2025-02-10T00:00:00Z", False)],
+)
+def test_start_cycle_boundary_decided_at_run_time(
+    parsed_config_and_selection, monkeypatch, basetime, start_cycle_boundary
+):
+    """Only the start cycle downloads the first step and the Prep data."""
+    _, config = parsed_config_and_selection
+    config_patch = tomlkit.parse(
+        f"""
+        [general]
+            upd_sst_sic = false
+        [general.times]
+            start = "2025-02-09T00:00:00Z"
+            basetime = "{basetime}"
+        [suite_control]
+            mode = "start"
+            split_mars_by_step = false
+        [boundaries]
+            bd_has_surfex = false
+        """
+    )
+    marsprep = Marsprep(config.copy(update=config_patch))
+
+    called = []
+    for method in (
+        "get_grid_point_surface_data",
+        "get_spectral_harmonic_data",
+        "get_grid_point_upper_air_data",
+        "get_sfx_data",
+    ):
+        monkeypatch.setattr(marsprep, method, lambda m=method: called.append(m))
+    all_steps = list(marsprep.steps)
+    marsprep.execute()
+
+    assert marsprep.start_cycle_boundary == start_cycle_boundary
+    if start_cycle_boundary:
+        assert marsprep.steps == all_steps
+        assert "get_sfx_data" in called
+    else:
+        assert marsprep.steps == all_steps[1:]
+        assert "get_sfx_data" not in called

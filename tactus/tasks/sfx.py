@@ -194,7 +194,8 @@ class Prep(PySurfexBaseTask):
             # TODO this should be externalized
             # Select the correct input file
             basetime = as_datetime(self.config["general.times.basetime"])
-            self.boundary = Boundary(self.config)
+            # Only the boundary basetime is used
+            self.boundary = Boundary(self.config, start_only_bd0=False)
             bddir_sfx = self.config["system.bddir_sfx"]
             bdfile_sfx_template: str = self.config["file_templates.bdfile_sfx.archive"]
             if not self.config.get(f"boundaries.{self.boundary.bdmodel}.bdmember"):

@@ -8,11 +8,14 @@ from datetime import datetime, timedelta
 import pytest
 
 from tactus.config_parser import ParsedConfig
+from tactus.datetime_utils import as_timedelta
 from tactus.derived_variables import set_times
 from tactus.submission import TaskSettings
 from tactus.suites.base import (
     EcflowSuite,
+    EcflowSuiteFamily,
     EcflowSuiteLimit,
+    EcflowSuiteTask,
     EcflowSuiteTrigger,
     EcflowSuiteTriggers,
     SuiteDefinition,
@@ -23,6 +26,7 @@ from tactus.suites.discover_suite import get_suite
 from tactus.suites.suite_utils import (
     Cycles,
     combine_triggers,
+    daily_repeat,
     lbc_times_generator,
     slaf_planner,
 )
@@ -74,6 +78,8 @@ class _FakeEcflowNode:
         self.defstatus = None
         self.mirror = None
         self.children = []
+        self.repeat = None
+        self.completes = []
 
     def add_family(self, name):
         child = _FakeEcflowNode(name, "family", f"{self.path}/{name}")
@@ -92,7 +98,7 @@ class _FakeEcflowNode:
         self.triggers.append(trigger_string)
 
     def add_complete(self, complete_string):
-        pass
+        self.completes.append(complete_string)
 
     def add_cron(self, cron):
         self.crons.append(cron)
@@ -108,6 +114,9 @@ class _FakeEcflowNode:
 
     def add_mirror(self, mirror_attr):
         self.mirror = mirror_attr
+
+    def add_repeat(self, repeat):
+        self.repeat = repeat
 
     def get_abs_node_path(self):
         return self.path
@@ -145,8 +154,14 @@ class _FakeMirrorAttr:
         self.args = args
 
 
+class _FakeRepeatDate:
+    def __init__(self, *args):
+        self.args = args
+
+
 class _FakeEcflowModule:
     Defs = _FakeEcflowDefs
+    RepeatDate = _FakeRepeatDate
     Defstatus = _FakeDefstatus
     Cron = _FakeCron
     MirrorAttr = _FakeMirrorAttr
@@ -333,6 +348,368 @@ class TestSuite:
         )
         def_file = f"{tmp_directory}/{suite_name}.def"
         defs.save_as_defs(def_file)
+
+    @pytest.mark.parametrize(
+        ("do_repeat", "families"),
+        [
+            (
+                False,
+                {
+                    "20220502_0000": "2022-05-02T00:00:00Z",
+                    "20220502_1200": "2022-05-02T12:00:00Z",
+                    "20220503_0000": "2022-05-03T00:00:00Z",
+                    "20220503_1200": "2022-05-03T12:00:00Z",
+                },
+            ),
+            # ecflow fills the date from the YMD repeat
+            (
+                True,
+                {
+                    "0000": "%YMD_YYYY%-%YMD_MM%-%YMD_DD%T00:00:00Z",
+                    "1200": "%YMD_YYYY%-%YMD_MM%-%YMD_DD%T12:00:00Z",
+                },
+            ),
+        ],
+    )
+    def test_cycles_family(self, default_config, tmp_path, mocker, do_repeat, families):
+        config = default_config.copy(
+            update={
+                "general": {
+                    "case": "test_cycles",
+                    "times": {
+                        "start": "2022-05-02T00:00:00Z",
+                        "end": "2022-05-03T12:00:00Z",
+                        "cycle_length": "PT12H",
+                    },
+                },
+                "scheduler": {
+                    "ecfvars": {
+                        "ecf_files": str(tmp_path / "ecf_files"),
+                        "ecf_jobout": str(tmp_path / "jobout"),
+                    }
+                },
+                "platform": {
+                    "tactus_home": f"{os.path.dirname(__file__)}/../..",
+                    "unix_group": "",
+                },
+                "suite_control": {"do_repeat": do_repeat},
+            }
+        )
+        config = config.copy(update=set_times(config))
+        spy = mocker.spy(EcflowSuiteFamily, "__init__")
+        TactusSuiteDefinition(config, dry_run=True)
+        # The families created directly under Cycles, with their BASETIME
+        basetimes = {}
+        for call in spy.call_args_list:
+            args = dict(zip(("self", "name", "parent"), call.args), **call.kwargs)
+            if getattr(args.get("parent"), "name", None) == "Cycles":
+                variables = args["variables"]
+                assert variables["VALIDTIME"] == variables["BASETIME"]
+                basetimes[args["name"]] = variables["BASETIME"]
+        assert basetimes == families
+
+    def test_boundary_args_do_not_depend_on_the_date(
+        self, default_config, tmp_path, mocker, fake_ecflow
+    ):
+        config = default_config.copy(
+            update={
+                "general": {
+                    "case": "test_cycles",
+                    "times": {
+                        "start": "2022-05-02T00:00:00Z",
+                        "end": "2022-05-04T00:00:00Z",
+                        "cycle_length": "P1D",
+                        "forecast_range": "PT30H",
+                    },
+                },
+                "scheduler": {
+                    "ecfvars": {
+                        "ecf_files": str(tmp_path / "ecf_files"),
+                        "ecf_jobout": str(tmp_path / "jobout"),
+                    }
+                },
+                "platform": {
+                    "tactus_home": f"{os.path.dirname(__file__)}/../..",
+                    "unix_group": "",
+                },
+            }
+        )
+        config = config.copy(update=set_times(config))
+        spy = mocker.spy(EcflowSuiteTask, "__init__")
+        # A (fake) ecflow node gives the tasks their path
+        assert fake_ecflow is not None
+        TactusSuiteDefinition(config, dry_run=False)
+        # The family and ARGS of the C903 tasks of each day
+        args = {}
+        for call in spy.call_args_list:
+            task = dict(zip(("self", "name"), call.args), **call.kwargs)
+            if task["name"] == "C903":
+                day = task["self"].path.split("/Cycles/")[1][:8]
+                family = task["self"].path.split("/")[-2]
+                args.setdefault(day, []).append((family, task["variables"]["ARGS"]))
+        # The LBC families are numbered
+        assert [family for family, _ in args["20220503"]] == [
+            "part_1",
+            "part_2",
+            "part_3",
+            "part_4",
+            "part_5",
+        ]
+        assert "bd_index_offset_dict" in args["20220503"][0][1]
+        assert "P1DT6H" in args["20220503"][-1][1]
+        assert args["20220503"] == args["20220504"]
+
+    def test_cams_args_do_not_depend_on_the_date(
+        self, default_config, tmp_path, mocker, fake_ecflow
+    ):
+        config = default_config.copy(
+            update={
+                "general": {
+                    "case": "test_cycles",
+                    "cycle": "CY49t2",
+                    "times": {
+                        "start": "2022-05-02T00:00:00Z",
+                        "end": "2022-05-04T00:00:00Z",
+                        "cycle_length": "P1D",
+                        "forecast_range": "PT30H",
+                    },
+                },
+                "nrt_aerosols": {"active": True, "available": True},
+                "scheduler": {
+                    "ecfvars": {
+                        "ecf_files": str(tmp_path / "ecf_files"),
+                        "ecf_jobout": str(tmp_path / "jobout"),
+                    }
+                },
+                "platform": {
+                    "tactus_home": f"{os.path.dirname(__file__)}/../..",
+                    "unix_group": "",
+                },
+            }
+        )
+        config = config.copy(update=set_times(config))
+        spy = mocker.spy(EcflowSuiteTask, "__init__")
+        assert fake_ecflow is not None
+        TactusSuiteDefinition(config, dry_run=False)
+        # The family and ARGS of the CAMS tasks of each day
+        args = {}
+        for call in spy.call_args_list:
+            task = dict(zip(("self", "name"), call.args), **call.kwargs)
+            if task["name"] in ("C903Cams", "MergeCamsLbc"):
+                day = task["self"].path.split("/Cycles/")[1][:8]
+                family = task["self"].path.split("/")[-2]
+                args.setdefault((task["name"], day), []).append((
+                    family,
+                    task["variables"]["ARGS"],
+                ))
+        for name in ("C903Cams", "MergeCamsLbc"):
+            later = args[name, "20220503"]
+            assert [family for family, _ in later][:2] == ["part_1", "part_2"]
+            assert all("bd_index_offset_dict" in arg for _, arg in later)
+            assert later == args[name, "20220504"]
+
+    @pytest.mark.parametrize("do_repeat", [False, True])
+    def test_final_tasks_trigger_on_cycles(
+        self, default_config, tmp_path, fake_ecflow, do_repeat
+    ):
+        config = default_config.copy(
+            update={
+                "general": {
+                    "case": "test_cycles",
+                    "times": {
+                        "start": "2022-05-02T00:00:00Z",
+                        "end": "2022-05-03T12:00:00Z",
+                        "cycle_length": "PT12H",
+                    },
+                },
+                "scheduler": {
+                    "ecfvars": {
+                        "ecf_files": str(tmp_path / "ecf_files"),
+                        "ecf_jobout": str(tmp_path / "jobout"),
+                    }
+                },
+                "platform": {
+                    "tactus_home": f"{os.path.dirname(__file__)}/../..",
+                    "unix_group": "",
+                },
+                "suite_control": {"do_repeat": do_repeat, "do_cleaning": True},
+                "reference_checker": {"check": True},
+            }
+        )
+        config = config.copy(update=set_times(config))
+        assert fake_ecflow is not None
+        defs = TactusSuiteDefinition(config, dry_run=False)
+        nodes = {node.name: node for node in defs.suite.ecf_node.children}
+        assert (nodes["Cycles"].repeat is not None) == do_repeat
+        # They wait for the Cycles family, not for its last cycle family, which
+        # in a repeat completes at the end of every day
+        for name in ("ReferenceCheck", "PostMortem"):
+            (trigger,) = nodes[name].triggers
+            assert "Cycles == complete" in trigger
+            assert "1200" not in trigger
+
+    @pytest.mark.parametrize("do_repeat", [False, True])
+    def test_start_cycle_decided_at_run_time(
+        self, default_config, tmp_path, fake_ecflow, do_repeat
+    ):
+        config = default_config.copy(
+            update={
+                "general": {
+                    "case": "test_cycles",
+                    "times": {
+                        "start": "2022-05-02T00:00:00Z",
+                        "end": "2022-05-03T12:00:00Z",
+                        "cycle_length": "PT12H",
+                    },
+                },
+                "scheduler": {
+                    "ecfvars": {
+                        "ecf_files": str(tmp_path / "ecf_files"),
+                        "ecf_jobout": str(tmp_path / "jobout"),
+                    }
+                },
+                "platform": {
+                    "tactus_home": f"{os.path.dirname(__file__)}/../..",
+                    "unix_group": "",
+                },
+                "suite_control": {"do_repeat": do_repeat, "mode": "start"},
+            }
+        )
+        config = config.copy(update=set_times(config))
+        assert fake_ecflow is not None
+        defs = TactusSuiteDefinition(config, dry_run=False)
+
+        def walk(node):
+            yield node
+            for child in node.children:
+                yield from walk(child)
+
+        nodes = list(walk(defs.suite.ecf_node))
+        # Prep is only defined for the start cycle
+        (prep,) = [n for n in nodes if n.name == "Prep" and n.node_type == "family"]
+        first = "0000" if do_repeat else "20220502_0000"
+        assert f"/Cycles/{first}/" in prep.path
+        # ... and in a repeat ecflow sets it to complete after the first date
+        expected = ["/test_cycles/Cycles:YMD > 20220502"] if do_repeat else []
+        assert prep.completes == expected
+
+        # The boundary tasks of the start cycle have index 0, which they skip
+        # when they run for a later date (see test_boundary_utils)
+        c903 = [n for n in nodes if n.name == "C903" and f"/Cycles/{first}/" in n.path]
+        assert c903[0].variables["ARGS"].startswith("bd_index_offset_dict={0: 'P0D', 1:")
+
+    @pytest.mark.parametrize("do_repeat", [False, True])
+    def test_repeated_first_cycle_has_cycle_cleaning(
+        self, default_config, tmp_path, fake_ecflow, do_repeat
+    ):
+        config = default_config.copy(
+            update={
+                "general": {
+                    "case": "test_cycles",
+                    "times": {
+                        "start": "2022-05-02T00:00:00Z",
+                        "end": "2022-05-03T12:00:00Z",
+                        "cycle_length": "PT12H",
+                    },
+                },
+                "scheduler": {
+                    "ecfvars": {
+                        "ecf_files": str(tmp_path / "ecf_files"),
+                        "ecf_jobout": str(tmp_path / "jobout"),
+                    }
+                },
+                "platform": {
+                    "tactus_home": f"{os.path.dirname(__file__)}/../..",
+                    "unix_group": "",
+                },
+                "suite_control": {"do_repeat": do_repeat, "do_cleaning": True},
+            }
+        )
+        config = config.copy(update=set_times(config))
+        assert fake_ecflow is not None
+        defs = TactusSuiteDefinition(config, dry_run=False)
+
+        def walk(node):
+            yield node
+            for child in node.children:
+                yield from walk(child)
+
+        (cycles,) = [n for n in defs.suite.ecf_node.children if n.name == "Cycles"]
+        cleaning = {
+            n.path.split("/Cycles/")[1].split("/")[0]: n.triggers
+            for n in walk(cycles)
+            if n.name == "CycleCleaning"
+        }
+        # In a repeat, the first cycle is the first cycle of every day, so it
+        # also cleans. Only the later cycles wait for the previous cycle.
+        if do_repeat:
+            assert sorted(cleaning) == ["0000", "1200"]
+            assert not any("PostCycle" in t for t in cleaning["0000"])
+            later = ["1200"]
+        else:
+            later = ["20220502_1200", "20220503_0000", "20220503_1200"]
+            assert sorted(cleaning) == later
+        for cycle in later:
+            assert any("PostCycle" in t for t in cleaning[cycle])
+
+    def test_repeat_day_must_start_at_midnight(self, default_config, tmp_path):
+        config = default_config.copy(
+            update={
+                "general": {
+                    "case": "test_cycles",
+                    "times": {
+                        "start": "2022-05-02T12:00:00Z",
+                        "end": "2022-05-03T12:00:00Z",
+                        "cycle_length": "PT12H",
+                    },
+                },
+                "scheduler": {
+                    "ecfvars": {
+                        "ecf_files": str(tmp_path / "ecf_files"),
+                        "ecf_jobout": str(tmp_path / "jobout"),
+                    }
+                },
+                "platform": {
+                    "tactus_home": f"{os.path.dirname(__file__)}/../..",
+                    "unix_group": "",
+                },
+                "suite_control": {"do_repeat": True},
+            }
+        )
+        config = config.copy(update=set_times(config))
+        with pytest.raises(ValueError, match="start at 00 UTC"):
+            TactusSuiteDefinition(config, dry_run=True)
+
+
+class TestDailyRepeat:
+    """Test the daily YMD repeat of the Cycles family."""
+
+    @pytest.mark.parametrize(
+        ("start", "end", "cycle_length", "times", "last_date"),
+        [
+            ("2025-02-09T00:00:00Z", "2025-02-12T18:00:00Z", "PT6H",
+             ["0000", "0600", "1200", "1800"], 20250212),
+            # the day crosses midnight
+            ("2025-02-09T21:00:00Z", "2025-02-11T18:00:00Z", "PT3H",
+             ["2100", "0000", "0300", "0600", "0900", "1200", "1500", "1800"],
+             20250210),
+            # the end is not a whole day: the last day is run completely
+            ("2025-02-09T00:00:00Z", "2025-02-11T06:00:00Z", "PT6H",
+             ["0000", "0600", "1200", "1800"], 20250211),
+            ("2025-02-09T00:00:00Z", "2025-02-11T00:00:00Z", "P1D", ["0000"], 20250211),
+        ],
+    )  # fmt: skip
+    def test_daily_repeat(self, start, end, cycle_length, times, last_date):
+        cycles = list(Cycles(start, end, cycle_length))
+        repeat, day_cycles = daily_repeat(cycles, as_timedelta(cycle_length))
+        assert [c.time for c in day_cycles] == times
+        assert repeat.start == int(start[:10].replace("-", ""))
+        assert repeat.end == last_date
+
+    def test_cycle_length_must_divide_a_day(self):
+        cycles = list(Cycles("2025-02-09T00:00:00Z", "2025-02-11T00:00:00Z", "PT7H"))
+        with pytest.raises(ValueError, match="divides a day"):
+            daily_repeat(cycles, as_timedelta("PT7H"))
 
 
 class TestCombineTriggers:

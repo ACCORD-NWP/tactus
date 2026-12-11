@@ -60,6 +60,10 @@ class MarsprepCams(Marsprep):
         self.steps = get_steplist(
             self.boundary.bd_offset, forecast_range, self.boundary.bdint
         )
+        # Index 0 is dropped at run time when the start cycle boundary is not
+        # needed (see Boundary): then the first step is skipped
+        if 0 not in self.boundary.bd_index_time_dict:
+            self.steps = self.steps[1:]
         self.init_date_str = self.boundary.bd_basetime.strftime("%Y%m%d")
         self.init_hour_str = self.boundary.bd_basetime.strftime("%H")
 

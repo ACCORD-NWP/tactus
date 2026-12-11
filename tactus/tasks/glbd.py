@@ -49,6 +49,10 @@ class GlBd(Task):
         Define run sequence.
 
         """
+        if not self.boundary.bd_index_time_dict:
+            logger.info("No boundaries to process for this cycle")
+            return
+
         # File templates, etc.
         bd_path_template = f"{self.bddir}/{self.bdfile_template}"
         logger.info("bd_path_template = {}", bd_path_template)

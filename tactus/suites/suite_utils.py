@@ -4,9 +4,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Dict, Generator, Iterator, List, Optional
 
+from isodate import duration_isoformat
+
 from ..datetime_utils import as_datetime, as_timedelta
 from ..logs import logger
-from .base import EcflowSuiteFamily, EcflowSuiteLimit
+from .base import EcflowSuiteFamily, EcflowSuiteLimit, EcflowSuiteRepeatDate
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -234,22 +236,20 @@ def interpolated_lbcs(
     return bd_index_time_dict
 
 
-def lbc_batch_name(bd_index_time_dict: Dict[int, str]) -> str:
-    """Return the family name of an LBC batch, from its first and last time.
+def lbc_offsets(bd_index_time_dict: Dict[int, str], basetime: datetime) -> Dict[int, str]:
+    """Return the boundary times as offsets to the cycle basetime.
 
     Args:
-        bd_index_time_dict (Dict[int, str]): LBC indices and times of the batch
+        bd_index_time_dict (Dict[int, str]): Boundary times by index
+        basetime (datetime): Cycle basetime
 
     Returns:
-        str: Family name, e.g. 20220502T00_00_00Zto20220502T01_00_00Z
+        Dict[int, str]: ISO 8601 durations by index
     """
-
-    def format_time(t):
-        return t.replace("+00:00", "Z").replace("-", "").replace(":", "_")
-
-    min_time = bd_index_time_dict[min(bd_index_time_dict)]
-    max_time = bd_index_time_dict[max(bd_index_time_dict)]
-    return f"{format_time(min_time)}to{format_time(max_time)}"
+    return {
+        bd_index: duration_isoformat(as_datetime(bd_time) - basetime)
+        for bd_index, bd_time in bd_index_time_dict.items()
+    }
 
 
 def add_lbc_limit(
@@ -404,3 +404,43 @@ def slaf_planner(config, lbc_time_generator, me) -> dict:
     )
 
     return doer
+
+
+def daily_repeat(cycles, cycle_length):
+    """Return a daily YMD repeat and the cycles of its first day.
+
+    The first day spans 24 hours from the first cycle, so it may cross
+    midnight. Its cycle families are repeated for every date from the first
+    to the last cycle.
+
+    Args:
+        cycles (list): Cycle objects
+        cycle_length (timedelta): Cycle length
+
+    Returns:
+        tuple: EcflowSuiteRepeatDate and the cycles of the first day
+
+    Raises:
+        ValueError: The cycle length does not divide a day
+    """
+    if cycle_length > timedelta(days=1) or timedelta(days=1) % cycle_length:
+        raise ValueError(
+            f"A daily repeat needs a cycle length that divides a day, got {cycle_length}"
+        )
+    first = as_datetime(cycles[0].basetime)
+    last = as_datetime(cycles[-1].basetime)
+    day_cycles = [
+        c for c in cycles if as_datetime(c.basetime) < first + timedelta(days=1)
+    ]
+    span = as_datetime(day_cycles[-1].basetime) - first
+
+    # Number of days after the first one, so that the last day contains `last`
+    offset = last - span - first
+    ndays = -(-offset // timedelta(days=1)) if offset > timedelta(0) else 0
+    if offset % timedelta(days=1):
+        logger.warning(
+            "Repeat runs whole days: the last day ends at {}, not at {}",
+            first + ndays * timedelta(days=1) + span,
+            last,
+        )
+    return EcflowSuiteRepeatDate(first, first + ndays * timedelta(days=1)), day_cycles
