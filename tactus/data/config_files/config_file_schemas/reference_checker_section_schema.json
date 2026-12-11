@@ -135,6 +135,11 @@
             "type": "boolean",
             "description": "For the namelist_checker tool: ignore whitespace differences",
             "default": true
+          },
+          "inverted_comparison": {
+            "type": "boolean",
+            "description": "Inverts the comparison. I.e. success for differences larger than the tolerance.",
+            "default": false
           }
         }
       }

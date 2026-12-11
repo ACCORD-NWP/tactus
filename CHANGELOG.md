@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased](https://github.com/destination-earth-digital-twins/Deode-Prototype/tree/HEAD)
 
 ### Added
+- Add inverted norm checker [#213](https://github.com/ACCORD-NWP/tactus/pull/213)(@uandrae)
 - Optional near-real-time CAMS aerosols in the lateral boundaries, only for CY49t2. [#292](https://github.com/ACCORD-NWP/tactus/pull/292)(@kastelecn)
 - Support for HRES boundaries with GRIB2 encoded surface fields (`HRES_GRIB2`): soil layer fields are retrieved into the SURFEX input and `lnsp` is not the first ICMSH field, as it has no `pv`. Prepared the same for the global DT (`atos_bologna_DT_GRIB2`, placeholder expver and switch date). [#PR](https://github.com/ACCORD-NWP/tactus/pull/PR)(@kastelecn)
 - Reference checker: output results to Ciboulai server [#294](
