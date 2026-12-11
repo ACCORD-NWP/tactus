@@ -17,7 +17,7 @@
     "Marsprep.utlog",
     "Creategrib.utfullpos",
   ]
-  summary_active = ["uttxt", "utjson"]
+  summary_active = ["uttxt", "utciboulai"]
   suppress_exception = false
 
 [reference_checker.methods.utForecastNorms]
@@ -40,13 +40,25 @@
   tolerance = "set-by-unit-test"
   tool = "xtool"
 
-[reference_checker.summary.utjson]
-  file = "@WRK@/checks/summary.json"
-  format = "json"
-
 [reference_checker.summary.uttxt]
   file = "@WRK@/checks/summary.txt"
   format = "txt"
+
+[reference_checker.summary.utciboulai]
+  file = "@WRK@/checks/summaries_stack"
+  format = "ciboulai"
+  analysis_file = "@WRK@/checks/summary.json"
+
+[reference_checker.ciboulai]
+  enabled = false
+  server = "http://ciboulai.invalid/davai/"
+  token_file = "@WRK@/ciboulai_token"
+  xpinfo_file = "@WRK@/checks/xpinfo.json"
+  counter_file = "@WRK@/checks/ciboulai_counter"
+  experiment_name = "ttr-{counter}-{machine}@{user}"
+  tries = 1
+  sleep = 0
+  timeout = 5
 
 [reference_checker.task.Creategrib.utfullpos]
   inpath = "@WRK@/forecast_results/"

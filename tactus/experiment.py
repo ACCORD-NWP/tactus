@@ -406,6 +406,7 @@ def get_git_info():
         "commit": ["git", "rev-parse", "HEAD"],
         "remote": ["git", "rev-parse", "--abbrev-ref", "@{u}"],
         "describe": ["git", "describe", "--long", "--always", "--tags", "--dirty"],
+        "log": ["git", "log", "--decorate", "--oneline", "-n", "1"],
     }
 
     git_info = {}
