@@ -15,7 +15,9 @@ from tactus.plugin import TactusPluginRegistry
 from tactus.tasks.archive import ArchiveHour, ArchiveStatic
 from tactus.tasks.base import Task
 from tactus.tasks.batch import BatchJob
+from tactus.tasks.blendsur import BlendSur
 from tactus.tasks.boundaries import MergeCamsLbc
+from tactus.tasks.canari import Canari
 from tactus.tasks.collectlogs import CollectLogs
 from tactus.tasks.creategrib import GlGrib
 from tactus.tasks.discover_task import available_tasks, get_task
@@ -30,6 +32,7 @@ from tactus.tasks.marsprep_cams import MarsprepCams
 from tactus.tasks.obs_ingestion import OdbIngestionTask
 from tactus.tasks.obsprep import ObsPrep
 from tactus.tasks.odbmerge import OdbMerge
+from tactus.tasks.oopsvar import OopsVar
 from tactus.tasks.sqlite import ExtractSQLite, MergeSQLites
 from tactus.toolbox import ArchiveError, FileManager, ProviderError
 
@@ -69,6 +72,7 @@ def task_name_and_configs(request, default_config, tmp_directory):
             climdata = "{tmp_directory}"
             soilgrid_data_path = "{tmp_directory}"
             topo_data_path = "{tmp_directory}"
+            rttov_coefdir = "{tmp_directory}"
         [task.args]
             joboutdir = "foo"
             tarname= "foo"
@@ -124,6 +128,9 @@ def _mockers_for_task_run_tests(session_mocker, tmp_path_factory):
     original_task_obsprep_obsprep_execute_method = ObsPrep.execute
     original_task_obsingestion_odbingestion_init_method = OdbIngestionTask.__init__
     original_task_odbmerge_odbmerge_execute_method = OdbMerge.execute
+    original_task_canari_canari_execute_method = Canari.execute
+    original_task_blendsur_blendsur_execute_method = BlendSur.execute
+    original_task_oopsvar_oopsvar_execute_method = OopsVar.execute
     original_task_marsprep_run_method = Marsprep.run
     original_task_marsprepcams_run_method = MarsprepCams.run
     original_task_mergecamslbc_run_method = MergeCamsLbc.run
@@ -136,13 +143,13 @@ def _mockers_for_task_run_tests(session_mocker, tmp_path_factory):
         original_batchjob_init_method(self, *args, **kwargs)
         self.wrapper = ""
 
-    def new_batchjob_run_method(self, cmd):
+    def new_batchjob_run_method(self, cmd, logfile=None):
         """Run the original method with a dummy cmd if the original cmd fails."""
         try:
-            original_batchjob_run_method(self, cmd=cmd)
+            original_batchjob_run_method(self, cmd=cmd, logfile=logfile)
         except subprocess.CalledProcessError:
             original_batchjob_run_method(
-                self, cmd="echo 'Running a dummy command' >| output"
+                self, cmd="echo 'Running a dummy command' >| output", logfile=logfile
             )
 
     def new_toolbox_filemanager_input_method(*args, **kwargs):
@@ -238,6 +245,21 @@ def _mockers_for_task_run_tests(session_mocker, tmp_path_factory):
         with contextlib.suppress(RuntimeError):
             original_task_odbmerge_odbmerge_execute_method(*args, **kwargs)
 
+    def new_task_canari_canari_execute_method(*args, **kwargs):
+        """Suppress errors from the missing first guess and ODB."""
+        with contextlib.suppress(FileNotFoundError):
+            original_task_canari_canari_execute_method(*args, **kwargs)
+
+    def new_task_blendsur_blendsur_execute_method(*args, **kwargs):
+        """Suppress errors from the missing Canari analysis."""
+        with contextlib.suppress(FileNotFoundError, ProviderError):
+            original_task_blendsur_blendsur_execute_method(*args, **kwargs)
+
+    def new_task_oopsvar_oopsvar_execute_method(*args, **kwargs):
+        """Suppress errors from the missing VarBC and ODB."""
+        with contextlib.suppress(FileNotFoundError):
+            original_task_oopsvar_oopsvar_execute_method(*args, **kwargs)
+
     def new_task_generate_wfp_tab_file_execute_method(*args, **kwargs):
         with contextlib.suppress(FileNotFoundError):
             original_task_generate_wfp_tab_file_execute_method(*args, **kwargs)
@@ -327,6 +349,18 @@ def _mockers_for_task_run_tests(session_mocker, tmp_path_factory):
     session_mocker.patch(
         "tactus.tasks.odbmerge.OdbMerge.execute",
         new=new_task_odbmerge_odbmerge_execute_method,
+    )
+    session_mocker.patch(
+        "tactus.tasks.canari.Canari.execute",
+        new=new_task_canari_canari_execute_method,
+    )
+    session_mocker.patch(
+        "tactus.tasks.blendsur.BlendSur.execute",
+        new=new_task_blendsur_blendsur_execute_method,
+    )
+    session_mocker.patch(
+        "tactus.tasks.oopsvar.OopsVar.execute",
+        new=new_task_oopsvar_oopsvar_execute_method,
     )
     session_mocker.patch(
         "tactus.tasks.obs_ingestion.OdbIngestionTask.__init__",

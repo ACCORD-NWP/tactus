@@ -7,29 +7,11 @@ CANARI (surface OI) + 3D-Var upper-air DA cycle.
 
 from typing import List
 
+from tactus.datetime_utils import as_datetime
+
 from ..submission import TaskSettings
 from .base import EcflowSuiteFamily, EcflowSuiteTask
 from .suite_utils import combine_triggers
-
-# ---------------------------------------------------------------------------
-# Default obs-type lists
-# ---------------------------------------------------------------------------
-
-_DEFAULT_OBS_SURFACE: List[str] = ["synop"]
-
-_DEFAULT_OBS_3DVAR: List[str] = [
-    "synop",
-    "gpssol",
-    "amdar",
-    "geowind",
-    "temp",
-    "seviri",
-    "amsua",
-    "amsub",
-    "iasi",
-    "ascat",
-    "radar",
-]
 
 # ---------------------------------------------------------------------------
 # OdbFamily — parallel BATOR tasks + OdbMerge
@@ -83,22 +65,28 @@ class OdbFamily(EcflowSuiteFamily):
             ecf_files_remotely=ecf_files_remotely,
         )
 
-        bator_tasks = []
+        odb_fams = []
         for obstype in obs_types:
-            task = EcflowSuiteTask(
-                f"{task_class}_{obstype}",
+            odb_family = EcflowSuiteFamily(
+                obstype,
                 self,
+                ecf_files,
+                ecf_files_remotely=ecf_files_remotely,
+            )
+            EcflowSuiteTask(
+                f"{task_class}",
+                odb_family,
                 config,
                 task_settings,
                 ecf_files,
                 input_template=input_template,
                 variables={
-                    "TACTUS_TASK": task_class,
+                    "TACTUS_TASK": "OdbIngestion",
                     "ARGS": f"obstype={obstype};da_stream={da_stream}",
                 },
                 ecf_files_remotely=ecf_files_remotely,
             )
-            bator_tasks.append(task)
+            odb_fams.append(odb_family)
 
         EcflowSuiteTask(
             "OdbMerge",
@@ -107,7 +95,7 @@ class OdbFamily(EcflowSuiteFamily):
             task_settings,
             ecf_files,
             input_template=input_template,
-            trigger=bator_tasks,
+            trigger=odb_fams,
             variables={"ARGS": f"da_stream={da_stream}"},
             ecf_files_remotely=ecf_files_remotely,
         )
@@ -380,11 +368,8 @@ class AssimilationFamily(EcflowSuiteFamily):
         # NOTE: for repeat YMD, IS_BGCYCLE would need to be a derived variable
         # (computed from the repeat counter) rather than a generation-time constant.
         bgcycle = config.get("da.bgcycle", "")
-        if bgcycle and len(bgcycle) == 10:
-            bgcycle_iso = (
-                f"{bgcycle[:4]}-{bgcycle[4:6]}-{bgcycle[6:8]}T{bgcycle[8:10]}:00:00Z"
-            )
-            is_bgcycle = 1 if cycle_basetime == bgcycle_iso else 0
+        if bgcycle and self.ecf_node is not None:
+            is_bgcycle = int(as_datetime(cycle_basetime) == as_datetime(bgcycle))
             self.ecf_node.add_variable("IS_BGCYCLE", is_bgcycle)
             self.ecf_node.add_complete("Assimilation:IS_BGCYCLE == 1")
 
