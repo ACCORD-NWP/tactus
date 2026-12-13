@@ -478,3 +478,10 @@ canari_ALARO:
   NAMGFL:
     YQ_NL%LGP: false
     YQ_NL%LSP: true
+# HARMONIE-AROME analyses the .sfx with SODA (CANARI_SX_ICS), as HARMONIE does. This needs a
+# MASTERODB built with USE_SODA. LAEICS_SX=F as CANARI_SX_ICS sets up SURFEX itself.
+canari_HARMONIE_AROME:
+  NACTEX:
+    LL_SODA: true
+    LAEICS: false
+    LAEICS_SX: false

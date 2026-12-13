@@ -274,5 +274,43 @@ def test_canari_namelists_humidity(
     assert yq_nl["LGP"] is not spectral_q
 
 
+@pytest.mark.parametrize("ext_sst", [True, False])
+def test_canari_namelists_ext_sst(default_config, tmp_path, monkeypatch, ext_sst):
+    """With the external SST CANARI replaces the SST by it (RCLISST=1)."""
+    monkeypatch.chdir(tmp_path)
+
+    canari_namelists(default_config, ext_sst=ext_sst)
+
+    block = re.search(
+        r"&nactex\b.*?^\s*/", Path("fort.4").read_text(), re.I | re.M | re.S
+    )
+    nactex = f90nml.reads(block.group(0))["NACTEX"]
+    assert nactex.get("LECSST", False) is ext_sst
+    assert nactex["RCLISST"] == (1.0 if ext_sst else 0.05)
+
+
+@pytest.mark.parametrize(("csc", "soda"), [("AROME", False), ("HARMONIE_AROME", True)])
+def test_canari_namelists_soda(default_config, tmp_path, monkeypatch, csc, soda):
+    """HARMONIE-AROME analyses the .sfx with SODA, AROME with oi_control."""
+    monkeypatch.chdir(tmp_path)
+    config = default_config.copy(update={"general": {"csc": csc}})
+
+    canari_namelists(config)
+
+    block = re.search(
+        r"&nactex\b.*?^\s*/", Path("fort.4").read_text(), re.I | re.M | re.S
+    )
+    nactex = f90nml.reads(block.group(0))["NACTEX"]
+    assert nactex.get("LL_SODA", False) is soda
+    assert nactex["LAEICS_SX"] is not soda
+    assert nactex["LAEICS"] is False
+    nam_assim = f90nml.read("EXSEG1.nam")["NAM_ASSIM"]
+    assert nam_assim.get("LASSIM", False) is soda
+    assert nam_assim["LRELCLIMSNOW"] is False
+    if soda:
+        assert nam_assim["CASSIM_SEA"] == "INPUT"
+        assert nam_assim["LEXTRAP_SEA"] is False
+
+
 if __name__ == "__main__":
     pytest.main()

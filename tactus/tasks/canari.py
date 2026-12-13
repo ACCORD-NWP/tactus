@@ -57,10 +57,12 @@ def canari_namelists(config, ext_sst=False, surfex=True):
     nlgen = NamelistGenerator(config, "canari")
     nlgen.load("canari")
     # Above canari_base, below any namelist_update from the config
+    blocks = nlgen.cndict["canari"]
+    above_base = blocks.index("canari_base") + 1
     if ext_sst:
-        nlgen.cndict["canari"].insert(1, "canari_ext_sst")
+        blocks.insert(above_base, "canari_ext_sst")
     if not surfex:
-        nlgen.cndict["canari"].insert(1, "canari_nosfx")
+        blocks.insert(above_base, "canari_nosfx")
     nml = nlgen.assemble_namelist("canari")
     if "NAMPRE" not in nml:
         nml["NAMPRE"] = {}
