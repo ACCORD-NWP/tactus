@@ -47,4 +47,5 @@
 
 [suite_control]
   do_assimilation = true
+  do_odb = true
   mode = "start"

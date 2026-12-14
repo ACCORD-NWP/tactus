@@ -22,7 +22,7 @@ Assimilation              skipped on da.bgcycle
 - `da.bgcycle` is the cold-start cycle, e.g. `"2025-02-09T00:00:00Z"`. The `Assimilation` family is skipped for it, so the forecast starts from the first guess, and `OopsVar` may run without VarBC.
 - With `da.use_analysis = false`, the forecast starts from the first guess even when the assimilation runs.
 
-The observations alone can be processed with the `ObsprocSuiteDefinition` suite, see `modifications/obsproc.toml`. It runs ObsPrep for each stream with `observations.<stream>.obs_types`, and converts them to ODB only for the streams with `da.<stream>.active = true`.
+The observations alone can be processed with the `ObsprocSuiteDefinition` suite, see `modifications/obsproc.toml`. It runs ObsPrep for each stream with `observations.<stream>.obs_types`, and converts them to ODB if `suite_control.do_odb = true`.
 
 ## Configuration
 The defaults are in `include/da.toml`, `include/observations.toml` and `config.toml`. The parameters added for the assimilation are:

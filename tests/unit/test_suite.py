@@ -860,9 +860,9 @@ class TestSuiteWithEcflowNode:
         def_file = f"{tmp_directory}/{suite_name}_fake.def"
         defs.save_as_defs(def_file)
 
-    @pytest.mark.parametrize("da_active", [False, True])
-    def test_obsproc_odb_only_with_active_da(
-        self, default_config, tmp_directory, fake_ecflow, da_active
+    @pytest.mark.parametrize("do_odb", [False, True])
+    def test_obsproc_odb_only_with_do_odb(
+        self, default_config, tmp_directory, fake_ecflow, do_odb
     ):
         assert fake_ecflow is not None
         config = default_config.copy(
@@ -875,7 +875,7 @@ class TestSuiteWithEcflowNode:
                     }
                 },
                 "platform": {"unix_group": ""},
-                "da": {"upper_air": {"active": da_active}},
+                "suite_control": {"do_odb": do_odb},
             }
         )
         config = config.copy(update=set_times(config))
@@ -887,9 +887,10 @@ class TestSuiteWithEcflowNode:
             for family in defs.suite.ecf_node.children
             if family.node_type == "family"
         }
-        # ObsPrep runs for both streams, ODB only for the active DA stream
-        assert families["Surface"] == ["ObsPrep"]
-        assert families["Upper_air"] == (["ObsPrep", "Odb"] if da_active else ["ObsPrep"])
+        # ObsPrep runs for both streams, the ODB conversion only with do_odb
+        expected = ["ObsPrep", "Odb"] if do_odb else ["ObsPrep"]
+        assert families["Surface"] == expected
+        assert families["Upper_air"] == expected
 
     def test_mirror_globaldt_and_offline(
         self, default_config, tmp_directory, fake_ecflow

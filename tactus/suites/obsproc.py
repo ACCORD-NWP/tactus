@@ -48,8 +48,8 @@ class ObsprocSuiteDefinition(SuiteDefinition):
         )
 
         obs_trigger = []
-        # ObsPrep for every stream with observations, the ODB conversion only
-        # for the active DA streams
+        # ObsPrep for every stream with observations, then the ODB conversion
+        # if do_odb is set
         for da_stream in ("surface", "upper_air"):
             obs_types = config.get(f"observations.{da_stream}.obs_types")
             if obs_types:
@@ -63,7 +63,7 @@ class ObsprocSuiteDefinition(SuiteDefinition):
                     da_stream=da_stream,
                     obs_types=obs_types,
                     ecf_files_remotely=self.ecf_files_remotely,
-                    odb=config.get(f"da.{da_stream}.active", False),
+                    odb=config.get("suite_control.do_odb", False),
                 )
                 obs_trigger.append(obs_family)
 
