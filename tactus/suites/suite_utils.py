@@ -138,9 +138,6 @@ def lbc_times_generator(
     basetime: datetime,
     endtime: datetime,
     step: timedelta,
-    mode: str = "start",
-    is_first_cycle: bool = True,
-    require_lbc0: bool = False,
     lbc_per_task: int = 1,
 ) -> Generator[Dict[int, str], None, None]:
     """Generate lbc times.
@@ -151,9 +148,6 @@ def lbc_times_generator(
         basetime: The base time.
         endtime: The end time.
         step: The step size.
-        mode: The mode of tactus.
-        is_first_cycle: Whether this is the first cycle.
-        require_lbc0: Needs lbc at t=0
         lbc_per_task: Number of LBC assigned to each task. Default 1.
 
     Returns:
@@ -163,12 +157,6 @@ def lbc_times_generator(
             datetime: The time period for which the next LBC will be computed.
     """
     index = 0
-    if (
-        mode == "restart" or (mode == "start" and not is_first_cycle)
-    ) and not require_lbc0:
-        basetime += step
-        index = 1
-
     while basetime <= endtime:
         batch: Dict[int, datetime] = {}
 
@@ -196,14 +184,10 @@ def cycle_lbc_batches(config, cycles: Cycles) -> Generator[Dict[int, str], None,
         Generator[Dict[int, str], None, None]: The batches, see lbc_times_generator
     """
     basetime = as_datetime(cycles.current_cycle.basetime)
-    require_lbc0 = config["general.upd_sst_sic"] or config["da.surface.active"]
     return lbc_times_generator(
         basetime,
         basetime + as_timedelta(config["general.times.forecast_range"]),
         as_timedelta(config["boundaries.bdint"]),
-        mode=config["suite_control.mode"],
-        is_first_cycle=cycles.current_index == 0,
-        require_lbc0=require_lbc0,
         lbc_per_task=int(config["boundaries.lbc_per_task"]),
     )
 
