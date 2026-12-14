@@ -9,6 +9,7 @@ import yaml
 
 from ..config_parser import ConfigPaths
 from ..datetime_utils import as_datetime, split_date, td2min
+from ..initial_conditions import InitialConditions
 from ..logs import logger
 from ..namelist import NamelistGenerator
 from ..obs_utils import Observations, odb_io_env
@@ -79,12 +80,13 @@ class OopsVar(Task):
             input_data = json.load(f)
         self.fmanager.input_data_iterator(input_data)
 
-        # --- background: the blended surface analysis ---
-        background = os.path.join(
-            self.da_dir, "surface", "blendsur", "ICMSHANAL+0000_updated_surface"
+        # --- background ---
+        bg_atm, _, _ = InitialConditions(self.config).find_initial_files(
+            "Oopsvar", fail=True, types="atm"
         )
+
         # OOVAR writes the analysis into a copy of the background
-        self.fmanager.input(background, "ICMSHOOPS+0000", provider_id="copy")
+        self.fmanager.input(bg_atm, "ICMSHOOPS+0000", provider_id="copy")
         for link in [
             "ICMSHMINIIMIN",
             "ICMSHMINIINIT",
