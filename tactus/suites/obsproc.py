@@ -4,7 +4,7 @@ from pathlib import Path
 
 from tactus.os_utils import tactusmakedirs
 from tactus.suites.base import EcflowSuiteTask, SuiteDefinition
-from tactus.suites.da_components import ObservationFamily
+from tactus.suites.obs_components import ObservationFamily
 
 
 class ObsprocSuiteDefinition(SuiteDefinition):
@@ -58,6 +58,7 @@ class ObsprocSuiteDefinition(SuiteDefinition):
                     self.ecf_files,
                     trigger=prep_run,
                     da_stream=da_stream,
+                    obs_types=config.get(f"da.{da_stream}.obs_types"),
                     ecf_files_remotely=self.ecf_files_remotely,
                 )
                 obs_trigger.append(obs_family)
