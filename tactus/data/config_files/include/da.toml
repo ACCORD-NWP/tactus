@@ -1,6 +1,6 @@
 [da.surface]
   method = "CANARI"
-  active = true
+  active = false
   odbconverter = "Obsconvert"
   obs_types = ["synop"]
   bator_window_len = "PT3H"

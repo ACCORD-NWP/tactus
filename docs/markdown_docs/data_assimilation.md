@@ -25,12 +25,12 @@ Assimilation              skipped on da.bgcycle
 The observations alone can be processed with the `ObsprocSuiteDefinition` suite, see `modifications/obsproc.toml`.
 
 ## Configuration
-The defaults are in `include/da.toml` and `config.toml`. The parameters added for the assimilation are:
+The defaults are in `include/da.toml`, `include/observations.toml` and `config.toml`. The parameters added for the assimilation are:
 
 | Parameter | Default | Description |
 |---|---|---|
 | `suite_control.do_assimilation` | `false` | Adds the `Assimilation` family to each cycle |
-| `da.surface.active`, `da.upper_air.active` | `true`, `false` | Run the surface OI (Canari, BlendSur) and the 3D-Var (OopsVar) |
+| `da.surface.active`, `da.upper_air.active` | `false`, `false` | Run the surface OI (Canari, BlendSur) and the 3D-Var (OopsVar) |
 | `da.bgcycle` | | Cold-start cycle, e.g. `"2025-02-09T00:00:00Z"`: the `Assimilation` family is skipped, and OopsVar may run without VarBC |
 | `da.use_analysis` | `true` | The forecast starts from the analysis of the cycle; with `false`, from the first guess |
 | `da.surface.canari_halo` | `false` | Lets BATOR also select observations outside the domain for CANARI (`LVAR=.F.`). Keep `false`: CANARI aborts on them (`IWRONG1 NE 0` in `MKGLOBSTAB_MODEL`) |
@@ -47,8 +47,9 @@ The observations are set by the provider:
 
 | Parameter | Description |
 |---|---|
-| `da.obs_provider` | `LACE`, `UWC`, `RMI`, `MF` or `MARS` |
-| `da.providers.<provider>.obstypes.<obs type>` | File names (`candidates`) and `format` of each observation type |
+| `observations.provider` | `LACE`, `UWC`, `RMI`, `MF` or `MARS` |
+| `observations.obs_types` | Observation types of the obsproc suite, default `["synop"]` |
+| `observations.providers.<provider>.obstypes.<obs type>` | File names (`candidates`) and `format` of each observation type |
 
 Each chain, `da.surface` and `da.upper_air`, has its own observation settings:
 

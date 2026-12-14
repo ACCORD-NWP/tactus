@@ -1,6 +1,7 @@
 [observations]
   # Active observation provider, defined under observations.providers
   provider = "LACE"
+  obs_types = ["synop"]
 
 [observations.providers.LACE]
   obs_step = "PT1H"

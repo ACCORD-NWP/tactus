@@ -271,12 +271,16 @@ class TestSuite:
                     },
                 },
             },
-            # Data assimilation: surface OI chain only (da.upper_air.active defaults False).
-            {"suite_control": {"do_assimilation": True}},
+            # Data assimilation: surface OI chain only.
+            {
+                "suite_control": {"do_assimilation": True},
+                "da": {"surface": {"active": True}},
+            },
             # Data assimilation: surface OI chain + 3D-Var upper-air chain.
             {
                 "suite_control": {"do_assimilation": True},
                 "da": {
+                    "surface": {"active": True},
                     "upper_air": {"active": True},
                 },
             },
@@ -284,7 +288,6 @@ class TestSuite:
             {
                 "suite_control": {"do_assimilation": True},
                 "da": {
-                    "surface": {"active": True},
                     "upper_air": {"active": True},
                 },
             },

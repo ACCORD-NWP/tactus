@@ -219,7 +219,7 @@ class AssimilationFamily(EcflowSuiteFamily):
         # Surface OI chain
         surface_family = None
         variational_trigger = None
-        if config.get("da.surface.active", True):
+        if config.get("da.surface.active", False):
             surface_family = SurfaceAnalysisFamily(
                 self,
                 config,
