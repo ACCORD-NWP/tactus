@@ -445,8 +445,6 @@ empty:
   NAM_PARAM_MFSHALLN: {}
   NAM_TURBN: {}
   NAPHLC: {}
-<<<<<<< HEAD
-=======
   NAMPAR0:
     NOUTPUT: 1
     NPROC: ${cfg:submission.task_exceptions.Canari.NPROC,16}
@@ -487,4 +485,3 @@ canari_HARMONIE_AROME:
     LL_SODA: true
     LAEICS: false
     LAEICS_SX: false
->>>>>>> adjust_csc_oi_cycling

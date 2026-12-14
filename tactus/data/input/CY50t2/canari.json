@@ -7,15 +7,12 @@
       "@PGD_MODEL@": "@PGD_ARCHIVE@"
     }
   },
-<<<<<<< HEAD
-=======
   "climate_sfx": {
     "path": "@CLIMDIR@",
     "files": {
       "Const.Clim.sfx": "Const.Clim@MM@15.sfx"
     }
   },
->>>>>>> adjust_csc_oi_cycling
   "canari_const": {
     "path": "@DA_CONST_DIR@",
     "files": {

@@ -85,8 +85,6 @@ forecast_HARMONIE_AROME:
 canari:
   - ${forecast}
   - sfx_canari_oi
-<<<<<<< HEAD
-=======
   - ${canari_@CSC@}
 
 canari_ALARO:
@@ -95,4 +93,3 @@ canari_AROME:
 
 canari_HARMONIE_AROME:
   - sfx_canari_soda
->>>>>>> adjust_csc_oi_cycling
