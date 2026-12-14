@@ -21,6 +21,7 @@
     {ecf_host_resolved = "scheduler.ecfvars.ecf_host_resolved"},
     {ecf_port_resolved = "scheduler.ecfvars.ecf_port_resolved"},
     {domain = "domain.name"},
+    {obs_provider = "observations.provider"},
     {xdx = "domain.xdx"},
     {precision = "submission.precision"},
     {duration_archive = "file_templates.duration.archive"},
