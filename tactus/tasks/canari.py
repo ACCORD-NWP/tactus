@@ -82,6 +82,7 @@ class Canari(Task):
         self.basetime = as_datetime(config["general.times.basetime"])
         self.da_dir = self.platform.get_system_value("dadir")
         self.obs = Observations(config)
+        self.surfex = config["general.surfex"]
         self.masterodb = self.get_binary("MASTERODB")
         logger.debug("Constructed Canari task")
 
@@ -107,8 +108,9 @@ class Canari(Task):
         self.fmanager.input_data_iterator(input_data)
 
         # --- first guess ---
+        types = ["atm", "surfex"] if self.surfex else ["atm"]
         fg_atm, fg_sfx, _ = InitialConditions(self.config).find_initial_files(
-            "Canari", fail=True
+            "Canari", fail=True, types=types
         )
         for link in [
             "ICMSHCYCLINIT",
@@ -118,13 +120,15 @@ class Canari(Task):
             "ICMSHANALINIT",
         ]:
             self.fmanager.input(fg_atm, link)
-        self.fmanager.input(fg_sfx, "ICMSHCYCLINIT.sfx")
-        self.fmanager.input(fg_sfx, "ICMSHANALINIT.sfx", provider_id="copy")
+
         # The analysis is written into copies of the first guess. MASTERODB then
         # only rewrites the fields it analyses, so the hydrometeors, TKE and the
         # non-hydrostatic fields of the guess survive in ICMSHANAL+0000.
         self.fmanager.input(fg_atm, "ICMSHANAL+0000", provider_id="copy")
-        self.fmanager.input(fg_sfx, "ICMSHANAL+0000.sfx", provider_id="copy")
+        if self.surfex:
+            self.fmanager.input(fg_sfx, "ICMSHCYCLINIT.sfx")
+            self.fmanager.input(fg_sfx, "ICMSHANALINIT.sfx", provider_id="copy")
+            self.fmanager.input(fg_sfx, "ICMSHANAL+0000.sfx", provider_id="copy")
 
         # --- merged ECMA and its subbases (CANARI updates them) ---
         if not os.path.isdir(odb_dir):
@@ -178,7 +182,11 @@ class Canari(Task):
         # --- archive output ---
         out_dir = os.path.join(self.da_dir, self.obs.family, "canari")
         tactusmakedirs(out_dir)
-        for fname in [output_file, f"{output_file}.sfx"]:
-            self.fmanager.output(fname, os.path.join(out_dir, fname), provider_id="copy")
+        logs = ["fort.4", "NODE.001_01"]
+        self.fmanager.output(output_file, os.path.join(out_dir, fname), provider_id="copy")
+        if self.surfex:
+            self.fmanager.output(f"{output_file}.sfx", os.path.join(out_dir, fname), provider_id="copy")
+            logs.append("EXSEG1.nam")
         logger.info("Canari: analysis archived to {}", out_dir)
-        self.archive_logs(["fort.4", "EXSEG1.nam", "NODE.001_01"])
+
+        self.archive_logs(logs)

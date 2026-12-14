@@ -39,7 +39,9 @@ class InitialConditions(object):
             "Pertana": self.pertana,
             "Pertsurf": self.pertsurf,
             "Canari": self.canari,
+            "Oopsvar": self.analysis,
         }
+
 
     def success(self, task, types):
         """Report of success."""
@@ -161,11 +163,12 @@ class InitialConditions(object):
         else:
             logger.warning("No analysis found, using the first guess {}", self.source)
 
-        sfx_analysis = f"{da_dir}/surface/canari/ICMSHANAL+0000.sfx"
-        if os.path.isfile(sfx_analysis):
+        if self.surfex:
+         sfx_analysis = f"{da_dir}/surface/canari/ICMSHANAL+0000.sfx"
+         if os.path.isfile(sfx_analysis):
             logger.info("Using surface analysis {}", sfx_analysis)
             self.source_sfx = sfx_analysis
-        else:
+         else:
             logger.warning(
                 "No surface analysis found, using the first guess {}", self.source_sfx
             )
@@ -205,6 +208,7 @@ class InitialConditions(object):
         # General initial conditions
         self.very_first_guess()
 
+        logger.info("Find initial conditions for: {}", task)
         # Task specific initial conditions
         try:
             self.function_map[task]()
