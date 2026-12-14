@@ -490,7 +490,7 @@ class TestLbcTimesGenerator:
                 step=timedelta(hours=3),
                 mode="restart",
                 is_first_cycle=True,
-                upd_sst_sic=True,
+                require_lbc0=True,
             )
         )
         assert result == [
