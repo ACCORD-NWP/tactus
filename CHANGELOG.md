@@ -26,10 +26,11 @@ https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
 - Activate SST/SIC for HARMONIE\_AROME cy50t2. [\#137](https://github.com/ACCORD-NWP/tactus/pull/137)(@kastelecn)
 
 ### Changed
+- Always produce LBC for t=0 [#330](https://github.com/ACCORD-NWP/tactus/pull/330)(@uandrae)
 - Restructure csc config settings per cycle. [#229](https://github.com/ACCORD-NWP/tactus/issues/229)(@uandrae)
 
 ### Fixed
-- Fix lbc0 treatment for the `da.surface.active = true` case [#330](https://github.com/ACCORD-NWP/tactus/pull/330)(@uandrae)
+- Remove references to test binaries [#329](https://github.com/ACCORD-NWP/tactus/pull/329)(@uandrae)
 - Enable proper GRIB EPS encoding for files from CY50t2. [#298](https://github.com/ACCORD-NWP/tactus/pull/298)(@uandrae)
 - Fix leading zeros in c903 inputs. [#290](https://github.com/ACCORD-NWP/tactus/pull/290)(@kastelecn)
 - Change order of remove/start in test runner to avoid race condition. [#291](https://github.com/ACCORD-NWP/tactus/pull/291)(@uandrae)
