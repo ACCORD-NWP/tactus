@@ -118,6 +118,7 @@ class ObservationFamily(EcflowSuiteFamily):
         name=None,
         trigger=None,
         ecf_files_remotely=None,
+        odb=True,
     ):
         """Construct ObservationFamily..
 
@@ -132,6 +133,7 @@ class ObservationFamily(EcflowSuiteFamily):
             name (str): Family name if different than da_stream.
             trigger: Optional trigger for the whole Surface family.
             ecf_files_remotely: Remote ecf script path prefix.
+            odb (bool): If true, convert the observations to ODB after ObsPrep.
         """
         super().__init__(
             name if name is not None else da_stream.capitalize(),
@@ -140,8 +142,6 @@ class ObservationFamily(EcflowSuiteFamily):
             trigger=trigger,
             ecf_files_remotely=ecf_files_remotely,
         )
-
-        odb_task = config.get(f"da.{da_stream}.odbconverter")
 
         obsprep = EcflowSuiteTask(
             "ObsPrep",
@@ -154,16 +154,17 @@ class ObservationFamily(EcflowSuiteFamily):
             ecf_files_remotely=ecf_files_remotely,
         )
 
-        OdbFamily(
-            self,
-            config,
-            task_settings,
-            input_template,
-            ecf_files,
-            obs_types=obs_types,
-            task_class=odb_task,
-            da_stream=da_stream,
-            family_name="Odb",
-            trigger=obsprep,
-            ecf_files_remotely=ecf_files_remotely,
-        )
+        if odb:
+            OdbFamily(
+                self,
+                config,
+                task_settings,
+                input_template,
+                ecf_files,
+                obs_types=obs_types,
+                task_class=config.get(f"da.{da_stream}.odbconverter"),
+                da_stream=da_stream,
+                family_name="Odb",
+                trigger=obsprep,
+                ecf_files_remotely=ecf_files_remotely,
+            )
