@@ -18,7 +18,7 @@ class Observations:
         logger.info("da_stream:{}", self.family)
         da_config = f"da.{self.family}"
 
-        self.obs_types = config.get(f"{da_config}.obs_types")
+        self.obs_types = config.get(f"observations.{self.family}.obs_types")
 
         # Providers
         self.obs_provider = config.get("observations.provider", "None.")

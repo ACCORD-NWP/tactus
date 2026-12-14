@@ -62,7 +62,7 @@ class SurfaceAnalysisFamily(EcflowSuiteFamily):
             input_template,
             ecf_files,
             da_stream="surface",
-            obs_types=config.get("da.surface.obs_types"),
+            obs_types=config.get("observations.surface.obs_types"),
             name="Observations",
             ecf_files_remotely=ecf_files_remotely,
         )
@@ -143,7 +143,7 @@ class VariationalFamily(EcflowSuiteFamily):
             input_template,
             ecf_files,
             da_stream="upper_air",
-            obs_types=config.get("da.upper_air.obs_types"),
+            obs_types=config.get("observations.upper_air.obs_types"),
             name="Observations",
             ecf_files_remotely=ecf_files_remotely,
         )

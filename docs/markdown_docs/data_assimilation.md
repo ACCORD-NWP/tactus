@@ -48,7 +48,8 @@ The observations are set by the provider:
 | Parameter | Description |
 |---|---|
 | `observations.provider` | `LACE`, `UWC`, `RMI`, `MF` or `MARS` |
-| `observations.obs_types` | Observation types of the obsproc suite, default `["synop"]` |
+| `observations.surface.obs_types` | Observation types of the surface stream, one ObsIngestion task each, default `["synop"]` |
+| `observations.upper_air.obs_types` | Observation types of the upper-air stream, default `["temp"]`, all upper-air types in `modifications/da_oi_3dvar_test.toml` |
 | `observations.providers.<provider>.obstypes.<obs type>` | File names (`candidates`) and `format` of each observation type |
 
 Each chain, `da.surface` and `da.upper_air`, has its own observation settings:
@@ -56,7 +57,6 @@ Each chain, `da.surface` and `da.upper_air`, has its own observation settings:
 | Parameter | Default (surface, upper air) | Description |
 |---|---|---|
 | `odbconverter` | `"Obsconvert"` | Binary used by ObsIngestion to convert the observations to ODB: `Obsconvert` or `Bator` (`<name>.x`) |
-| `obs_types` | `["synop"]`, all upper-air types | Observation types of the chain, one ObsIngestion task each |
 | `bator_window_len` | `"PT3H"` | Length of the observation window |
 | `bator_window_shift` | `"-PT90M"` | Start of the window relative to the basetime: the window is `[basetime + shift, basetime + shift + len]`, used by ObsPrep to select the files and by OdbMerge (`ficdate`) |
 | `bator_slot_len` | `"PT0H"` | Length of the time slots in the window (`BATOR_SLOT_LEN`), `PT0H` for a single slot |
@@ -69,8 +69,8 @@ The ODB I/O can also be set with `da.odb_io_method` (default `4`), `da.odb_io_fi
 `modifications/da_oi_3dvar_test.toml` runs a cold start and one cycle with surface OI and 3D-Var:
 
 ```bash
-tactus case ?tactus/data/config_files/configurations/cy50t2_arome \
-            ?tactus/data/config_files/modifications/da_oi_3dvar_test.toml \
+tactus case ?tactus/data/config_files/configurations/CY50t2/arome \
+            tactus/data/config_files/modifications/da_oi_3dvar_test.toml \
             --case-name da_test --start-suite
 ```
 

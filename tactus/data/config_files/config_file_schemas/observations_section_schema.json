@@ -22,13 +22,37 @@
       "default": "PT0H",
       "format": "duration"
     },
-    "obs_types": {
-      "description": "List of observations to be fed.",
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "default": ["synop"]
+    "surface": {
+      "type": "object",
+      "properties": {
+        "obs_types": {
+          "description": "Observation types of the surface stream, one ObsIngestion task each.",
+          "type": "array",
+          "default": [
+            "synop"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "upper_air": {
+      "type": "object",
+      "properties": {
+        "obs_types": {
+          "description": "Observation types of the upper-air stream, one ObsIngestion task each.",
+          "type": "array",
+          "default": [
+            "temp"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
+      }
     },
     "providers": {
       "type": "object",
