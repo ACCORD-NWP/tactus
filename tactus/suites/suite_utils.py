@@ -140,7 +140,7 @@ def lbc_times_generator(
     step: timedelta,
     mode: str = "start",
     is_first_cycle: bool = True,
-    upd_sst_sic: bool = False,
+    require_lbc0: bool = False,
     lbc_per_task: int = 1,
 ) -> Generator[Dict[int, str], None, None]:
     """Generate lbc times.
@@ -153,7 +153,7 @@ def lbc_times_generator(
         step: The step size.
         mode: The mode of tactus.
         is_first_cycle: Whether this is the first cycle.
-        upd_sst_sic: Whether to update SST/SIC.
+        require_lbc0: Needs lbc at t=0
         lbc_per_task: Number of LBC assigned to each task. Default 1.
 
     Returns:
@@ -165,7 +165,7 @@ def lbc_times_generator(
     index = 0
     if (
         mode == "restart" or (mode == "start" and not is_first_cycle)
-    ) and not upd_sst_sic:
+    ) and not require_lbc0:
         basetime += step
         index = 1
 
@@ -196,13 +196,14 @@ def cycle_lbc_batches(config, cycles: Cycles) -> Generator[Dict[int, str], None,
         Generator[Dict[int, str], None, None]: The batches, see lbc_times_generator
     """
     basetime = as_datetime(cycles.current_cycle.basetime)
+    require_lbc0 = config["general.upd_sst_sic"] or config["da.surface.active"]
     return lbc_times_generator(
         basetime,
         basetime + as_timedelta(config["general.times.forecast_range"]),
         as_timedelta(config["boundaries.bdint"]),
         mode=config["suite_control.mode"],
         is_first_cycle=cycles.current_index == 0,
-        upd_sst_sic=config["general.upd_sst_sic"],
+        require_lbc0=require_lbc0,
         lbc_per_task=int(config["boundaries.lbc_per_task"]),
     )
 
