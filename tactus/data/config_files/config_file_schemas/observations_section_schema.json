@@ -25,6 +25,15 @@
     "surface": {
       "type": "object",
       "properties": {
+        "odbconverter": {
+          "description": "Binary used by ObsIngestion to convert the observations to ODB: Obsconvert or Bator.",
+          "type": "string",
+          "default": "Obsconvert",
+          "enum": [
+            "Obsconvert",
+            "Bator"
+          ]
+        },
         "obs_types": {
           "description": "Observation types of the surface stream, one ObsIngestion task each.",
           "type": "array",
@@ -41,6 +50,15 @@
     "upper_air": {
       "type": "object",
       "properties": {
+        "odbconverter": {
+          "description": "Binary used by ObsIngestion to convert the observations to ODB: Obsconvert or Bator.",
+          "type": "string",
+          "default": "Obsconvert",
+          "enum": [
+            "Obsconvert",
+            "Bator"
+          ]
+        },
         "obs_types": {
           "description": "Observation types of the upper-air stream, one ObsIngestion task each.",
           "type": "array",

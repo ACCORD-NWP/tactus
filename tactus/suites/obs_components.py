@@ -162,7 +162,7 @@ class ObservationFamily(EcflowSuiteFamily):
                 input_template,
                 ecf_files,
                 obs_types=obs_types,
-                task_class=config.get(f"da.{da_stream}.odbconverter"),
+                task_class=config.get(f"observations.{da_stream}.odbconverter"),
                 da_stream=da_stream,
                 family_name="Odb",
                 trigger=obsprep,

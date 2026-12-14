@@ -1,7 +1,6 @@
 [da.surface]
   method = "CANARI"
   active = false
-  odbconverter = "Obsconvert"
   bator_window_len = "PT3H"
   bator_window_shift = "-PT90M"
   bator_slot_len = "PT0H"
@@ -12,7 +11,6 @@
 [da.upper_air]
   method = "3DVAR"
   active = false
-  odbconverter = "Obsconvert"
   bator_window_len = "PT3H"
   bator_window_shift = "-PT90M"
   bator_slot_len = "PT0H"

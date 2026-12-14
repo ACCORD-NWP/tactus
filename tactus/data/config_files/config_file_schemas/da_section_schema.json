@@ -22,11 +22,6 @@
           "type": "boolean",
           "default": false
         },
-        "odbconverter": {
-          "description": "Binary used by ObsIngestion to convert the observations to ODB: Obsconvert or Bator.",
-          "type": "string",
-          "default": "Odbconverter"
-        },
         "method": {
           "description": "Surface assimilation method.",
           "type": "string",
@@ -82,11 +77,6 @@
           "description": "If true, the upper-air 3D-Var chain (UpperAir family with OopsVar) is added after the surface OI chain. Set to false to run surface DA only (CANARI chain without 3D-Var), which is useful for refining the surface analysis independently or for surface-only experiments.",
           "type": "boolean",
           "default": false
-        },
-        "odbconverter": {
-          "description": "Binary used by ObsIngestion to convert the observations to ODB: Obsconvert or Bator.",
-          "type": "string",
-          "default": "Odbconverter"
         },
         "method": {
           "description": "Upper air assimilation method.",

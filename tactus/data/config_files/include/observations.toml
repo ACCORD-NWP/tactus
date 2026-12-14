@@ -3,9 +3,11 @@
   provider = "LACE"
 
 [observations.surface]
+  odbconverter = "Obsconvert"
   obs_types = ["synop"]
 
 [observations.upper_air]
+  odbconverter = "Obsconvert"
   obs_types = ["temp"]
 
 [observations.providers.LACE]

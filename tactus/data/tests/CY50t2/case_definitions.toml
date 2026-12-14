@@ -31,13 +31,12 @@
 
 [cases.cy50t2_obsprocess_obsconvert.modifs.suite_control]
   suite_definition = "ObsprocSuiteDefinition"
+  do_odb = true
 
-[cases.cy50t2_obsprocess_obsconvert.modifs.da.surface]
-  active = true
+[cases.cy50t2_obsprocess_obsconvert.modifs.observations.surface]
   odbconverter = "Obsconvert"
 
-[cases.cy50t2_obsprocess_obsconvert.modifs.da.upper_air]
-  active = true
+[cases.cy50t2_obsprocess_obsconvert.modifs.observations.upper_air]
   odbconverter = "Obsconvert"
 
 [cases.cy50t2_obsprocess_obsconvert.modifs.submission.task_exceptions.Forecast]
@@ -58,16 +57,15 @@
 
 [cases.cy50t2_obsprocess_bator.modifs.suite_control]
   suite_definition = "ObsprocSuiteDefinition"
+  do_odb = true
 
 [cases.cy50t2_obsprocess_bator.modifs.submission.task_exceptions.Forecast]
   bindir = "@SUBMISSION.BINDIR@"
 
-[cases.cy50t2_obsprocess_bator.modifs.da.surface]
-  active = true
+[cases.cy50t2_obsprocess_bator.modifs.observations.surface]
   odbconverter = "Bator"
 
-[cases.cy50t2_obsprocess_bator.modifs.da.upper_air]
-  active = true
+[cases.cy50t2_obsprocess_bator.modifs.observations.upper_air]
   odbconverter = "Bator"
 
 [cases.cy50t2_alaro_climate_files]
