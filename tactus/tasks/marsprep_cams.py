@@ -54,7 +54,7 @@ class MarsprepCams(Marsprep):
         self.basetime = as_datetime(self.config["general.times.basetime"])
         forecast_range = as_timedelta(self.config["general.times.forecast_range"])
 
-        self.boundary = Boundary(config, cams=True)
+        self.boundary = Boundary(config, self.timeinfo, cams=True)
         check_data_available(self.boundary.bd_basetime, self.mars)
 
         self.steps = get_steplist(

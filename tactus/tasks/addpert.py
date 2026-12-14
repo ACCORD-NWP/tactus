@@ -20,7 +20,7 @@ class Addpert(Task):
         Task.__init__(self, config, __class__.__name__)
 
         self.basetime = as_datetime(self.config["general.times.basetime"])
-        self.boundary = Boundary(config)
+        self.boundary = Boundary(config, self.timeinfo)
         self.target = (
             f"{self.platform.get_system_value('intp_bddir')}"
             + "/"

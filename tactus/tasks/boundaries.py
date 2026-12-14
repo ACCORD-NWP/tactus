@@ -26,7 +26,7 @@ class InterpolateBoundaries(Task):
             cams (bool): Interpolate the CAMS aerosols instead of the full
                 host model state. Defaults to False.
         """
-        self.boundary = Boundary(config, cams=cams)
+        self.boundary = Boundary(config, self.timeinfo, cams=cams)
         label = "c903_cams" if cams else self.boundary.method
         name = f"{label}_{self.boundary.min_index}-{self.boundary.max_index}".upper()
         Task.__init__(self, config, name)
@@ -221,7 +221,7 @@ class MergeCamsLbc(Task):
         Args:
             config (ParsedConfig): Configuration
         """
-        self.boundary = Boundary(config)
+        self.boundary = Boundary(config, self.timeinfo)
         name = f"{__class__.__name__}_{self.boundary.min_index}-{self.boundary.max_index}"
         Task.__init__(self, config, name)
 

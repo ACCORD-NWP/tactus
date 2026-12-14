@@ -10,20 +10,21 @@ from .toolbox import Platform
 class InitialConditions(object):
     """FirstGuess."""
 
-    def __init__(self, config):
+    def __init__(self, config, timeinfo):
         """Construct FirstGuess object.
 
         Args:
             config (ParsedConfig): Configuration
+            timeinfo (TimeInformation): Time information
 
         """
         self.config = config
         self.platform = Platform(self.config)
         self.wrk = self.platform.get_value("system.wrk")
         self.intp_bddir = self.config["system.intp_bddir"]
-        self.basetime = as_datetime(self.config["general.times.basetime"])
-        self.starttime = as_datetime(self.config["general.times.start"])
-        self.cycle_length = as_timedelta(self.config["general.times.cycle_length"])
+        self.basetime = timeinfo.basetime
+        self.starttime = timeinfo.starttime
+        self.cycle_length = timeinfo.cycle_length
         self.archive = self.config["system.archive"]
         self.intp_bddir_sfx = self.config.get("system.intp_bddir_sfx", self.archive)
         self.file_templates = self.config.get_as_dict("file_templates")

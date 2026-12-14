@@ -2,7 +2,7 @@
 
 import ast
 
-from tactus.datetime_utils import as_datetime, as_timedelta, cycle_offset
+from tactus.datetime_utils import as_timedelta, cycle_offset
 from tactus.mars_utils import mars_selection
 from tactus.toolbox import Platform
 
@@ -33,7 +33,7 @@ def use_cams_aerosols(config) -> bool:
 class Boundary:
     """Boundary class."""
 
-    def __init__(self, config, cams: bool = False):
+    def __init__(self, config, timeinfo, cams: bool = False):
         """Construct object.
 
         Args:
@@ -46,8 +46,8 @@ class Boundary:
         """
         platform = Platform(config)
 
-        basetime = as_datetime(config["general.times.basetime"])
-        self.forecast_range = as_timedelta(config["general.times.forecast_range"])
+        basetime = timeinfo.basetime
+        self.forecast_range = timeinfo.forecast_range
 
         try:
             bd_index_time_dict = config["task.args.bd_index_time_dict"]

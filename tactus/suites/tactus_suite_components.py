@@ -1,6 +1,6 @@
 """Module to create the different parts of the tactus ecFlow suite."""
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, TimeInformationFromConfig
 from itertools import tee
 from typing import Generator, List, Optional, Tuple
 
@@ -531,7 +531,8 @@ class MirrorFamily(EcflowSuiteFamily):
                 remote_host, object_=SelectHost
             )
 
-            bd_basetime = Boundary(config).bd_basetime
+            timeinfo = TimeInformationFromConfig(config)
+            bd_basetime = Boundary(config, timeinfo).bd_basetime
             mirror_config["remote_path"] = platform.substitute(
                 mirror_config["remote_path"],
                 basetime=bd_basetime,

@@ -7,6 +7,7 @@ import shutil
 import socket
 
 from ..config_parser import ConfigParserDefaults
+from ..datetime_utils import TimeInformationFromConfig
 from ..logs import logger
 from ..os_utils import tactusmakedirs
 from ..reference_checker import ReferenceCheckManager
@@ -54,6 +55,7 @@ class Task(object):
         if "." in name:
             name = name.split(".")[-1]
         self.name = name
+        self.timeinfo = TimeInformationFromConfig(self.config)
         self.fmanager = FileManager(self.config)
         self.platform = self.fmanager.platform
         self.wrapper = self.config["submission.task.wrapper"]
