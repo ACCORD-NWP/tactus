@@ -42,7 +42,6 @@ class InitialConditions(object):
             "Oopsvar": self.analysis,
         }
 
-
     def success(self, task, types):
         """Report of success."""
         msg = f"Found input files for mode={self.mode}, task={task}"
@@ -164,14 +163,14 @@ class InitialConditions(object):
             logger.warning("No analysis found, using the first guess {}", self.source)
 
         if self.surfex:
-         sfx_analysis = f"{da_dir}/surface/canari/ICMSHANAL+0000.sfx"
-         if os.path.isfile(sfx_analysis):
-            logger.info("Using surface analysis {}", sfx_analysis)
-            self.source_sfx = sfx_analysis
-         else:
-            logger.warning(
-                "No surface analysis found, using the first guess {}", self.source_sfx
-            )
+            sfx_analysis = f"{da_dir}/surface/canari/ICMSHANAL+0000.sfx"
+            if os.path.isfile(sfx_analysis):
+                logger.info("Using surface analysis {}", sfx_analysis)
+                self.source_sfx = sfx_analysis
+            else:
+                logger.warning(
+                    "No surface analysis found, using the first guess {}", self.source_sfx
+                )
 
     def canari(self):
         """Find initial files for the Canari task.

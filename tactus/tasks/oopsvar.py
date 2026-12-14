@@ -81,7 +81,9 @@ class OopsVar(Task):
         self.fmanager.input_data_iterator(input_data)
 
         # --- background ---
-        bg_atm, _, _ = InitialConditions(self.config).find_initial_files("Oopsvar", fail=True, types="atm")
+        bg_atm, _, _ = InitialConditions(self.config).find_initial_files(
+            "Oopsvar", fail=True, types="atm"
+        )
 
         # OOVAR writes the analysis into a copy of the background
         self.fmanager.input(bg_atm, "ICMSHOOPS+0000", provider_id="copy")

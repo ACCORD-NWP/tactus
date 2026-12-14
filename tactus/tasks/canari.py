@@ -183,9 +183,12 @@ class Canari(Task):
         out_dir = os.path.join(self.da_dir, self.obs.family, "canari")
         tactusmakedirs(out_dir)
         logs = ["fort.4", "NODE.001_01"]
-        self.fmanager.output(output_file, os.path.join(out_dir, fname), provider_id="copy")
+        self.fmanager.output(
+            output_file, os.path.join(out_dir, output_file), provider_id="copy"
+        )
         if self.surfex:
-            self.fmanager.output(f"{output_file}.sfx", os.path.join(out_dir, fname), provider_id="copy")
+            fname = f"{output_file}.sfx"
+            self.fmanager.output(fname, os.path.join(out_dir, fname), provider_id="copy")
             logs.append("EXSEG1.nam")
         logger.info("Canari: analysis archived to {}", out_dir)
 
