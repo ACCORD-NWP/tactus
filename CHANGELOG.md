@@ -19,10 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
 
 ### Changed
+- Use single ecf_host on atos_bologna [#327](https://github.com/ACCORD-NWP/tactus/pull/327)(@uandrae)
 - Update gl package reference and the reference checker xtool signal handling [#317](https://github.com/ACCORD-NWP/tactus/pull/317)(@uandrae)
 - Update PR instructions for the case of norm changes [\#319](https://github.com/ACCORD-NWP/tactus/pull/319)(@uandrae)
 - Update IAL reference to CY50T2\_T3rc.01. [#313](https://github.com/ACCORD-NWP/tactus/pull/313)(@uandrae)
 - Activate SST/SIC for HARMONIE\_AROME cy50t2. [\#137](https://github.com/ACCORD-NWP/tactus/pull/137)(@kastelecn)
+
+### Changed
+- Restructure csc config settings per cycle. [#229](https://github.com/ACCORD-NWP/tactus/issues/229)(@uandrae)
 
 ### Fixed
 - Fix lbc0 treatment for the `da.surface.active = true` case [#330](https://github.com/ACCORD-NWP/tactus/pull/330)(@uandrae)
