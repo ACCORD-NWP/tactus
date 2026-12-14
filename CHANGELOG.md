@@ -24,6 +24,9 @@ https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
 - Update IAL reference to CY50T2\_T3rc.01. [#313](https://github.com/ACCORD-NWP/tactus/pull/313)(@uandrae)
 - Activate SST/SIC for HARMONIE\_AROME cy50t2. [\#137](https://github.com/ACCORD-NWP/tactus/pull/137)(@kastelecn)
 
+### Changed
+- Restructure csc config settings per cycle. [#229](https://github.com/ACCORD-NWP/tactus/issues/229)(@uandrae)
+
 ### Fixed
 - Enable proper GRIB EPS encoding for files from CY50t2. [#298](https://github.com/ACCORD-NWP/tactus/pull/298)(@uandrae)
 - Fix leading zeros in c903 inputs. [#290](https://github.com/ACCORD-NWP/tactus/pull/290)(@kastelecn)
