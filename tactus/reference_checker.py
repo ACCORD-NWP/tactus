@@ -1031,7 +1031,7 @@ class PublishToCiboulai:
            platform: Platform, used for path substitution and machine name
            stack_dir: the summary stack directory to publish
         """
-        ciboulai_default_server = "https://www.umr-cnrm.fr/davai/"
+        ciboulai_default_server = "https://www.umr-cnrm.fr/davaidev/"
         self.enabled = bool(ciboulai_config.get("enabled", False))
         server = str(
             self._expand(platform, ciboulai_config.get("server"), ciboulai_default_server)
@@ -1115,7 +1115,7 @@ class PublishToCiboulai:
             "ignore_reference": not check,
             "ref_vconf": references_folder if check else None,
             "ref_xpid": ref_xpid,
-            "references_folder": references_folder,
+            "ref_xpid_path": references_folder if check else None,
             "tactus_version": git_info.get("describe"),
             "target_host": self.machine,
             "tests_version": git_info.get("describe"),
