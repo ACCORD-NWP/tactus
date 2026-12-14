@@ -1,0 +1,39 @@
+[general.times]
+  start = "2025-02-09T00:00:00Z"
+  end = "2025-02-09T03:00:00Z"
+  cycle_length = "PT3H"
+  forecast_range = "PT3H"
+
+[platform]
+  obs_dir = "/scratch/sis/da/obs/@YYYY@/@MM@/@DD@"
+  varbc_init_dir = "/perm/sis/da/varbc_init"
+  rttov_coefdir = "/ec/project/accord/IAL-data/data/rtcoef/rttov/"
+  install_dir = "/perm/prt2342/IAL-bins/"
+
+[da]
+  bgcycle = "2025-02-09T00:00:00Z"
+
+[da.surface]
+  active = true
+
+[da.upper_air]
+  active = true
+
+[submission]
+  precision = "R64"
+
+[submission.task_exceptions.Canari]
+  NPROC = 16
+
+[submission.task_exceptions.Canari.BATCH]
+  MEM = "#SBATCH --mem=120000MB"
+  NODES = "#SBATCH --nodes=1"
+  NTASKS = "#SBATCH --ntasks=16"
+  WALLTIME = "#SBATCH --time=00:30:00"
+
+[suite_control]
+  do_assimilation = true
+  mode = "start"
+
+[domain]
+  tstep = 50
