@@ -52,6 +52,7 @@
   KMP_BLOCKTIME = "12"
   OMP_STACKSIZE = "4G"
 
+<<<<<<< HEAD
 [submission.task_exceptions.C903Cams]
   NPROC = 16
   OMP_NUM_THREADS = "4"
@@ -69,6 +70,8 @@
   KMP_BLOCKTIME = "12"
   OMP_STACKSIZE = "4G"
 
+=======
+>>>>>>> adjust_csc_oi_cycling
 [submission.task_exceptions.Canari]
   NPROC = 1
 
@@ -145,6 +148,7 @@
   QOS = "#SBATCH --qos=np"
   WALLTIME = "#SBATCH --time=06:00:00"
 
+<<<<<<< HEAD
 [submission.task_exceptions.MarsprepCams]
   bindir = "/usr/local/bin/"
 
@@ -157,6 +161,8 @@
   MEM = "#SBATCH --mem=16GB"
   WALLTIME = "#SBATCH --time=01:00:00"
 
+=======
+>>>>>>> adjust_csc_oi_cycling
 [submission.task_exceptions.OopsVar]
   NPROC = 128
   WRAPPER = "srun -n @NPROC@"
@@ -247,10 +253,16 @@
     "Pgd",
     "Prep",
     "C903",
+<<<<<<< HEAD
     "C903Cams",
     "IALBundleBuild",
     "Canari",
     "OopsVar",
+=======
+    "IALBundleBuild",
+    "Canari",
+    "OopsVar"
+>>>>>>> adjust_csc_oi_cycling
   ]
   WRAPPER = "srun"
 

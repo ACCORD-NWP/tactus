@@ -9,6 +9,10 @@ import yaml
 
 from ..config_parser import ConfigPaths
 from ..datetime_utils import as_datetime, split_date, td2min
+<<<<<<< HEAD
+=======
+from ..initial_conditions import surface_analysis
+>>>>>>> adjust_csc_oi_cycling
 from ..logs import logger
 from ..namelist import NamelistGenerator
 from ..obs_utils import Observations, odb_io_env
@@ -36,8 +40,14 @@ OOVAR_NAMELISTS = {
 class OopsVar(Task):
     """Run the OOPS 3D-Var on the merged upper-air ECMA ODB.
 
+<<<<<<< HEAD
     The background is the BlendSur output. The analysis ``ICMSHOOPS+0000`` and
     the updated ``VARBC.cycle`` are archived to ``<dadir>/upper_air/oopsvar``.
+=======
+    The background is the surface analysis (BlendSur, else Canari). The analysis
+    ``ICMSHOOPS+0000`` and the updated ``VARBC.cycle`` are archived to
+    ``<dadir>/upper_air/oopsvar``.
+>>>>>>> adjust_csc_oi_cycling
     """
 
     def __init__(self, config):
@@ -79,10 +89,15 @@ class OopsVar(Task):
             input_data = json.load(f)
         self.fmanager.input_data_iterator(input_data)
 
+<<<<<<< HEAD
         # --- background: the blended surface analysis ---
         background = os.path.join(
             self.da_dir, "surface", "blendsur", "ICMSHANAL+0000_updated_surface"
         )
+=======
+        # --- background: the surface analysis ---
+        background = surface_analysis(self.config, self.da_dir)
+>>>>>>> adjust_csc_oi_cycling
         # OOVAR writes the analysis into a copy of the background
         self.fmanager.input(background, "ICMSHOOPS+0000", provider_id="copy")
         for link in [

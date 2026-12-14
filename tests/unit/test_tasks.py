@@ -16,7 +16,6 @@ from tactus.tasks.archive import ArchiveHour, ArchiveStatic
 from tactus.tasks.base import Task
 from tactus.tasks.batch import BatchJob
 from tactus.tasks.blendsur import BlendSur
-from tactus.tasks.boundaries import MergeCamsLbc
 from tactus.tasks.canari import Canari
 from tactus.tasks.collectlogs import CollectLogs
 from tactus.tasks.creategrib import GlGrib

@@ -1,3 +1,7 @@
 canari:
   - empty
   - canari_base
+<<<<<<< HEAD
+=======
+  - canari_@CSC@
+>>>>>>> adjust_csc_oi_cycling

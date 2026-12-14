@@ -38,6 +38,7 @@ https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
 
 ### Added
 - Add `compile.relative_rpaths` option (on by default) to link executables with relative RPATHs. [#302](https://github.com/ACCORD-NWP/tactus/pull/302)(@pardallio)
+- Add experimental data assimilation chain with surface OI (CANARI, BlendSur) and upper-air 3D-Var (OopsVar), using its own binaries and static data for now. [#309](https://github.com/ACCORD-NWP/tactus/pull/309)(@bstrajnar, @pardallio)
 - Add check on update to `CHANGELOG.md` for PRs [#283](https://github.com/ACCORD-NWP/tactus/pull/283)(@ewhelan)
 - Add configs for RHEL 9 PC. [#259](https://github.com/ACCORD-NWP/tactus/pull/259)(@ewhelan)
 - Add command line options for compilation to `tactus test`. [#261](https://github.com/ACCORD-NWP/tactus/pull/261)(@uandrae), [#286](https://github.com/ACCORD-NWP/tactus/pull/286)(@uandrae)

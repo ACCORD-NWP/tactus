@@ -33,6 +33,10 @@
           "type": "boolean",
           "default": true
         },
+        "blendsur": {
+          "description": "Run BlendSur after Canari: the surface fields over sea (the SST) come from the LBC. Defaults to true without SURFEX and false with SURFEX, where Canari puts the external SST into the .sfx file (LECSST).",
+          "type": "boolean"
+        },
         "odbconverter": {
           "description": "Binary used by ObsIngestion to convert the observations to ODB: Obsconvert or Bator.",
           "type": "string",
