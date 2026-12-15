@@ -320,7 +320,12 @@ class Marsprep(Task):
         if steps:
             self.get_gg_data(tag, steps, members_dict)
             if self.config["boundaries.fix_snow_layer"]:
-                fix_snow_layer(tag, steps, members_dict)
+                fix_snow_layer(
+                    tag,
+                    steps,
+                    members_dict,
+                    n_layers=self.config["boundaries.n_snow_layers"],
+                )
             exist_soil = False
             with contextlib.suppress(KeyError):
                 gg_soil_param = get_value_from_dict(
