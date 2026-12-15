@@ -31,7 +31,6 @@ from tactus.suites.suite_utils import (
     Cycles,
     add_lbc_limit,
     cycle_lbc_batches,
-    interpolated_lbcs,
     lbc_batch_name,
     slaf_planner,
 )
@@ -824,11 +823,8 @@ class CamsAerosolsFamily(EcflowSuiteFamily):
         # C903Cams task per batch, for the same LBCs as the C903 of the members
         self.c903_tasks = {}
         for batch in cycle_lbc_batches(config, cycles):
-            bd_index_time_dict = interpolated_lbcs(
-                config, batch, cycles.current_index == 0
-            )
             batch_family = EcflowSuiteFamily(
-                lbc_batch_name(bd_index_time_dict),
+                lbc_batch_name(batch),
                 lbc_family,
                 ecf_files,
                 ecf_files_remotely=ecf_files_remotely,
@@ -841,13 +837,11 @@ class CamsAerosolsFamily(EcflowSuiteFamily):
                 task_settings,
                 ecf_files,
                 input_template=input_template,
-                variables={
-                    "ARGS": f"bd_index_time_dict={bd_index_time_dict};prep_step=False"
-                },
+                variables={"ARGS": f"bd_index_time_dict={batch};prep_step=False"},
                 trigger=self.marsprep,
                 ecf_files_remotely=ecf_files_remotely,
             )
-            for bd_index in bd_index_time_dict:
+            for bd_index in batch:
                 self.c903_tasks[bd_index] = task
 
     def c903_tasks_for(self, bd_indices) -> List[EcflowSuiteTask]:
@@ -1055,11 +1049,7 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
             interpolation_task_name = "GlBd"
         else:
             interpolation_task_name = "E927"
-        for bd_index_time_dict_sst in self.lbc_time_generator:
-            bd_index_time_dict = interpolated_lbcs(
-                self.config, bd_index_time_dict_sst, self.is_first_cycle
-            )
-
+        for bd_index_time_dict in self.lbc_time_generator:
             args = f"bd_index_time_dict={bd_index_time_dict};prep_step=False"
             variables = {"ARGS": args}
             member = self.member
@@ -1124,7 +1114,7 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
             if self.do_slaf:
                 addpert_args += f";doer0={doer};part0={part};me={self.member}"
             if self.config["general.upd_sst_sic"] and interpolation_task_name == "C903":
-                args = f"bd_index_time_dict={bd_index_time_dict_sst};prep_step=False"
+                args = f"bd_index_time_dict={bd_index_time_dict};prep_step=False"
                 variables = {"ARGS": args}
                 EcflowSuiteTask(
                     "InterpolSstSic",
