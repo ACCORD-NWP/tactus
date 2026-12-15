@@ -459,8 +459,8 @@ def remove_cases(args, config):  # ARG001
 
         logger.info("Read config from: {}", filename)
         case_config = ParsedConfig.from_file(filename, json_schema={})
-        case_config = case_config.copy(update=set_times(case_config))
-        case_config = case_config.copy(update={"remove": cleaning_config})
+        case_config = case_config.copy(update=set_times(case_config), validate=False)
+        case_config = case_config.copy(update={"remove": cleaning_config}, validate=False)
         platform = Platform(case_config)
 
         # Loop over the different section in the remove config
