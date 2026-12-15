@@ -119,9 +119,10 @@
   active = false
 
 [pgd]
-  npatch = 3
-  one_decade = true
+  npatch = 1
+  one_decade = false
   use_osm = false
+  ecoclimap_sg = false
 
 [suite_control]
   create_static_data = true
