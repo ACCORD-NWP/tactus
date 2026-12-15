@@ -442,8 +442,6 @@ class TestLbcTimesGenerator:
                 basetime=datetime(2022, 1, 1, 0),
                 endtime=datetime(2022, 1, 1, 6),
                 step=timedelta(hours=3),
-                mode="start",
-                is_first_cycle=True,
             )
         )
         assert result == [
@@ -458,11 +456,10 @@ class TestLbcTimesGenerator:
                 basetime=datetime(2022, 1, 1, 0),
                 endtime=datetime(2022, 1, 1, 6),
                 step=timedelta(hours=3),
-                mode="start",
-                is_first_cycle=False,
             )
         )
         assert result == [
+            {0: "2022-01-01T00:00:00"},
             {1: "2022-01-01T03:00:00"},
             {2: "2022-01-01T06:00:00"},
         ]
@@ -473,11 +470,10 @@ class TestLbcTimesGenerator:
                 basetime=datetime(2022, 1, 1, 0),
                 endtime=datetime(2022, 1, 1, 6),
                 step=timedelta(hours=3),
-                mode="restart",
-                is_first_cycle=True,
             )
         )
         assert result == [
+            {0: "2022-01-01T00:00:00"},
             {1: "2022-01-01T03:00:00"},
             {2: "2022-01-01T06:00:00"},
         ]
@@ -488,9 +484,6 @@ class TestLbcTimesGenerator:
                 basetime=datetime(2022, 1, 1, 0),
                 endtime=datetime(2022, 1, 1, 6),
                 step=timedelta(hours=3),
-                mode="restart",
-                is_first_cycle=True,
-                upd_sst_sic=True,
             )
         )
         assert result == [
@@ -505,8 +498,6 @@ class TestLbcTimesGenerator:
                 basetime=datetime(2022, 1, 1, 0),
                 endtime=datetime(2022, 1, 1, 9),
                 step=timedelta(hours=3),
-                mode="start",
-                is_first_cycle=True,
                 lbc_per_task=2,
             )
         )
@@ -521,8 +512,6 @@ class TestLbcTimesGenerator:
                 basetime=datetime(2022, 1, 1, 0),
                 endtime=datetime(2022, 1, 1, 0),
                 step=timedelta(hours=3),
-                mode="start",
-                is_first_cycle=True,
                 lbc_per_task=2,
             )
         )

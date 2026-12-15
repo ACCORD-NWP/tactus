@@ -26,6 +26,7 @@ https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
 - Activate SST/SIC for HARMONIE\_AROME cy50t2. [\#137](https://github.com/ACCORD-NWP/tactus/pull/137)(@kastelecn)
 
 ### Changed
+- Always produce LBC for t=0 [#330](https://github.com/ACCORD-NWP/tactus/pull/330)(@uandrae)
 - Restructure csc config settings per cycle. [#229](https://github.com/ACCORD-NWP/tactus/issues/229)(@uandrae)
 
 ### Fixed
