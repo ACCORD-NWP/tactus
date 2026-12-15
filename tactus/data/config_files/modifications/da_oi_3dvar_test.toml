@@ -24,6 +24,7 @@
 
 [submission.task_exceptions.Canari]
   NPROC = 16
+  bindir = "/ec/res4/scratch/sis/install/soda/intel/bin/"
 
 [submission.task_exceptions.Canari.BATCH]
   MEM = "#SBATCH --mem=120000MB"
