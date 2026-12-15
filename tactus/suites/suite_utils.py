@@ -192,33 +192,6 @@ def cycle_lbc_batches(config, cycles: Cycles) -> Generator[Dict[int, str], None,
     )
 
 
-def interpolated_lbcs(
-    config, bd_index_time_dict: Dict[int, str], is_first_cycle: bool
-) -> Dict[int, str]:
-    """Return the LBCs of a batch that are interpolated (C903/E927).
-
-    When cycling without assimilation, LBC 0 is not interpolated. It is only in
-    the batch for the SST/SIC interpolation.
-
-    Args:
-        config (ParsedConfig): Configuration
-        bd_index_time_dict (Dict[int, str]): LBC indices and times of the batch
-        is_first_cycle (bool): Whether this is the first cycle
-
-    Returns:
-        Dict[int, str]: The LBC indices and times to interpolate
-    """
-    mode = config["suite_control.mode"]
-    has_bd_index_zero = 0 in bd_index_time_dict
-    is_restart_with_bd_zero = mode == "restart" and has_bd_index_zero
-    is_start_with_bd_zero = mode == "start" and has_bd_index_zero and not is_first_cycle
-    if not config["suite_control.do_assimilation"] and (
-        is_restart_with_bd_zero or is_start_with_bd_zero
-    ):
-        return {k: v for k, v in bd_index_time_dict.items() if k != 0}
-    return bd_index_time_dict
-
-
 def lbc_batch_name(bd_index_time_dict: Dict[int, str]) -> str:
     """Return the family name of an LBC batch, from its first and last time.
 

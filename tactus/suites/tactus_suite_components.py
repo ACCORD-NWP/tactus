@@ -1001,7 +1001,6 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
         lbc_time_generator: Generator[Tuple[List[int], List[datetime]], None, None],
         trigger=None,
         ecf_files_remotely=None,
-        is_first_cycle: bool = True,
         limit: Optional[EcflowSuiteLimit] = None,
         member=0,
         do_slaf=False,
@@ -1014,7 +1013,6 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
         self.input_template = input_template
         self.ecf_files = ecf_files
         self.ecf_files_remotely = ecf_files_remotely
-        self.is_first_cycle = is_first_cycle
         self.limit = limit
         self.bdint = bdint
         self.member = member
@@ -1310,7 +1308,6 @@ class LBCFamily(EcflowSuiteFamily):
             cycle_lbc_batches(config, cycles),
             trigger=lbc_family_trigger,
             ecf_files_remotely=ecf_files_remotely,
-            is_first_cycle=cycles.current_index == 0,
             limit=lbc_limit,
             member=member,
             do_slaf=config["boundaries.do_slaf"],
