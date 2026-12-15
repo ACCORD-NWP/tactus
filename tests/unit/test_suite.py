@@ -22,6 +22,7 @@ from tactus.suites.compilation import CompilationSuiteDefinition
 from tactus.suites.discover_suite import get_suite
 from tactus.suites.suite_utils import (
     Cycles,
+    basetime_lbc,
     combine_triggers,
     lbc_times_generator,
     slaf_planner,
@@ -543,6 +544,38 @@ class TestLbcTimesGenerator:
             )
         )
         assert result == [{0: "2022-01-01T00:00:00"}]
+
+
+class TestBasetimeLbc:
+    """LBC 0 is interpolated when cycling for InterpolSstSic or BlendSur."""
+
+    @staticmethod
+    def make(config, surfex, upd_sst_sic=False, do_assimilation=True, active=True):
+        return config.copy(
+            update={
+                "general": {"surfex": surfex, "upd_sst_sic": upd_sst_sic},
+                "suite_control": {"do_assimilation": do_assimilation},
+                "da": {"surface": {"active": active, "external_sst": False}},
+            }
+        )
+
+    def test_blendsur_without_surfex(self, default_config):
+        assert basetime_lbc(self.make(default_config, surfex=False))
+
+    def test_no_blendsur_with_surfex(self, default_config):
+        assert not basetime_lbc(self.make(default_config, surfex=True))
+
+    def test_upd_sst_sic(self, default_config):
+        config = self.make(default_config, surfex=True, upd_sst_sic=True)
+        assert basetime_lbc(config)
+
+    def test_no_assimilation(self, default_config):
+        config = self.make(default_config, surfex=False, do_assimilation=False)
+        assert not basetime_lbc(config)
+
+    def test_no_surface_assimilation(self, default_config):
+        config = self.make(default_config, surfex=False, active=False)
+        assert not basetime_lbc(config)
 
 
 # ---------------------------------------------------------------------------
