@@ -445,3 +445,43 @@ empty:
   NAM_PARAM_MFSHALLN: {}
   NAM_TURBN: {}
   NAPHLC: {}
+  NAMPAR0:
+    NOUTPUT: 1
+    NPROC: ${cfg:submission.task_exceptions.Canari.NPROC,16}
+    NPRGPNS: ${cfg:submission.task_exceptions.Canari.NPROC,16}
+    NPRGPEW: 1
+    NPRTRW: ${cfg:submission.task_exceptions.Canari.NPROC,16}
+    NPRTRV: 1
+    MP_TYPE: 2
+    MBX_SIZE: 2048000000
+  NAMPAR1:
+    LSPLIT: false
+    NSTRIN: ${cfg:submission.task_exceptions.Canari.NPROC,16}
+    NSTROUT: ${cfg:submission.task_exceptions.Canari.NPROC,16}
+    NCOMBFLEN: 1800000
+    LSLONDEM: false
+    LEQ_REGIONS: false
+canari_ext_sst:
+  NACTEX:
+    LECSST: true
+    RCLISST: 1.
+# Without SURFEX: analyse the ISBA fields of the upper-air file (CACSTS) and relax them
+# towards the climate.
+canari_nosfx:
+  NACTEX:
+    LAEICS: true
+    LAEICS_SX: false
+    RCLIMCA: 0.045
+# CANARI must read the first guess as the forecast writes it: ALARO has a spectral
+# specific humidity (f4_ALARO NAMGFL).
+canari_ALARO:
+  NAMGFL:
+    YQ_NL%LGP: false
+    YQ_NL%LSP: true
+# HARMONIE-AROME analyses the .sfx with SODA (CANARI_SX_ICS), as HARMONIE does. This needs a
+# MASTERODB built with USE_SODA. LAEICS_SX=F as CANARI_SX_ICS sets up SURFEX itself.
+canari_HARMONIE_AROME:
+  NACTEX:
+    LL_SODA: true
+    LAEICS: false
+    LAEICS_SX: false

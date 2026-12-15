@@ -4,7 +4,9 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Dict, Generator, Iterator, List, Optional
 
+from ..boundary_utils import interpolate_sst_sic
 from ..datetime_utils import as_datetime, as_timedelta
+from ..initial_conditions import blendsur_active
 from ..logs import logger
 from .base import EcflowSuiteFamily, EcflowSuiteLimit
 
@@ -153,7 +155,7 @@ def lbc_times_generator(
         step: The step size.
         mode: The mode of tactus.
         is_first_cycle: Whether this is the first cycle.
-        upd_sst_sic: Whether to update SST/SIC.
+        upd_sst_sic: Whether LBC 0 is needed also when cycling, see basetime_lbc.
         lbc_per_task: Number of LBC assigned to each task. Default 1.
 
     Returns:
@@ -185,6 +187,27 @@ def lbc_times_generator(
     return basetime
 
 
+def basetime_lbc(config) -> bool:
+    """Check if the LBC at the basetime (LBC 0) is interpolated also when cycling.
+
+    InterpolSstSic needs it for the SST/SIC, BlendSur for the sea surface of the
+    surface analysis.
+
+    Args:
+        config (ParsedConfig): Configuration
+
+    Returns:
+        bool: True if LBC 0 is in the batches of every cycle
+    """
+    if interpolate_sst_sic(config):
+        return True
+    return bool(
+        config.get("suite_control.do_assimilation", False)
+        and config.get("da.surface.active", False)
+        and blendsur_active(config)
+    )
+
+
 def cycle_lbc_batches(config, cycles: Cycles) -> Generator[Dict[int, str], None, None]:
     """Generate the LBC batches of the current cycle.
 
@@ -202,7 +225,7 @@ def cycle_lbc_batches(config, cycles: Cycles) -> Generator[Dict[int, str], None,
         as_timedelta(config["boundaries.bdint"]),
         mode=config["suite_control.mode"],
         is_first_cycle=cycles.current_index == 0,
-        upd_sst_sic=config["general.upd_sst_sic"],
+        upd_sst_sic=basetime_lbc(config),
         lbc_per_task=int(config["boundaries.lbc_per_task"]),
     )
 

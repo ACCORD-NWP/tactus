@@ -30,6 +30,30 @@ def use_cams_aerosols(config) -> bool:
     return True
 
 
+def interpolate_sst_sic(config) -> bool:
+    """Check if the host model SST/SIC is retrieved and interpolated (InterpolSstSic).
+
+    The forecast needs it to update the SST/SIC (general.upd_sst_sic). CANARI needs
+    it at the basetime to analyse the SURFEX SST (da.surface.external_sst), also
+    when the forecast keeps the SST constant. Without SURFEX, CANARI does not use it.
+
+    Args:
+        config (ParsedConfig): Configuration
+
+    Returns:
+        bool: True if InterpolSstSic runs
+    """
+    if config["general.upd_sst_sic"]:
+        return True
+    return bool(
+        config.get("suite_control.do_assimilation", False)
+        and config.get("general.surfex", False)
+        and config.get("da.surface.active", False)
+        and config.get("da.surface.method", "") == "CANARI"
+        and config.get("da.surface.external_sst", False)
+    )
+
+
 class Boundary:
     """Boundary class."""
 

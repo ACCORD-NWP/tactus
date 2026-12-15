@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 import tomlkit
 
-from tactus.boundary_utils import Boundary, use_cams_aerosols
+from tactus.boundary_utils import Boundary, interpolate_sst_sic, use_cams_aerosols
 from tactus.derived_variables import derived_variables, set_times
 from tactus.mars_utils import previous_archived_step
 from tactus.namelist import NamelistGenerator
@@ -353,3 +353,45 @@ class TestCamsAvailable:
 
     def test_default_config(self, default_config):
         assert not default_config["nrt_aerosols.available"]
+
+
+class TestInterpolateSstSic:
+    """InterpolSstSic runs for the forecast SST update or for the CANARI SST."""
+
+    @staticmethod
+    def make(
+        config, upd_sst_sic, do_assimilation, external_sst=True, active=True, surfex=True
+    ):
+        return config.copy(
+            update={
+                "general": {"upd_sst_sic": upd_sst_sic, "surfex": surfex},
+                "suite_control": {"do_assimilation": do_assimilation},
+                "da": {
+                    "surface": {
+                        "active": active,
+                        "external_sst": external_sst,
+                    }
+                },
+            }
+        )
+
+    def test_upd_sst_sic(self, default_config):
+        assert interpolate_sst_sic(self.make(default_config, True, False))
+
+    def test_canari_external_sst(self, default_config):
+        assert interpolate_sst_sic(self.make(default_config, False, True))
+
+    def test_canari_without_external_sst(self, default_config):
+        config = self.make(default_config, False, True, external_sst=False)
+        assert not interpolate_sst_sic(config)
+
+    def test_no_assimilation(self, default_config):
+        assert not interpolate_sst_sic(self.make(default_config, False, False))
+
+    def test_no_surface_assimilation(self, default_config):
+        config = self.make(default_config, False, True, active=False)
+        assert not interpolate_sst_sic(config)
+
+    def test_canari_without_surfex(self, default_config):
+        config = self.make(default_config, False, True, surfex=False)
+        assert not interpolate_sst_sic(config)

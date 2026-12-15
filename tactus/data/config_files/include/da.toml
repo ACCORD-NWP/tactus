@@ -12,6 +12,7 @@
   bator_nbslot = 1
   nbpool = 16
   canari_halo = false
+  external_sst = true
 
 [da.upper_air]
   method = "3DVAR"

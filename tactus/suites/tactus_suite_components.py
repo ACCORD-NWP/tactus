@@ -6,7 +6,7 @@ from typing import Generator, List, Optional, Tuple
 
 from isodate import duration_isoformat
 
-from tactus.boundary_utils import Boundary, use_cams_aerosols
+from tactus.boundary_utils import Boundary, interpolate_sst_sic, use_cams_aerosols
 from tactus.datetime_utils import (
     as_datetime,
     as_timedelta,
@@ -1123,7 +1123,7 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
                     self.add_cams_merge(args, interpolation_task, bd_index_time_dict)
             if self.do_slaf:
                 addpert_args += f";doer0={doer};part0={part};me={self.member}"
-            if self.config["general.upd_sst_sic"] and interpolation_task_name == "C903":
+            if interpolate_sst_sic(self.config) and interpolation_task_name == "C903":
                 args = f"bd_index_time_dict={bd_index_time_dict_sst};prep_step=False"
                 variables = {"ARGS": args}
                 EcflowSuiteTask(

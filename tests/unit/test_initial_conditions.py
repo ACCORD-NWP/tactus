@@ -9,7 +9,11 @@ import tomlkit
 
 from tactus import GeneralConstants
 from tactus.derived_variables import set_times
-from tactus.initial_conditions import InitialConditions
+from tactus.initial_conditions import (
+    InitialConditions,
+    blendsur_active,
+    surface_analysis,
+)
 from tactus.toolbox import Platform
 
 CNMEXP = "TEST"
@@ -185,6 +189,55 @@ def test_find_initial_files_forecast(
     assert initfile == truth
     assert initfile_sfx == truth_sfx
     assert status
+
+
+@pytest.mark.parametrize(
+    ("surfex", "blendsur", "expected"),
+    [
+        (True, None, False),
+        (False, None, True),
+        (True, True, True),
+        (False, False, False),
+    ],
+)
+def test_blendsur_active(parsed_config, surfex, blendsur, expected):
+    """BlendSur runs by default only without SURFEX, da.surface.blendsur overrides."""
+    update = {"general": {"surfex": surfex}}
+    if blendsur is not None:
+        update["da"] = {"surface": {"blendsur": blendsur}}
+    config = parsed_config.copy(update=update)
+
+    assert blendsur_active(config) is expected
+    truth = (
+        "blendsur/ICMSHANAL+0000_updated_surface" if expected else "canari/ICMSHANAL+0000"
+    )
+    assert surface_analysis(config, "DA") == f"DA/surface/{truth}"
+
+
+@pytest.mark.parametrize("surfex", [True, False])
+def test_find_initial_files_forecast_analysis(tmp_directory, parsed_config, surfex):
+    """The Forecast starts from the surface analysis, never from a stale BlendSur output."""
+    da_dir = f"{tmp_directory}/da"
+    config = parsed_config.copy(
+        update={
+            "general": {"surfex": surfex},
+            "suite_control": {"do_assimilation": True},
+            "system": {"dadir": da_dir},
+        }
+    )
+    for f in [
+        "surface/blendsur/ICMSHANAL+0000_updated_surface",
+        "surface/canari/ICMSHANAL+0000",
+        "surface/canari/ICMSHANAL+0000.sfx",
+    ]:
+        Path(f"{da_dir}/{f}").parent.mkdir(parents=True, exist_ok=True)
+        Path(f"{da_dir}/{f}").touch()
+
+    initfile, initfile_sfx, _ = InitialConditions(config).find_initial_files("Forecast")
+
+    assert initfile == surface_analysis(config, da_dir)
+    if surfex:
+        assert initfile_sfx == f"{da_dir}/surface/canari/ICMSHANAL+0000.sfx"
 
 
 if __name__ == "__main__":
