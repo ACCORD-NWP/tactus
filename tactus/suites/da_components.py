@@ -8,8 +8,8 @@ CANARI (surface OI) + 3D-Var upper-air DA cycle.
 from typing import List
 
 from tactus.datetime_utils import as_datetime
-from ..initial_conditions import blendsur_active
 
+from ..initial_conditions import blendsur_active
 from ..submission import TaskSettings
 from .base import EcflowSuiteFamily, EcflowSuiteTask
 from .suite_utils import combine_triggers

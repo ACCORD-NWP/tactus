@@ -135,7 +135,6 @@ class Canari(Task):
     def execute(self):
         """Run CANARI and archive the surface analysis."""
         (yyyy, mm, dd, hh) = split_date(self.basetime)
-        da_dir = self.platform.substitute(self.da_dir)
         odb_dir = os.path.join(self.da_dir, self.obs.family, "odbmerge")
         if self.surfex:
             ext_sst = self.external_sst()
