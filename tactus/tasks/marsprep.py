@@ -7,7 +7,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from tactus.boundary_utils import Boundary
+from tactus.boundary_utils import Boundary, interpolate_sst_sic
 from tactus.datetime_utils import as_datetime, as_timedelta, evaluate_date
 from tactus.eps.eps_setup import get_member_config, infer_members
 from tactus.logs import logger
@@ -297,7 +297,7 @@ class Marsprep(Task):
             if self.type in ("UA", "all"):
                 self.get_grid_point_upper_air_data()
 
-            if self.config["general.upd_sst_sic"] and self.type in (
+            if interpolate_sst_sic(self.config) and self.type in (
                 "GG",
                 "all",
             ):

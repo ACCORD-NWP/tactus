@@ -17,7 +17,7 @@
   active = true
 
 [da.upper_air]
-  active = true
+  active = false
 
 [submission]
   precision = "R64"

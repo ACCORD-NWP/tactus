@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 
+from ..boundary_utils import interpolate_sst_sic
 from ..config_parser import ConfigPaths
 from ..datetime_utils import as_datetime, split_date
 from ..initial_conditions import InitialConditions
@@ -117,7 +118,7 @@ class Canari(Task):
 
         """
         if not (
-            self.config.get("suite_control.do_interpolsstsic", False)
+            interpolate_sst_sic(self.config)
             and self.config.get("suite_control.do_marsprep", False)
         ):
             logger.warning("Canari: no external SST, the SURFEX SST is not updated")

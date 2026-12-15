@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Dict, Generator, Iterator, List, Optional
 
+from ..boundary_utils import interpolate_sst_sic
 from ..datetime_utils import as_datetime, as_timedelta
 from ..logs import logger
 from .base import EcflowSuiteFamily, EcflowSuiteLimit
@@ -153,7 +154,7 @@ def lbc_times_generator(
         step: The step size.
         mode: The mode of tactus.
         is_first_cycle: Whether this is the first cycle.
-        upd_sst_sic: Whether to update SST/SIC.
+        upd_sst_sic: Whether SST/SIC is interpolated, which needs LBC 0.
         lbc_per_task: Number of LBC assigned to each task. Default 1.
 
     Returns:
@@ -202,7 +203,7 @@ def cycle_lbc_batches(config, cycles: Cycles) -> Generator[Dict[int, str], None,
         as_timedelta(config["boundaries.bdint"]),
         mode=config["suite_control.mode"],
         is_first_cycle=cycles.current_index == 0,
-        upd_sst_sic=config["general.upd_sst_sic"],
+        upd_sst_sic=interpolate_sst_sic(config),
         lbc_per_task=int(config["boundaries.lbc_per_task"]),
     )
 
