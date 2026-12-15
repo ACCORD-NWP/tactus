@@ -23,12 +23,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Update PR instructions for the case of norm changes [\#319](https://github.com/ACCORD-NWP/tactus/pull/319)(@uandrae)
 - Update IAL reference to CY50T2\_T3rc.01. [#313](https://github.com/ACCORD-NWP/tactus/pull/313)(@uandrae)
 - Activate SST/SIC for HARMONIE\_AROME cy50t2. [\#137](https://github.com/ACCORD-NWP/tactus/pull/137)(@kastelecn)
-
-### Changed
 - Always produce LBC for t=0 [#330](https://github.com/ACCORD-NWP/tactus/pull/330)(@uandrae)
 - Restructure csc config settings per cycle. [#229](https://github.com/ACCORD-NWP/tactus/issues/229)(@uandrae)
 
 ### Fixed
+- Correct climate file name convention for the non-ECOCLIMAP SG case. [#273](https://github.com/ACCORD-NWP/tactus/pull/273)(@uandrae)
 - Read all 5 IFS snow layers in c903 for CY50t2, so the total snow mass is used instead of only the top layer. [#308](https://github.com/ACCORD-NWP/tactus/pull/308)(@kastelecn)
 - Update dynamic namelist: ND4SYS=0, remove obsolete switches.[#316](https://github.com/ACCORD-NWP/tactus/pull/316)(@kastelecn)
 - Remove references to test binaries [#329](https://github.com/ACCORD-NWP/tactus/pull/329)(@uandrae)

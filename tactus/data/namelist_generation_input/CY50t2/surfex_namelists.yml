@@ -268,7 +268,7 @@ sfx_pgd_ecoclimap_base:
 
 sfx_pgd_ecoclimap_all_decade:
    NAM_DATA_ISBA:
-     NTIME: 36
+     NTIME: 1
 
 sfx_pgd_ecoclimap_one_decade:
  NAM_DATA_ISBA:
@@ -870,7 +870,7 @@ sfx_pgd_ALARO:
   NAM_ISBA:
     CISBA: "DIF"
   NAM_DATA_ISBA:
-    NTIME: 36
+    NTIME: 1
   NAM_PGD_SCHEMES:
     LGARDEN: True
   NAM_DATA_TEB:
