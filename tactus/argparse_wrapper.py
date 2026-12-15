@@ -234,6 +234,22 @@ def get_args_parser(program_name=GeneralConstants.PACKAGE_NAME):
         help="Start suite as well",
         required=False,
     )
+    parser_case.add_argument(
+        "--plugin-path",
+        dest="plugin_path",
+        type=str,
+        default=None,
+        help="Path to a plugin directory",
+        required=False,
+    )
+    parser_case.add_argument(
+        "--plugin-name",
+        dest="plugin_name",
+        type=str,
+        default=None,
+        help="Name of the plugin",
+        required=False,
+    )
     add_keep_def_file(
         parser_case, help_message="Keep suite definition file in case of submission"
     )

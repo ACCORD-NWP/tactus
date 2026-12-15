@@ -1,5 +1,5 @@
 [refchecks.platform]
-  reference_tag = "v1.5.0"
+  reference_tag = "CY50T2_T3rc.01_PR313"
   references_folder = "@REFCHECK_ROOT@/@REFERENCE_TAG@"
   references_generation_folder = "N/A"
 

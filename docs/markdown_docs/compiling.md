@@ -17,7 +17,7 @@ This will:
 
 To run the compilation as a part of a run amend the `compile_@HOST@.toml` to your case command. E.g. on ECMWF ATOS it may look like
 ```
-tactus case ?tactus/data/config_files/configurations/cy50t2_arome tactus/data/config_files/configurations/modifications/compile_atos_bologna.toml [...]
+tactus case ?tactus/data/config_files/configurations/CY50t2/arome tactus/data/config_files/configurations/modifications/compile_atos_bologna.toml [...]
 ```
 
 ### What the command does
@@ -304,6 +304,8 @@ Builds an ECBundle source tree, either as a local per-experiment install or into
 | `compile.ninja`          | Enable Ninja builds (defaults to `false`)                                                        |
 | `compile.skip_build`     | Skip build if install already exists (defaults to `false`)                                       |
 | `compile.clean_build`    | Clean build directory before compiling (defaults to `false`)                                     |
+| `compile.forecast_only`  | Do not compile assimilation related binaries (defaults to `false`)                               |
+| `compile.relative_rpaths`| Link executables with relative RPATHs, making the install relocatable (defaults to `true`)       |
 | `submission.arch`        | Build architecture configuration (defaults to `@COMPILER@/default`)                              |
 | `submission.compiler`    | Compiler used to build IAL: `intel`, `gnu`, or `""` (defaults to `intel`)                         |
 | `task.args.prec`         | Precision selector: `prec` (double) or `R32` (single). Defaults to `prec`.                       |
@@ -402,21 +404,24 @@ The build now actually runs (the invocation is no longer commented out). The com
 cd <bundle_dir>; ecbundle build \
   --arch <arch> \
   [--ninja] \
-  --forecast-only \
+  [--forecast-only] \
   [--clean] \
   [--without-double-precision] \
   --install-dir=<install_dir> \
   --install \
-  --build-dir=<build_dir>
+  --build-dir=<build_dir> \
+  [--cmake="ENABLE_RELATIVE_RPATHS=ON"]
 ```
 
 Optional flags:
 
-| Option                       | Trigger                        |
-| ---------------------------- | ------------------------------- |
-| `--ninja`                    | `compile.ninja=True`            |
-| `--clean`                    | `compile.clean_build=True`      |
-| `--without-double-precision` | `precision == "R32"`            |
+| Option                                | Trigger                                  |
+| ------------------------------------- | ---------------------------------------- |
+| `--ninja`                             | `compile.ninja=True`                     |
+| `--forecast-only`                     | `compile.forecast_only=True`             |
+| `--clean`                             | `compile.clean_build=True`               |
+| `--without-double-precision`          | `precision == "R32"`                     |
+| `--cmake="ENABLE_RELATIVE_RPATHS=ON"` | `compile.relative_rpaths=True` (default) |
 
 ---
 
