@@ -2,10 +2,11 @@
 
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Dict, Generator, Iterator, List
+from typing import Dict, Generator, Iterator, List, Optional
 
 from ..datetime_utils import as_datetime, as_timedelta
 from ..logs import logger
+from .base import EcflowSuiteFamily, EcflowSuiteLimit
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -137,9 +138,6 @@ def lbc_times_generator(
     basetime: datetime,
     endtime: datetime,
     step: timedelta,
-    mode: str = "start",
-    is_first_cycle: bool = True,
-    upd_sst_sic: bool = False,
     lbc_per_task: int = 1,
 ) -> Generator[Dict[int, str], None, None]:
     """Generate lbc times.
@@ -150,9 +148,6 @@ def lbc_times_generator(
         basetime: The base time.
         endtime: The end time.
         step: The step size.
-        mode: The mode of tactus.
-        is_first_cycle: Whether this is the first cycle.
-        upd_sst_sic: Whether to update SST/SIC.
         lbc_per_task: Number of LBC assigned to each task. Default 1.
 
     Returns:
@@ -162,12 +157,6 @@ def lbc_times_generator(
             datetime: The time period for which the next LBC will be computed.
     """
     index = 0
-    if (
-        mode == "restart" or (mode == "start" and not is_first_cycle)
-    ) and not upd_sst_sic:
-        basetime += step
-        index = 1
-
     while basetime <= endtime:
         batch: Dict[int, datetime] = {}
 
@@ -182,6 +171,65 @@ def lbc_times_generator(
             yield batch
     # Return the last basetime
     return basetime
+
+
+def cycle_lbc_batches(config, cycles: Cycles) -> Generator[Dict[int, str], None, None]:
+    """Generate the LBC batches of the current cycle.
+
+    Args:
+        config (ParsedConfig): Configuration
+        cycles (Cycles): Cycles, at the current cycle
+
+    Returns:
+        Generator[Dict[int, str], None, None]: The batches, see lbc_times_generator
+    """
+    basetime = as_datetime(cycles.current_cycle.basetime)
+    return lbc_times_generator(
+        basetime,
+        basetime + as_timedelta(config["general.times.forecast_range"]),
+        as_timedelta(config["boundaries.bdint"]),
+        lbc_per_task=int(config["boundaries.lbc_per_task"]),
+    )
+
+
+def lbc_batch_name(bd_index_time_dict: Dict[int, str]) -> str:
+    """Return the family name of an LBC batch, from its first and last time.
+
+    Args:
+        bd_index_time_dict (Dict[int, str]): LBC indices and times of the batch
+
+    Returns:
+        str: Family name, e.g. 20220502T00_00_00Zto20220502T01_00_00Z
+    """
+
+    def format_time(t):
+        return t.replace("+00:00", "Z").replace("-", "").replace(":", "_")
+
+    min_time = bd_index_time_dict[min(bd_index_time_dict)]
+    max_time = bd_index_time_dict[max(bd_index_time_dict)]
+    return f"{format_time(min_time)}to{format_time(max_time)}"
+
+
+def add_lbc_limit(
+    family: EcflowSuiteFamily, name: str, config, dry_run: bool
+) -> Optional[EcflowSuiteLimit]:
+    """Add a limit on the number of interpolation tasks to a family.
+
+    Args:
+        family (EcflowSuiteFamily): Family to add the limit to
+        name (str): Limit name
+        config (ParsedConfig): Configuration
+        dry_run (bool): No limit for a dry run
+
+    Returns:
+        Optional[EcflowSuiteLimit]: The limit, None if there is no limit
+    """
+    bdmax = config["boundaries.max_interpolation_tasks"]
+    if dry_run or bdmax <= 0:
+        return None
+    limit = EcflowSuiteLimit(name, bdmax)
+    family.ecf_node.add_limit(limit.limit_name, limit.max_jobs)
+    return limit
 
 
 def combine_triggers(triggers):

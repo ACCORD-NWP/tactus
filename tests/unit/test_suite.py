@@ -442,8 +442,6 @@ class TestLbcTimesGenerator:
                 basetime=datetime(2022, 1, 1, 0),
                 endtime=datetime(2022, 1, 1, 6),
                 step=timedelta(hours=3),
-                mode="start",
-                is_first_cycle=True,
             )
         )
         assert result == [
@@ -458,11 +456,10 @@ class TestLbcTimesGenerator:
                 basetime=datetime(2022, 1, 1, 0),
                 endtime=datetime(2022, 1, 1, 6),
                 step=timedelta(hours=3),
-                mode="start",
-                is_first_cycle=False,
             )
         )
         assert result == [
+            {0: "2022-01-01T00:00:00"},
             {1: "2022-01-01T03:00:00"},
             {2: "2022-01-01T06:00:00"},
         ]
@@ -473,11 +470,10 @@ class TestLbcTimesGenerator:
                 basetime=datetime(2022, 1, 1, 0),
                 endtime=datetime(2022, 1, 1, 6),
                 step=timedelta(hours=3),
-                mode="restart",
-                is_first_cycle=True,
             )
         )
         assert result == [
+            {0: "2022-01-01T00:00:00"},
             {1: "2022-01-01T03:00:00"},
             {2: "2022-01-01T06:00:00"},
         ]
@@ -488,9 +484,6 @@ class TestLbcTimesGenerator:
                 basetime=datetime(2022, 1, 1, 0),
                 endtime=datetime(2022, 1, 1, 6),
                 step=timedelta(hours=3),
-                mode="restart",
-                is_first_cycle=True,
-                upd_sst_sic=True,
             )
         )
         assert result == [
@@ -505,8 +498,6 @@ class TestLbcTimesGenerator:
                 basetime=datetime(2022, 1, 1, 0),
                 endtime=datetime(2022, 1, 1, 9),
                 step=timedelta(hours=3),
-                mode="start",
-                is_first_cycle=True,
                 lbc_per_task=2,
             )
         )
@@ -521,8 +512,6 @@ class TestLbcTimesGenerator:
                 basetime=datetime(2022, 1, 1, 0),
                 endtime=datetime(2022, 1, 1, 0),
                 step=timedelta(hours=3),
-                mode="start",
-                is_first_cycle=True,
                 lbc_per_task=2,
             )
         )
@@ -824,7 +813,7 @@ class TestSuiteWithEcflowNode:
                     "interpolate_boundaries": False,
                     "do_assimilation": True,
                 },
-                "da": {"upper_air": {"active": True}, "bgcycle": "2022050200"},
+                "da": {"upper_air": {"active": True}, "bgcycle": "2025-02-09T00:00:00Z"},
                 "eps": {"general": {"members": [0, 1]}},
                 "submission": {"max_ecf_tasks": 2},
                 "reference_checker": {"check": True},
@@ -838,6 +827,20 @@ class TestSuiteWithEcflowNode:
         # max_ecf_tasks limit branch (tactus.py) must have run.
         assert defs.suite.ecf_node is not None
         assert ("max_ecf_tasks", 2) in defs.suite.ecf_node.limits
+
+        # The Assimilation family of the bgcycle (the only cycle here) is skipped
+        def walk(node):
+            yield node
+            for child in node.children:
+                yield from walk(child)
+
+        is_bgcycle = {
+            node.path: node.variables["IS_BGCYCLE"]
+            for node in walk(defs.suite.ecf_node)
+            if node.name == "Assimilation"
+        }
+        assert is_bgcycle
+        assert set(is_bgcycle.values()) == {1}
 
         def_file = f"{tmp_directory}/{suite_name}_fake.def"
         defs.save_as_defs(def_file)

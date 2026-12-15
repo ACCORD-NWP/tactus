@@ -591,6 +591,11 @@
           "type": "string",
           "description": "Location of host model climate files used for e927/c903"
         },
+        "dadir": {
+          "description": "Data assimilation specific work area.",
+          "type": "string",
+          "default": "@CASEDIR@/da/@ARCHIVE_TIMESTAMP@/@MEMBER_STR@"
+        },
         "wrk": {
           "type": "string",
           "description": "Location of date specific working directory",
@@ -738,6 +743,11 @@
           "type": "boolean",
           "description": "Do not compile assimilation related binaries",
           "default": false
+        },
+        "relative_rpaths": {
+          "type": "boolean",
+          "description": "Link executables with relative RPATHs (ENABLE_RELATIVE_RPATHS=ON)",
+          "default": true
         }
       }
     },

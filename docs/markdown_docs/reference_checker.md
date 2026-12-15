@@ -33,7 +33,8 @@ The following comparison tools are available:
 - NormsChecker (from DAVAI), to compare norms results in NODE files
 - xtool (from gl) to compare fields store in GRIB and FA format
 
-The available formats for the summary files are `json` or `txt`.
+The available formats for the summary files are `txt` or `ciboulai`. The
+`ciboulai` format also writes the json analysis file read by `tactus test`.
 
 ## Reference checker configuration
 
@@ -109,12 +110,12 @@ The `result_folder` will contain the `.diff` files containing the detailed resul
 
 Summary files are defined as summary in `[reference_checker.summary.{SummaryName}]` where `SummaryName` is the name of the reference summary.
 
-For instance, the following code defines the `MainSummary`, that will be written in `json` format:
+For instance, the following code defines the `MainSummary`, that will be written in `txt` format:
 
 ```toml
 [reference_checker.summary.MainSummary]
-  file = "@CASEDIR@/checks/summary.json"
-  format = "json"
+  file = "@CASEDIR@/checks/summary.txt"
+  format = "txt"
 ```
 
 The summary file will be stored in the path defined in the `file` configuration field.
@@ -141,3 +142,190 @@ The list provided in `summary_active` is the list of summary that should be prod
 referenced by their name as defined in `[reference_checker.summary.{SummaryName}]`.
 
 By default, the [`reference check`] will raise an exception in the task mentionned in the 'analyze_summary' list, in case of check failure. This can be deactivated by setting `suppress_exception = true`.
+
+### Ciboulai summary stack output
+
+The `ciboulai` format produces files in the `summaries_stack` directory
+layout of the Ciboulai server (as written by the davai mtool client).
+Contrary to the `txt` format, it does not write a single aggregate file: the
+`file` field defines a *directory*, and each checked task writes three files
+there, like a Davai task:
+
+- `<task>.<suffix>.itself.json`: run status of the task (`Context`, `Status`,
+  `Updated`, and a `Listing` section pointing at the `.diff` result files).
+  `Updated` is the UTC time at which the summary is written, i.e. once the task
+  and its comparisons are finished; Ciboulai displays it as the task date.
+- `<task>.<suffix>.continuity.json`: comparison to the same task of the
+  reference (the reference files), with its verdict in a `comparisonStatus`
+  section:
+  - symbol `OK` when all comparisons of the task succeeded
+  - symbol `KO` when at least one comparison failed
+  - symbol `0` when there was nothing to compare (no file found, or check
+    disabled during a reference generation)
+
+  and a `details` section with the results of every compared file, grouped by
+  task and rule (`rule`, `method`, `task`, `tool` and the `items`, each with
+  `test_file`, `reference_file`, `generate_file`, `result` and `result_file`,
+  or a `warning` when no file was found).
+- `<task>.<suffix>.consistency.json`: comparison to another task of the same
+  experiment. The reference checker does not perform it, the file always
+  holds the symbol `0` (`- No ref -`). Ciboulai needs it to state the verdict
+  of the task.
+
+```toml
+[reference_checker]
+  summary_active = ["MainSummary", "CiboulaiSummary"]
+
+[reference_checker.summary.CiboulaiSummary]
+  file = "@CASEDIR@/checks/summaries_stack"
+  format = "ciboulai"
+  analysis_file = "@CASEDIR@/checks/summary.json"
+```
+
+The files are (re)written by the task performing the checks, each time results
+are appended to the other summaries.
+
+### Analysis file
+
+The analysis performed in the `analyze_summary` task gathers the `details` of
+all the continuity files of the stack into the json file defined by
+`analysis_file` (default `@CASEDIR@/checks/summary.json`). This file is read by
+`tactus test` to report the result of each case. It contains:
+
+- `header`: the summary version and the git information of tactus
+- `tasks`: the `details` of all the tasks, `{task: {rule: {...}}}`
+- `analysis`: the counts of the files compared, `success_count`,
+  `error_count`, `missing_count` (rules without any file found),
+  `generated_count` (references generated), `total_count`, and the verdict
+  `success` and `result` (e.g. `SUCCESS - 0 error(s), 12 success(es), 0 missing(s)`)
+
+The analysis file is created without `analysis` by the `create_summary` task, so
+that the case is reported as running. When a task appends new results after an
+analysis, the analysis is removed until the `analyze_summary` task runs again.
+
+### Publishing the summaries to the Ciboulai server
+
+The files of the stack can also be published to the
+[Ciboulai](https://www.umr-cnrm.fr/davai) server, so that the
+experiment can be followed on its dashboards. Publication is disabled by
+default: the files are then only written on disk. It is activated with
+`enabled = true` in the `[reference_checker.ciboulai]` section, which also
+configures the connection:
+
+```toml
+[reference_checker.ciboulai]
+  enabled = true
+  server = "https://www.umr-cnrm.fr/davai/"
+  token_file = "/path/to/ciboulai/token"
+  experiment_name = "ttr-{counter}-{machine}@{user}"
+  xpinfo_file = "@CASEDIR@/checks/xpinfo.json"
+  manage_experiment = true
+  task_prefix = "@CASE@"
+  usecase = "@CASE@"
+  counter_file = "@SCRATCH@/@SYS_NAME@/ciboulai/counter"
+  tries = 3
+  sleep = 3
+  timeout = 60
+```
+
+- `enabled`: master switch, `false` by default. When `false`, the summary
+  files are written on disk without any exchange with the server.
+- `server`: url of the Ciboulai server, its `api/` endpoint is used.
+- `token_file`: file whose first line holds the access token. When it is not
+  set, the platform value `ciboulai_token_file` is used (defined for
+  `atos_bologna`). Ask your Ciboulai administrator for a token.
+- `experiment_name`: pattern to build the experiment name, from the fields
+  `{counter}` (zero-padded to 4 digits), `{machine}` (the platform host) and
+  `{user}` (the unix user), e.g. `ttr-0112-atos_bologna@cvap`.
+- `xpinfo_file` (`xpinfo.json`): description of the experiment, as Davai
+  writes it, including its name (`xpid`). All tasks of the experiment read
+  the name from it, so the name is built once per case directory. It is kept
+  out of the summary stack, which is deleted when a case is rerun, so that
+  reruns reuse (and reset) the same experiment. It is protected by a file
+  lock while it is read and written.
+- `manage_experiment`: when `true` (default), the case creates the experiment
+  and resets it in the `create_summary` task. When `false`, the case only
+  publishes to the experiment found in `xpinfo_file`, and skips the publication
+  when that file does not exist.
+- `task_prefix`: prefix of the task names sent to the server, `@CASE@` by
+  default, e.g. `<case>.Forecast.mbr000`, so that the results of several cases
+  can be told apart in one experiment. The files on disk keep their names.
+- `usecase`: shown on the experiment page after the tested commit, `@CASE@` by
+  default (`tactus test` uses the name of its configuration).
+- `counter_file`: file holding the counter, protected by a file lock. Its
+  value is read and incremented the first time an experiment name is needed,
+  i.e. when a fresh case directory publishes for the first time. Keep it in a
+  location shared by all the cases, so that successive experiments get
+  successive numbers.
+- `tries`, `sleep`, `timeout`: number of tries, delay between tries and
+  timeout in seconds of one send.
+
+### Experiment description
+
+When an experiment is created or reset, its description is sent to the server
+(the `xpinfo` of a Davai experiment). Like Davai, it is first written to
+`xpinfo_file`, which keeps a record of what was sent. Ciboulai shows it in the
+header of the experiment page, as `against <ref_xpid>` and `<comment> (<usecase>)`:
+
+- `comment`: the tested tactus commit, `git log --decorate --oneline -n 1`
+- `ial_git_ref`: the tested tactus branch
+- `ref_xpid`: the platform value `reference_tag` (e.g. `v1.5.0`), or the
+  references folder when there is no tag; none when no check is performed
+- `usecase`: see above
+- `references_folder`, `tactus_version` (`git describe`), `target_host`,
+  `initial_time_of_launch`, `user`
+
+The other Davai keys are filled with their tactus equivalent:
+
+- `tests_version`: `git describe` of tactus, which holds the test definitions
+- `ref_vconf`: the references folder, none when no check is performed
+- `ignore_reference`: true when no check is performed
+- `cycle`: the `general.cycle` of the case (e.g. `CY50t2`), and `commonenv`:
+  the same in lower case, from which Ciboulai derives the *Base cycle* column
+  of the experiment list (`cy50t2`, as the Davai experiments of that cycle)
+- `ial_repository`: the remote url of the tactus repository
+- `vapp` = `tactus`, `vconf` = the usecase
+- `davai_server`, `ciboulai_send_tries`, `bufr_tables`
+
+The git information comes from the `git_info` section written in the case
+configuration when the case is created.
+
+### Shared experiment with `tactus test`
+
+`tactus test` publishes all its cases to a single experiment:
+
+- the configuration of every case gets `xpinfo_file = <test_dir>/xpinfo.json`
+  and `manage_experiment = false`, so no case creates or resets the experiment;
+- when the suites are started (`-r`), `tactus test` creates the experiment,
+  using the Ciboulai settings of the first case where publication is enabled,
+  and writes its description in `<test_dir>/xpinfo.json`. Later runs with `-r` reuse
+  this experiment and reset it before starting the suites;
+- the task names are prefixed with the case name (`task_prefix`);
+- `tactus test` without `-m`/`-r` prints the name of the experiment along with
+  the status of the cases. Like `davai-ciboulai_init`, it asks the server for
+  the experiment (`getSummary`) and prints the address of its dashboard,
+  `<server>/lightView/<id>`, with the task counts of the server, e.g.:
+
+  ```text
+  Ciboulai experiment ttr-0004-atos_bologna@cvap: https://www.umr-cnrm.fr/davai/lightView/3648
+  Ciboulai status: 6 tasks (ok 6)
+  ```
+
+  Only the name is printed when the server cannot be reached or does not know
+  the experiment.
+
+To activate the publication for the test cases, set `enabled = true` in
+`[refchecks.reference_checker.ciboulai]` of the test configuration.
+
+The publication follows the Davai client protocol: the experiment is created
+or reset (i.e. cleared of its previous task instances) by the task listed in
+`create_summary`, when the stack directory is created, and then every task
+publishes the files it writes, in the order `itself`, `consistency`,
+`continuity`.
+
+Publication is best effort: a missing token, a connection problem or a server
+error is logged as a warning, and never changes the result of the reference
+check. When the server cannot be reached after all the tries, the publication
+is skipped for the rest of the task, so that an unreachable server does not
+delay the following sends. The experiment can be opened on the server with
+`https://www.umr-cnrm.fr/davai/lightView/<id>`.
