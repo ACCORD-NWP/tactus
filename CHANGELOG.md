@@ -24,12 +24,12 @@ https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
 - Update PR instructions for the case of norm changes [\#319](https://github.com/ACCORD-NWP/tactus/pull/319)(@uandrae)
 - Update IAL reference to CY50T2\_T3rc.01. [#313](https://github.com/ACCORD-NWP/tactus/pull/313)(@uandrae)
 - Activate SST/SIC for HARMONIE\_AROME cy50t2. [\#137](https://github.com/ACCORD-NWP/tactus/pull/137)(@kastelecn)
-
-### Changed
 - Restructure csc config settings per cycle. [#229](https://github.com/ACCORD-NWP/tactus/issues/229)(@uandrae)
 
 ### Fixed
 - Correct climate file name convention for the non-ECOCLIMAP SG case. [#273](https://github.com/ACCORD-NWP/tactus/pull/273)(@uandrae)
+- Update dynamic namelist: ND4SYS=0, remove obsolete switches.[#316](https://github.com/ACCORD-NWP/tactus/pull/316)(@kastelecn)
+- Remove references to test binaries [#329](https://github.com/ACCORD-NWP/tactus/pull/329)(@uandrae)
 - Enable proper GRIB EPS encoding for files from CY50t2. [#298](https://github.com/ACCORD-NWP/tactus/pull/298)(@uandrae)
 - Fix leading zeros in c903 inputs. [#290](https://github.com/ACCORD-NWP/tactus/pull/290)(@kastelecn)
 - Change order of remove/start in test runner to avoid race condition. [#291](https://github.com/ACCORD-NWP/tactus/pull/291)(@uandrae)
