@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased](https://github.com/destination-earth-digital-twins/Deode-Prototype/tree/HEAD)
 
 ### Added
+- Add `IALDataFetch` task, `FetchDataSuiteDefinition` suite and `tactus fetch-data` command cloning IAL-data and pulling its dvc data. [#279](https://github.com/ACCORD-NWP/tactus/pull/279)(@pardallio)
 - Add experimental data assimilation chain with surface OI (CANARI, BlendSur) and upper-air 3D-Var (OopsVar), using its own binaries and static data for now. [#309](https://github.com/ACCORD-NWP/tactus/pull/309)(@bstrajnar, @pardallio)
 - Add possibility to set plugin from command line [#305](https://github.com/ACCORD-NWP/tactus/pull/305)(@trygveasp)
 - Add inverted norm checker [#213](https://github.com/ACCORD-NWP/tactus/pull/213)(@uandrae)
@@ -19,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add `suite_control.do_repeat` to run the cycles of one day in a daily ecFlow YMD repeat. [#XXX](https://github.com/ACCORD-NWP/tactus/pull/XXX)(@pardallio)
 
 ### Changed
+- Read the physiographic data on ATOS from the shared IAL-physiodata copy (`/ec/project/accord/IAL-physiodata/data`). ECOCLIMAP-SG-ML is still read from the tactus static data, through the new `platform.ecosg_ml_data_path`. [#279](https://github.com/ACCORD-NWP/tactus/pull/279)(@pardallio)
+- Map the ATOS static data paths (`rrtm_dir`, `ncdir`, `rttov_coefdir`, `eclipse_data_dir`, `ecoclimap_bin_dir`) to the IAL-data layout. The data not yet in IAL-data (BATOR, wind farms, `climate_fields_mir`, ecoclimap, OSM) are read from the tactus static data, and `climate_fields_mir` is a new platform path. [#279](https://github.com/ACCORD-NWP/tactus/pull/279)(@pardallio)
+- Read the static data of the data assimilation from IAL-data and IAL-config (`platform.ial_config_dir`) instead of `platform.da_const_dir`, which only keeps the screening `errgrib` files and the B-matrix. Link the AMSU emissivity atlases of the current month. [#279](https://github.com/ACCORD-NWP/tactus/pull/279)(@pardallio)
+- Rename `platform.climdata` (`@CLIMDATA@`) to `platform.physiodata` (`@PHYSIODATA@`). [#279](https://github.com/ACCORD-NWP/tactus/pull/279)(@pardallio)
 - Use single ecf_host on atos_bologna [#327](https://github.com/ACCORD-NWP/tactus/pull/327)(@uandrae)
 - Update gl package reference and the reference checker xtool signal handling [#317](https://github.com/ACCORD-NWP/tactus/pull/317)(@uandrae)
 - Update PR instructions for the case of norm changes [\#319](https://github.com/ACCORD-NWP/tactus/pull/319)(@uandrae)

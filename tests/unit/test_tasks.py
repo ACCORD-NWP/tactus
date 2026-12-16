@@ -69,7 +69,7 @@ def task_name_and_configs(request, default_config, tmp_directory):
             tactus_home = "{GeneralConstants.PACKAGE_DIRECTORY}"
             scratch = "{tmp_directory}"
             static_data = "{tmp_directory}"
-            climdata = "{tmp_directory}"
+            physiodata = "{tmp_directory}"
             soilgrid_data_path = "{tmp_directory}"
             topo_data_path = "{tmp_directory}"
             rttov_coefdir = "{tmp_directory}"
@@ -310,6 +310,11 @@ def _mockers_for_task_run_tests(session_mocker, tmp_path_factory):
     )
     session_mocker.patch(
         "tactus.tasks.cleaning_tasks.Cleaning.execute",
+        new=new_task_cleaning_tasks_cleaner_execute_method,
+    )
+    # Never clone IAL-data or download its dvc data in the tests
+    session_mocker.patch(
+        "tactus.tasks.fetch_data.IALDataFetch.execute",
         new=new_task_cleaning_tasks_cleaner_execute_method,
     )
     session_mocker.patch(

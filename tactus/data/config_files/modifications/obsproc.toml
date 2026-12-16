@@ -15,7 +15,8 @@
 [platform]
   obs_dir = "/scratch/sis/da/obs/@YYYY@/@MM@/@DD@"
   varbc_init_dir = "/perm/sis/da/varbc_init"
-  rttov_coefdir = "/ec/project/accord/IAL-data/data/rtcoef/rttov/"
+  # TODO: replace by a shared IAL-config checkout
+  ial_config_dir = "/perm/sis/repositories/IAL-config"
 
 [suite_control]
   suite_definition = "ObsprocSuiteDefinition"

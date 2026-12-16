@@ -68,13 +68,19 @@
         "glo90"
       ]
     },
+    "ecosg_ml_data_path": {
+      "type": "string",
+      "description": "Path to the ECOCLIMAP-SG-ML data, used by the pgd/use_ecoclimapsgml.toml modification",
+      "default": "@PHYSIODATA@/ECOCLIMAP-SG-ML"
+    },
     "ecosg_data_path": {
       "type": "string",
       "description": "Path to ECOCLIMAP SG data"
     },
-    "climdata": {
+    "physiodata": {
       "type": "string",
-      "description": "Macro used in other platform paths"
+      "description": "Location of the physiographic data (IAL-physiodata: E923_DATA, ECOCLIMAP-SG, GMTED2010, PGD, SOILGRID). Macro used in other platform paths",
+      "default": "@STATIC_DATA@/climate"
     },
     "static_data": {
       "type": "string",
@@ -163,6 +169,11 @@
       "type": "string",
       "description": "Path to uv cache dir used to install some plug-ins."
     },
+    "climate_fields_mir": {
+      "type": "string",
+      "description": "Path to the global climate and orography fields used by MIR (climate.v020_MIR_orog, IFS_gridpoint_orography).",
+      "default": "@STATIC_DATA@/climate_fields_mir"
+    },
     "eclipse_data_dir": {
       "type": "string",
       "description": "Path to sun/moon position as used for eclipses.",
@@ -178,11 +189,15 @@
       "default": ""
     },
     "da_const_dir": {
-      "description": "Constants for Canari and OopsVar: POLYNOMES_ISBA, error statistics, <domain>/stabal96.* B-matrix, ir_atlas/.",
+      "description": "Data assimilation constants not yet in IAL-data: the screening errgrib files and the <domain>/stabal96.* B-matrix.",
       "type": "string"
     },
     "varbc_init_dir": {
       "description": "VARBC.cycle_<HH> files used by OopsVar when the previous day has no VarBC.",
+      "type": "string"
+    },
+    "ial_config_dir": {
+      "description": "Checkout of the IAL-config repository, used by the data assimilation for analyse.isba and the IASI channel selection.",
       "type": "string"
     }
   }
