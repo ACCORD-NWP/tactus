@@ -68,6 +68,11 @@
         "glo90"
       ]
     },
+    "ecosg_ml_data_path": {
+      "type": "string",
+      "description": "Path to the ECOCLIMAP-SG-ML data, used by the pgd/use_ecoclimapsgml.toml modification",
+      "default": "@PHYSIODATA@/ECOCLIMAP-SG-ML"
+    },
     "ecosg_data_path": {
       "type": "string",
       "description": "Path to ECOCLIMAP SG data"

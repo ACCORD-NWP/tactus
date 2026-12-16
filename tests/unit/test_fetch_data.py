@@ -312,3 +312,27 @@ def test_climate_fields_mir_defaults_to_static_data():
     assert platform.substitute(config["mars.i7u4.gg_oro_source"]).startswith(
         platform.substitute("@CLIMATE_FIELDS_MIR@/")
     )
+
+
+@pytest.mark.parametrize(
+    ("host", "expected"),
+    [
+        ("atos_bologna", "/ec/project/accord/tactus/climate/ECOCLIMAP-SG-ML"),
+        ("lumi", "@PHYSIODATA@/ECOCLIMAP-SG-ML"),
+    ],
+)
+def test_ecoclimapsgml_data_path(host, expected):
+    """Check use_ecoclimapsgml.toml reads ECOCLIMAP-SG-ML from the host path."""
+    config = ParsedConfig.from_file(
+        ConfigParserDefaults.PACKAGE_CONFIG_PATH,
+        json_schema=ConfigParserDefaults.MAIN_CONFIG_JSON_SCHEMA,
+        host=host,
+    )
+    mod_file = (
+        Path(__file__).parents[2]
+        / "tactus/data/config_files/modifications/pgd/use_ecoclimapsgml.toml"
+    )
+    config = config.copy(update=ParsedConfig.from_file(mod_file, json_schema={}))
+    platform = Platform(config)
+
+    assert platform.substitute("@ECOSG_DATA_PATH@") == platform.substitute(expected)

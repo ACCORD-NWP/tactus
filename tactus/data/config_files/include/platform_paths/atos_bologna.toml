@@ -15,6 +15,7 @@
   ecoclim_data_path = "/ec/project/accord/tactus/climate/ecoclimap"
   ecoclimap_bin_dir = "@STATIC_DATA@/surfex/ecoclimap_covers"
   ecosg_data_path = "@PHYSIODATA@/ECOCLIMAP-SG"
+  ecosg_ml_data_path = "/ec/project/accord/tactus/climate/ECOCLIMAP-SG-ML"
   flake_dir = "@PHYSIODATA@/PGD"
   global_sfcdir = "@CLIMATE_FIELDS_MIR@/climate.v020_MIR_orog/@RESOLUTION@km/@MM@"
   host = "atos_bologna"
