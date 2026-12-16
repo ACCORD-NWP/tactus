@@ -145,6 +145,9 @@ def create_exp(args, config):
         case=case,
         host=host,
         expand_config=args.expand_config,
+        # Only the 'case' command defines the plugin arguments
+        plugin_path=getattr(args, "plugin_path", None),
+        plugin_name=getattr(args, "plugin_name", None),
     )
 
     if args.start_suite:

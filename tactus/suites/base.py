@@ -159,6 +159,7 @@ class SuiteDefinition(object):
             "CONFIG": str(config_file),
             "TROIKA": troika,
             "TROIKA_CONFIG": troika_config,
+            "YMD": "",
             "BASETIME": starttime,
             "VALIDTIME": starttime,
             "TACTUS_HOME": tactus_home,
@@ -214,6 +215,7 @@ class EcflowNode:
         ecf_files_remotely=None,
         cron=None,
         limit=None,
+        repeat=None,
     ):
         """Construct the EcflowNode.
 
@@ -233,6 +235,7 @@ class EcflowNode:
             def_status (str, ecflow.Defstatus): Def status. Defaults to None
             ecf_files_remotely(str, optional): Remote file prefix
             cron (EcflowSuiteCron): Cron. Defauts to None
+            repeat (EcflowSuiteRepeatDate): Repeat. Defaults to None
             limit (EcflowSuiteLimit): Limit. Defaults to None
 
         Raises:
@@ -369,6 +372,11 @@ class EcflowNode:
                 self.ecf_node.add_cron(cron.cron)
             else:
                 raise TypeError("Cron must be an EcflowSuiteCron object")
+        if repeat is not None:
+            if not isinstance(repeat, EcflowSuiteRepeatDate):
+                raise TypeError("Repeat must be an EcflowSuiteRepeatDate object")
+            if self.ecf_node is not None:
+                self.ecf_node.add_repeat(repeat.repeat())
         if limit is not None:
             if isinstance(limit, EcflowSuiteLimit):
                 if self.node_type == "family":
@@ -443,6 +451,7 @@ class EcflowNodeContainer(EcflowNode):
         limit=None,
         add_var_trigger=None,
         remote_path=None,
+        repeat=None,
     ):
         """Construct EcflowNodeContainer.
 
@@ -457,6 +466,7 @@ class EcflowNodeContainer(EcflowNode):
             ecf_files_remotely(str, optional): ECF_FILES on ecflow server
             cron (EcflowSuiteCron): Cron. Defauts to None
             limit (EcflowSuiteLimit): Limit. Default None
+            repeat (EcflowSuiteRepeatDate): Repeat. Defaults to None
             add_var_trigger(dict): Dictionary to add trigger based on ECF-variable.
                 Defaults to None
             remote_path(str): path to the mirror node on the remote ecflow suite.
@@ -477,6 +487,7 @@ class EcflowNodeContainer(EcflowNode):
             limit=limit,
             add_var_trigger=add_var_trigger,
             remote_path=remote_path,
+            repeat=repeat,
         )
 
 
@@ -546,6 +557,7 @@ class EcflowSuiteFamily(EcflowNodeContainer):
         limit=None,
         add_var_trigger=None,
         remote_path=None,
+        repeat=None,
     ):
         """Construct the family.
 
@@ -559,6 +571,7 @@ class EcflowSuiteFamily(EcflowNodeContainer):
                     ecf_files_remotely(str, optional): ECF_FILES on ecflow server
                     cron (EcflowSuiteCron): Cron. Defaut None
                     limit (EcflowSuiteLimit): Limit. Default None
+                    repeat (EcflowSuiteRepeatDate): Repeat. Defaults to None
                     add_var_trigger(dict): dict to add trigger based on ECF-variable.
                         Defaults to None
                     remote_path(str): path to the mirror node on the remote ecflow suite.
@@ -578,6 +591,7 @@ class EcflowSuiteFamily(EcflowNodeContainer):
             limit=limit,
             add_var_trigger=add_var_trigger,
             remote_path=remote_path,
+            repeat=repeat,
         )
         logger.debug(self.ecf_remote_container_path)
         if self.ecf_node is not None:
@@ -797,6 +811,38 @@ class EcflowSuiteCron:
         days_of_week = list(days_of_week)
         logger.info("days: {}, time: {}", days_of_week, time_str)
         self.cron = ecflow.Cron(time_str, days_of_week=days_of_week)
+
+
+class EcflowSuiteRepeatDate:
+    """EcFlow RepeatDate on a node."""
+
+    def __init__(self, start_date, end_date, step_days=1, variable="YMD"):
+        """Create a EcFlow RepeatDate.
+
+        The ecflow object is only made when the node is added to a suite, so
+        the repeat can also be used in dry runs without ecflow.
+
+        Args:
+            start_date (datetime): First date of the repeat
+            end_date (datetime): Last date of the repeat
+            step_days (int): Step in days. Defaults to 1
+            variable (str): Name of the repeat variable. Defaults to "YMD"
+        """
+        self.variable = variable
+        self.start = int(start_date.strftime("%Y%m%d"))
+        self.end = int(end_date.strftime("%Y%m%d"))
+        self.step = step_days
+        logger.info(
+            "Repeat {}: {} to {} every {} day(s)",
+            variable,
+            self.start,
+            self.end,
+            step_days,
+        )
+
+    def repeat(self):
+        """Return the ecflow RepeatDate."""
+        return ecflow.RepeatDate(self.variable, self.start, self.end, self.step)
 
 
 class EcflowSuiteLimit:

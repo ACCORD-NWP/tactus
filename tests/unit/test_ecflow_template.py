@@ -2,7 +2,7 @@
 """Unit tests for the eccodes template script."""
 
 import os
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -92,3 +92,69 @@ class TestScheduler:
         prev_dir = os.getcwd()
         default_main(kwargs)
         os.chdir(prev_dir)
+
+
+@pytest.mark.parametrize(
+    ("ymd", "basetime", "joboutdir"),
+    [
+        # no repeat
+        (
+            "",
+            "2025-02-09T18:00:00Z",
+            "@ECF_OUT@/@CASE@/Cycles/@YYYY@@MM@@DD@_@HH@@mm@",
+        ),
+        # third day of the repeat: ecflow sets BASETIME and VALIDTIME from YMD
+        (
+            "20250211",
+            "2025-02-11T18:00:00Z",
+            "@ECF_OUT@/@CASE@/Cycles/@HH@@mm@",
+        ),
+    ],
+)
+@patch("tactus.templates.ecflow.default.get_task")
+@patch("tactus.templates.ecflow.default.EcflowClient")
+@patch("tactus.templates.ecflow.default.EcflowServer")
+@patch("tactus.templates.ecflow.default.EcflowTask", FakeTask)
+def test_ymd_repeat(
+    mock_server, mock_client, mock_get_task, tmp_path, ymd, basetime, joboutdir
+):
+    config = ParsedConfig(
+        BasicConfig.from_file(ConfigParserDefaults.CONFIG_DIRECTORY / "config.toml"),
+        json_schema=ConfigParserDefaults.MAIN_CONFIG_JSON_SCHEMA,
+        host=TactusHost().detect_tactus_host(),
+    )
+    config = config.copy(
+        update={
+            "general": {"times": {"start": "2025-02-09T00:00:00Z"}},
+            "platform": {"scratch": str(tmp_path), "unix_group": ""},
+        }
+    )
+    config_file = str(tmp_path / "config.toml")
+    config.save_as(config_file)
+    mock_get_task.return_value = MagicMock()
+
+    prev_dir = os.getcwd()
+    default_main({
+        "ECF_NAME": "UnitTest",
+        "ECF_PASS": "abc123",
+        "ECF_TRYNO": 1,
+        "ECF_RID": None,
+        "ECF_TIMEOUT": 20,
+        "YMD": ymd,
+        "BASETIME": basetime,
+        "VALIDTIME": basetime,
+        "LOGLEVEL": "INFO",
+        "ARGS": "bd_index_offset_dict={0: 'PT6H'}",
+        "WRAPPER": "",
+        "CONFIG": config_file,
+        "TACTUS_HOME": str(GeneralConstants.PACKAGE_DIRECTORY),
+        "KEEP_WORKDIRS": "0",
+    })
+    os.chdir(prev_dir)
+
+    task_config = mock_get_task.call_args[0][1]
+    assert task_config["general.times.basetime"] == basetime
+    assert task_config["general.times.validtime"] == basetime
+    # The boundary arguments are passed on unchanged
+    assert task_config["task.args.bd_index_offset_dict"] == "{0: 'PT6H'}"
+    assert task_config["collectlogs.hourlogs.joboutdir"] == joboutdir

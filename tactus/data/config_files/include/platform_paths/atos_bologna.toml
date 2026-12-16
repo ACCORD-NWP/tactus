@@ -5,8 +5,10 @@
   albvis_veg_dir = "@PHYSIODATA@/ECOCLIMAP-SG/ALB_SAT"
   archive_root = "@SCRATCH@/@SYS_NAME@/@CASE@/archive"
   archive_types = ["compress", "copy", "ecfs", "fdb"]
+  bator_dir = "@STATIC_DATA@/BATOR"
   bufr_tables = "/usr/local/apps/bufrdc/tables/000424/"
-  da_const_dir = "@STATIC_DATA@/BATOR"
+  ciboulai_token_file = "/home/acrd/public/ciboulai/token.2022-10-20"
+  da_const_dir = "/perm/sis/da/const"
   e923_data = "@PHYSIODATA@/E923_DATA"
   ecoclim_data_path = "@STATIC_DATA@/climate/ecoclimap"
   ecoclimap_bin_dir = "@ecoclim_data_path@"

@@ -116,6 +116,37 @@ def test_create_compile_exp_uses_default_ial_tag_from_config(default_config, mon
     assert captured["config"]["compile.ial_git_version"] == "foo"
 
 
+def test_create_compile_exp_runs_create_exp_without_plugin_args(
+    default_config, monkeypatch
+):
+    """Check the compile command reaches case_setup without the plugin arguments.
+
+    The compile parser does not define --plugin-path/--plugin-name, so create_exp
+    must not require them.
+    """
+    captured = {}
+
+    def fake_case_setup(config, output_file, mod_files, **kwargs):
+        captured.update(kwargs)
+        return output_file
+
+    monkeypatch.setattr("tactus.commands_functions.case_setup", fake_case_setup)
+    monkeypatch.setattr(
+        "tactus.commands_functions.TactusHost.detect_tactus_host",
+        lambda _self: "atos_bologna",
+    )
+
+    parser = get_args_parser()
+    args = parser.parse_args(["compile", "--dry-run"])
+    assert not hasattr(args, "plugin_path")
+    assert not hasattr(args, "plugin_name")
+
+    create_compile_exp(args, default_config)
+
+    assert captured["plugin_path"] is None
+    assert captured["plugin_name"] is None
+
+
 def _make_bundle_build_task(bundle_dir, arch, compiler="intel"):
     """Build a TactusBundleBuild instance without running its __init__."""
     task = TactusBundleBuild.__new__(TactusBundleBuild)
@@ -149,3 +180,47 @@ def test_get_install_subpath_resolves_default_symlink(tmp_path):
     task = _make_bundle_build_task(tmp_path, "myarch/default", "gnu")
 
     assert task.get_install_subpath() == Path("opt")
+
+
+def _run_bundle_build(default_config, tmp_path, monkeypatch, compile_settings):
+    """Build and execute TactusBundleBuild with a mocked BatchJob, returning the cmd."""
+    config = default_config.copy(
+        update={"compile": {"dir": str(tmp_path), **compile_settings}}
+    )
+    task = TactusBundleBuild(config)
+
+    ran = []
+    monkeypatch.setattr(
+        "tactus.tasks.compilation.BatchJob.run", lambda _self, cmd: ran.append(cmd)
+    )
+    task.execute()
+
+    assert len(ran) == 1
+    return ran[0]
+
+
+def test_bundle_build_with_relative_rpaths(default_config, tmp_path, monkeypatch):
+    """Check the relative RPATHs cmake option is passed to ecbundle when enabled."""
+    cmd = _run_bundle_build(
+        default_config, tmp_path, monkeypatch, {"relative_rpaths": True}
+    )
+
+    assert '--cmake="ENABLE_RELATIVE_RPATHS=ON"' in cmd
+
+
+def test_bundle_build_without_relative_rpaths(default_config, tmp_path, monkeypatch):
+    """Check the relative RPATHs cmake option is not passed when disabled."""
+    cmd = _run_bundle_build(
+        default_config, tmp_path, monkeypatch, {"relative_rpaths": False}
+    )
+
+    assert "ENABLE_RELATIVE_RPATHS" not in cmd
+
+
+def test_bundle_build_enables_relative_rpaths_by_default(
+    default_config, tmp_path, monkeypatch
+):
+    """Check relative RPATHs are enabled when `compile.relative_rpaths` is unset."""
+    cmd = _run_bundle_build(default_config, tmp_path, monkeypatch, {})
+
+    assert '--cmake="ENABLE_RELATIVE_RPATHS=ON"' in cmd

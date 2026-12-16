@@ -11,13 +11,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Add `IALDataFetch` task, `FetchDataSuiteDefinition` suite and `tactus fetch-data` command cloning IAL-data and pulling its dvc data. (@pardallio)
-- Add command line options for compilation to `tatcus test`. [#261](https://github.com/ACCORD-NWP/tactus/pull/261)(@uandrae)
+- Add experimental data assimilation chain with surface OI (CANARI, BlendSur) and upper-air 3D-Var (OopsVar), using its own binaries and static data for now. [#309](https://github.com/ACCORD-NWP/tactus/pull/309)(@bstrajnar, @pardallio)
+- Add possibility to set plugin from command line [#305](https://github.com/ACCORD-NWP/tactus/pull/305)(@trygveasp)
+- Add inverted norm checker [#213](https://github.com/ACCORD-NWP/tactus/pull/213)(@uandrae)
+- Optional near-real-time CAMS aerosols in the lateral boundaries, only for CY49t2. [#292](https://github.com/ACCORD-NWP/tactus/pull/292)(@kastelecn)
+- Support for HRES boundaries with GRIB2 encoded surface fields (`HRES_GRIB2`): soil layer fields are retrieved into the SURFEX input and `lnsp` is not the first ICMSH field, as it has no `pv`. Prepared the same for the global DT (`atos_bologna_DT_GRIB2`, placeholder expver and switch date). [#PR](https://github.com/ACCORD-NWP/tactus/pull/PR)(@kastelecn)
+- Reference checker: output results to Ciboulai server [#294](https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
+- Add `suite_control.do_repeat` to run the cycles of one day in a daily ecFlow YMD repeat. [#XXX](https://github.com/ACCORD-NWP/tactus/pull/XXX)(@pardallio)
+
+### Changed
+- Rename `platform.climdata` (`@CLIMDATA@`) to `platform.physiodata` (`@PHYSIODATA@`). (@pardallio)
+- Use single ecf_host on atos_bologna [#327](https://github.com/ACCORD-NWP/tactus/pull/327)(@uandrae)
+- Update gl package reference and the reference checker xtool signal handling [#317](https://github.com/ACCORD-NWP/tactus/pull/317)(@uandrae)
+- Update PR instructions for the case of norm changes [\#319](https://github.com/ACCORD-NWP/tactus/pull/319)(@uandrae)
+- Update IAL reference to CY50T2\_T3rc.01. [#313](https://github.com/ACCORD-NWP/tactus/pull/313)(@uandrae)
+- Activate SST/SIC for HARMONIE\_AROME cy50t2. [\#137](https://github.com/ACCORD-NWP/tactus/pull/137)(@kastelecn)
+- Put the cycle families of the main suite under a `Cycles` family, pass the boundaries to the tasks as offsets to the basetime (`bd_index_offset_dict`), and name the LBC families by the indices of their boundaries (`LBC_0_to_0`, `LBC_1_to_1`, ...). [#XXX](https://github.com/ACCORD-NWP/tactus/pull/XXX)(@pardallio)
+- Always produce LBC for t=0 [#330](https://github.com/ACCORD-NWP/tactus/pull/330)(@uandrae)
+- Restructure csc config settings per cycle. [#229](https://github.com/ACCORD-NWP/tactus/issues/229)(@uandrae)
+
+### Fixed
+- Fix `tactus compile` failing with `AttributeError: 'Namespace' object has no attribute 'plugin_path'`. [#341](https://github.com/ACCORD-NWP/tactus/pull/341)(@pardallio)
+- Use 1 snow leyer fo cy49t2. [#337](https://github.com/ACCORD-NWP/tactus/pull/337)(@kastelecn)
+- Prep read and use date and time from namelist. [#314](https://github.com/ACCORD-NWP/tactus/pull/314)(@kastelecn)
+- Correct climate file name convention for the non-ECOCLIMAP SG case. [#273](https://github.com/ACCORD-NWP/tactus/pull/273)(@uandrae)
+- Read all 5 IFS snow layers in c903 for CY50t2, so the total snow mass is used instead of only the top layer. [#308](https://github.com/ACCORD-NWP/tactus/pull/308)(@kastelecn)
+- Update dynamic namelist: ND4SYS=0, remove obsolete switches.[#316](https://github.com/ACCORD-NWP/tactus/pull/316)(@kastelecn)
+- Remove references to test binaries [#329](https://github.com/ACCORD-NWP/tactus/pull/329)(@uandrae)
+- Enable proper GRIB EPS encoding for files from CY50t2. [#298](https://github.com/ACCORD-NWP/tactus/pull/298)(@uandrae)
+- Fix leading zeros in c903 inputs. [#290](https://github.com/ACCORD-NWP/tactus/pull/290)(@kastelecn)
+- Change order of remove/start in test runner to avoid race condition. [#291](https://github.com/ACCORD-NWP/tactus/pull/291)(@uandrae)
+- Complete the missing configuration section schema [#295](https://github.com/ACCORD-NWP/tactus/pull/295)(@dhaumont)
+
+## [1.5.0] - 2026-11-10
+
+### Added
+- Add `compile.relative_rpaths` option (on by default) to link executables with relative RPATHs. [#302](https://github.com/ACCORD-NWP/tactus/pull/302)(@pardallio)
+- Add check on update to `CHANGELOG.md` for PRs [#283](https://github.com/ACCORD-NWP/tactus/pull/283)(@ewhelan)
+- Add configs for RHEL 9 PC. [#259](https://github.com/ACCORD-NWP/tactus/pull/259)(@ewhelan)
+- Add command line options for compilation to `tactus test`. [#261](https://github.com/ACCORD-NWP/tactus/pull/261)(@uandrae), [#286](https://github.com/ACCORD-NWP/tactus/pull/286)(@uandrae)
 - Add selection of UWC West domain definitions. [#249](https://github.com/ACCORD-NWP/tactus/pull/249)(@ewhelan)
 - Allow specify member information when generating namelists command line. [#244](https://github.com/ACCORD-NWP/tactus/pull/244)(@uandrae)
 - Allow to use duration of start_date specfication in mars config. Allows to introduce start date for IFSENS. [#243](https://github.com/ACCORD-NWP/tactus/pull/243)(@uandrae)
 
 ### Changed
-- Rename `platform.climdata` (`@CLIMDATA@`) to `platform.physiodata` (`@PHYSIODATA@`). (@pardallio)
+- Update Mars request behaviour for levels lists. [#274](https://github.com/ACCORD-NWP/tactus/pull/274)(@pardallio)
+- Updated IAL and utci references. [#285](https://github.com/ACCORD-NWP/tactus/pull/285)(@uandrae)
+- Restore tests for E923Update. [#272](https://github.com/ACCORD-NWP/tactus/pull/272)(@uandrae)
+- Update Harmonie-Arome CY50t2 namelists [#198](https://github.com/ACCORD-NWP/tactus/pull/198)(@ealerskans)
+- Sets defaults for `archiving.hour.copy.config config` as it is not platform dependent. [#259](https://github.com/ACCORD-NWP/tactus/pull/259)(@uandrae)
 - Do not compile CY50T2 for the test-runner by default. [#251](https://github.com/ACCORD-NWP/tactus/pull/251)(@uandrae)
 - Stricter host detection rules for env + hostname definitions. [#254](https://github.com/ACCORD-NWP/tactus/pull/254)(@uandrae)
 - Change confusing trigger warnings to debug loggings. [#239](https://github.com/ACCORD-NWP/tactus/pull/239)(@uandrae)
@@ -25,8 +67,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add option to use other cycle's executables for LBC task. [#223](https://github.com/ACCORD-NWP/tactus/pull/223)(@pardallio)
 
 ### Fixed
-- Improve performance of fix_snow_layer by performing the change in place[#242](https://github.com/ACCORD-NWP/tactus/pull/275)(@dhaumont)
-- Use Python 3.12 in the documentation and package-build workflows, which failed on Ubuntu 26.04 runners. [#PR](https://github.com/ACCORD-NWP/tactus/pull/PR)(@kastelecn)
+- Make usage of compile.ial_dir consistent place[#284](https://github.com/ACCORD-NWP/tactus/pull/284)(@uandrae)
+- Improve performance of fix_snow_layer by performing the change in place[#242](https://github.com/ACCORD-NWP/tactus/pull/242)(@dhaumont)
+- Use Python 3.12 in the documentation and package-build workflows, which failed on Ubuntu 26.04 runners. [#276](https://github.com/ACCORD-NWP/tactus/pull/276)(@kastelecn)
 - Make sure correct monthly data input is used in E923. [#275](https://github.com/ACCORD-NWP/tactus/pull/275)(@uandrae)
 - Make sure E923Update is not executed if create_static_data is false and for more than one member. [#245](https://github.com/ACCORD-NWP/tactus/pull/245)(@uandrae)
 - Correct ttr cleaning. [#260](https://github.com/ACCORD-NWP/tactus/pull/260)(@uandrae)
