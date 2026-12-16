@@ -6,7 +6,7 @@ import shutil
 
 from ..boundary_utils import interpolate_sst_sic
 from ..config_parser import ConfigPaths
-from ..datetime_utils import as_datetime, split_date
+from ..datetime_utils import as_datetime, as_timedelta, split_date
 from ..initial_conditions import InitialConditions
 from ..logs import logger
 from ..namelist import NamelistGenerator, write_namelist
@@ -21,9 +21,10 @@ _NVNUMAX = 284
 _JPANAL = 11
 _NMDI = 2147483647
 _PREDICTORS = {
-    5: 39,  # NAT2: t2m
-    6: 58,  # NAH2: rh2m
-    9: 11,  # NAST: SST
+    5: (39,),  # NAT2: t2m
+    6: (58,),  # NAH2: rh2m
+    8: (80, 92),  # NASN: snow (as HARMONIE and Meteo-France)
+    9: (11,),  # NAST: SST
 }
 # Data types of canari.json read only by the SURFEX OI
 _SURFEX_INPUT_DATA = ("climate_sfx", "ecoclimap")
@@ -40,12 +41,32 @@ def canari_iprsa():
 
     """
     iprsa = [_NMDI] * (_NVNUMAX * _JPANAL)
-    for column, varno in _PREDICTORS.items():
-        iprsa[(column - 1) * _NVNUMAX] = varno
+    for column, varnos in _PREDICTORS.items():
+        start = (column - 1) * _NVNUMAX
+        iprsa[start : start + len(varnos)] = varnos
     return iprsa
 
 
-def canari_namelists(config, ext_sst=False, surfex=True):
+def snow_analysis(config):
+    """Tell if CANARI analyses the snow in this cycle.
+
+    As in HARMONIE, the snow is analysed only at the times of day (durations
+    since 00 UTC) of da.surface.snow_analysis_times, when most SYNOPs report
+    the snow depth.
+
+    Args:
+        config (ParsedConfig): Configuration
+
+    Returns:
+        bool: The basetime is a snow analysis time
+    """
+    basetime = as_datetime(config["general.times.basetime"])
+    time_of_day = basetime - basetime.replace(hour=0, minute=0, second=0, microsecond=0)
+    times = config.get("da.surface.snow_analysis_times", [])
+    return time_of_day in [as_timedelta(t) for t in times]
+
+
+def canari_namelists(config, ext_sst=False, surfex=True, snow=False):
     """Write the CANARI namelists fort.4 and EXSEG1.nam to the current directory.
 
     Args:
@@ -53,6 +74,7 @@ def canari_namelists(config, ext_sst=False, surfex=True):
         ext_sst (bool): The external SST/SIC is linked as ICMSHANALESST
         surfex (bool): Analyse the surface with the SURFEX OI, else the ISBA
             fields of the upper-air file (and write no EXSEG1.nam)
+        snow (bool): Analyse the snow (LAESNM)
 
     """
     nlgen = NamelistGenerator(config, "canari")
@@ -64,6 +86,8 @@ def canari_namelists(config, ext_sst=False, surfex=True):
         blocks.insert(above_base, "canari_ext_sst")
     if not surfex:
         blocks.insert(above_base, "canari_nosfx")
+    if snow:
+        blocks.insert(above_base, "canari_snow")
     nml = nlgen.assemble_namelist("canari")
     if "NAMPRE" not in nml:
         nml["NAMPRE"] = {}
@@ -76,6 +100,15 @@ def canari_namelists(config, ext_sst=False, surfex=True):
     # SURFEX OI: the forecast's SURFEX configuration plus NAM_NACVEG/NAM_ASSIM
     nlgen_surfex = NamelistGenerator(config, "surfex")
     nlgen_surfex.load("canari")
+    if snow:
+        # Above sfx_canari_oi (LAESNM=F), below any namelist_update from the config
+        blocks = nlgen_surfex.cndict["canari"]
+        above_oi = blocks.index("sfx_canari_oi") + 1
+        # HARMONIE resets the SWE on permanent snow every 1 September
+        basetime = as_datetime(config["general.times.basetime"])
+        if (basetime.month, basetime.day) == (9, 1):
+            blocks.insert(above_oi, "sfx_canari_snow_reset")
+        blocks.insert(above_oi, "sfx_canari_snow")
     settings = nlgen_surfex.assemble_namelist("canari")
     nlgen_surfex.write_namelist(settings, "EXSEG1.nam")
 
@@ -142,8 +175,13 @@ class Canari(Task):
             ext_sst = None
             logger.info("Canari: without SURFEX the external SST is not used")
 
+        snow = snow_analysis(self.config)
+        logger.info("Canari: snow analysis {}", "on" if snow else "off")
+
         # --- namelists ---
-        canari_namelists(self.config, ext_sst=ext_sst is not None, surfex=self.surfex)
+        canari_namelists(
+            self.config, ext_sst=ext_sst is not None, surfex=self.surfex, snow=snow
+        )
 
         # --- static input data and climate files ---
         # The climate file of the neighbouring month in time is read as well

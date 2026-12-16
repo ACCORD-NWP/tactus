@@ -467,6 +467,10 @@ canari_ext_sst:
     RCLISST: 1.
 # Without SURFEX: analyse the ISBA fields of the upper-air file (CACSTS) and relax them
 # towards the climate.
+# Snow analysis, only at da.surface.snow_analysis_times (Canari task)
+canari_snow:
+  NACTEX:
+    LAESNM: true
 canari_nosfx:
   NACTEX:
     LAEICS: true

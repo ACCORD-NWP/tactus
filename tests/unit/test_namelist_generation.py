@@ -18,7 +18,7 @@ from tactus.namelist import (
     NamelistIntegrator,
     _resolve_namelist_path,
 )
-from tactus.tasks.canari import canari_namelists
+from tactus.tasks.canari import canari_iprsa, canari_namelists, snow_analysis
 
 
 @pytest.fixture
@@ -310,6 +310,56 @@ def test_canari_namelists_soda(default_config, tmp_path, monkeypatch, csc, soda)
     if soda:
         assert nam_assim["CASSIM_SEA"] == "INPUT"
         assert nam_assim["LEXTRAP_SEA"] is False
+
+
+@pytest.mark.parametrize(
+    ("basetime", "snow", "reset"),
+    [
+        ("2025-02-09T06:00:00Z", True, False),
+        ("2025-02-09T03:00:00Z", False, False),
+        ("2025-09-01T06:00:00Z", True, True),
+    ],
+)
+def test_canari_namelists_snow(
+    default_config, tmp_path, monkeypatch, basetime, snow, reset
+):
+    """CANARI and SODA analyse the snow only at da.surface.snow_analysis_times."""
+    monkeypatch.chdir(tmp_path)
+    config = default_config.copy(
+        update={
+            "general": {"csc": "HARMONIE_AROME", "times": {"basetime": basetime}},
+            "da": {"surface": {"snow_analysis_times": ["PT6H"]}},
+        }
+    )
+    assert snow_analysis(config) is snow
+
+    canari_namelists(config, snow=snow_analysis(config))
+
+    block = re.search(
+        r"&nactex\b.*?^\s*/", Path("fort.4").read_text(), re.I | re.M | re.S
+    )
+    assert f90nml.reads(block.group(0))["NACTEX"]["LAESNM"] is snow
+    nam_assim = f90nml.read("EXSEG1.nam")["NAM_ASSIM"]
+    assert nam_assim["LAESNM"] is snow
+    assert nam_assim.get("LSDPSMIN", False) is snow
+    assert nam_assim.get("LSDPSINI", False) is reset
+    assert nam_assim["LRELCLIMSNOW"] is False
+
+
+def test_canari_iprsa_snow():
+    """The snow analysis (NASN, column 8) has the predictors of HARMONIE: 80, 92."""
+    nvnumax = 284
+    iprsa = canari_iprsa()
+    assert iprsa[7 * nvnumax : 7 * nvnumax + 3] == [80, 92, 2147483647]
+    assert iprsa[4 * nvnumax] == 39
+
+
+def test_snow_analysis_default(default_config):
+    """Without da.surface.snow_analysis_times there is no snow analysis."""
+    config = default_config.copy(
+        update={"general": {"times": {"basetime": "2025-02-09T06:00:00Z"}}}
+    )
+    assert snow_analysis(config) is False
 
 
 if __name__ == "__main__":

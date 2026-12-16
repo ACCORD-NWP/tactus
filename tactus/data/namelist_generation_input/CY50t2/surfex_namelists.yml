@@ -179,6 +179,20 @@ sfx_canari_oi:
     # leaving a zero-mass top layer over snow that crashes SNOW3L at step 0.
     LRELCLIMSNOW: False
 
+# Snow analysis, only at da.surface.snow_analysis_times (Canari task), as HARMONIE: keep
+# at least XSDPSMIN kg/m2 of SWE on permanent snow.
+sfx_canari_snow:
+  NAM_ASSIM:
+    LAESNM: True
+    LSDPSMIN: True
+    XSDPSMIN: 1.7
+
+# Snow analysis on 1 September: reset the SWE on permanent snow to XSDPSINI kg/m2.
+sfx_canari_snow_reset:
+  NAM_ASSIM:
+    LSDPSINI: True
+    XSDPSINI: 33.
+
 # On top of sfx_canari_oi: SODA OI called by CANARI (LL_SODA), settings of HARMONIE
 # ANASURF=CANARI_OI_MAIN. LECSST and LREAD_SST_FROM_FILE are only read by offline SODA.
 sfx_canari_soda:

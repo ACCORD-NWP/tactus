@@ -7,6 +7,10 @@
 [general.namelist]
   radiation_frequency = "PT15M"
 
+# As HARMONIE: snow analysis at 06 UTC, when most SYNOPs report the snow depth
+[da.surface]
+  snow_analysis_times = ["PT6H"]
+
 [domain]
   orographic_smoothing_method = "spectral"
 

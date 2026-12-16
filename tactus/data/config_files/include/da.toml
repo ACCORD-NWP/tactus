@@ -13,6 +13,7 @@
   nbpool = 16
   canari_halo = false
   external_sst = true
+  snow_analysis_times = []
 
 [da.upper_air]
   method = "3DVAR"
