@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Update PR instructions for the case of norm changes [\#319](https://github.com/ACCORD-NWP/tactus/pull/319)(@uandrae)
 - Update IAL reference to CY50T2\_T3rc.01. [#313](https://github.com/ACCORD-NWP/tactus/pull/313)(@uandrae)
 - Activate SST/SIC for HARMONIE\_AROME cy50t2. [\#137](https://github.com/ACCORD-NWP/tactus/pull/137)(@kastelecn)
-- Put the cycle families of the main suite under a `Cycles` family, pass the boundaries to the tasks as offsets to the basetime (`bd_index_offset_dict`), and number the LBC families (`part_1`, `part_2`, ...). [#XXX](https://github.com/ACCORD-NWP/tactus/pull/XXX)(@pardallio)
+- Put the cycle families of the main suite under a `Cycles` family, pass the boundaries to the tasks as offsets to the basetime (`bd_index_offset_dict`), and name the LBC families by the indices of their boundaries (`LBC_0_to_0`, `LBC_1_to_1`, ...). [#XXX](https://github.com/ACCORD-NWP/tactus/pull/XXX)(@pardallio)
 - Always produce LBC for t=0 [#330](https://github.com/ACCORD-NWP/tactus/pull/330)(@uandrae)
 - Restructure csc config settings per cycle. [#229](https://github.com/ACCORD-NWP/tactus/issues/229)(@uandrae)
 

@@ -210,6 +210,20 @@ def lbc_offsets(bd_index_time_dict: Dict[int, str], basetime: datetime) -> Dict[
     }
 
 
+def lbc_batch_name(bd_index_time_dict: Dict[int, str]) -> str:
+    """Return the family name of an LBC batch, from its first and last index.
+
+    The indices do not depend on the date, so the name holds in a YMD repeat.
+
+    Args:
+        bd_index_time_dict (Dict[int, str]): LBC indices and times of the batch
+
+    Returns:
+        str: Family name, e.g. LBC_0_to_2
+    """
+    return f"LBC_{min(bd_index_time_dict)}_to_{max(bd_index_time_dict)}"
+
+
 def add_lbc_limit(
     family: EcflowSuiteFamily, name: str, config, dry_run: bool
 ) -> Optional[EcflowSuiteLimit]:

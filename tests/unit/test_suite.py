@@ -27,6 +27,7 @@ from tactus.suites.suite_utils import (
     Cycles,
     combine_triggers,
     daily_repeat,
+    lbc_batch_name,
     lbc_times_generator,
     slaf_planner,
 )
@@ -451,13 +452,13 @@ class TestSuite:
                 day = task["self"].path.split("/Cycles/")[1][:8]
                 family = task["self"].path.split("/")[-2]
                 args.setdefault(day, []).append((family, task["variables"]["ARGS"]))
-        # The LBC families are numbered
+        # The LBC families are named by the indices of their boundaries
         assert [family for family, _ in args["20220503"]] == [
-            "part_1",
-            "part_2",
-            "part_3",
-            "part_4",
-            "part_5",
+            "LBC_0_to_6",
+            "LBC_7_to_13",
+            "LBC_14_to_20",
+            "LBC_21_to_27",
+            "LBC_28_to_30",
         ]
         assert "bd_index_offset_dict" in args["20220503"][0][1]
         assert "P1DT6H" in args["20220503"][-1][1]
@@ -508,7 +509,7 @@ class TestSuite:
                 ))
         for name in ("C903Cams", "MergeCamsLbc"):
             later = args[name, "20220503"]
-            assert [family for family, _ in later][:2] == ["part_1", "part_2"]
+            assert [family for family, _ in later][:2] == ["LBC_0_to_6", "LBC_7_to_13"]
             assert all("bd_index_offset_dict" in arg for _, arg in later)
             assert later == args[name, "20220504"]
 
@@ -599,7 +600,7 @@ class TestSuite:
 
         # LBC0 is always produced (#330): the first boundary task of every cycle
         # has index 0, also after the start cycle
-        first_parts = [n for n in nodes if n.name == "C903" and "/part_1/" in n.path]
+        first_parts = [n for n in nodes if n.name == "C903" and "/LBC_0_to_" in n.path]
         assert {n.path.split("/Cycles/")[1].split("/")[0] for n in first_parts} == (
             {"0000", "1200"}
             if do_repeat
@@ -1415,3 +1416,14 @@ class TestMirrorFamilyDirect:
 
         assert fam.ecf_node is not None
         assert len(fam.ecf_node.children) == 3
+
+
+@pytest.mark.parametrize(
+    ("batch", "expected"),
+    [
+        ({0: "2022-01-01T00:00:00"}, "LBC_0_to_0"),
+        ({3: "2022-01-01T09:00:00", 4: "2022-01-01T12:00:00"}, "LBC_3_to_4"),
+    ],
+)
+def test_lbc_batch_name(batch, expected):
+    assert lbc_batch_name(batch) == expected
