@@ -27,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Restructure csc config settings per cycle. [#229](https://github.com/ACCORD-NWP/tactus/issues/229)(@uandrae)
 
 ### Fixed
-- Fix `tactus compile` failing with `AttributeError: 'Namespace' object has no attribute 'plugin_path'`. [#PR](https://github.com/ACCORD-NWP/tactus/pull/PR)(@pardallio)
+- Fix `tactus compile` failing with `AttributeError: 'Namespace' object has no attribute 'plugin_path'`. [#341](https://github.com/ACCORD-NWP/tactus/pull/341)(@pardallio)
 - Use 1 snow leyer fo cy49t2. [#337](https://github.com/ACCORD-NWP/tactus/pull/337)(@kastelecn)
 - Prep read and use date and time from namelist. [#314](https://github.com/ACCORD-NWP/tactus/pull/314)(@kastelecn)
 - Correct climate file name convention for the non-ECOCLIMAP SG case. [#273](https://github.com/ACCORD-NWP/tactus/pull/273)(@uandrae)
