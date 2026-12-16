@@ -258,6 +258,8 @@ class TestSuite:
             {"suite_control": {"do_creategrib_static": True}},
             # Non-decadal PGD branch.
             {"pgd": {"one_decade": False}},
+            # Decadal PGD branch (requires ecoclimap_sg).
+            {"pgd": {"ecoclimap_sg": True}},
             # IOmerge/CreateGrib/ArchiveFDB branches in ForecastFamily.
             {
                 "creategrib": {"CreateGrib": {"conversions": ["sfx"]}},
@@ -271,6 +273,7 @@ class TestSuite:
             # E923MonthlyFamily month-wraparound: January end (last_month -> 12).
             {
                 "general": {
+                    "full_year_climate": False,
                     "times": {
                         "start": "2022-01-10T00:00:00Z",
                         "end": "2022-01-12T00:00:00Z",
@@ -280,6 +283,7 @@ class TestSuite:
             # E923MonthlyFamily month-wraparound: December end (next_month -> 1).
             {
                 "general": {
+                    "full_year_climate": False,
                     "times": {
                         "start": "2022-12-10T00:00:00Z",
                         "end": "2022-12-12T00:00:00Z",
@@ -819,8 +823,6 @@ class TestLbcTimesGenerator:
                 basetime=datetime(2022, 1, 1, 0),
                 endtime=datetime(2022, 1, 1, 6),
                 step=timedelta(hours=3),
-                mode="start",
-                is_first_cycle=True,
             )
         )
         assert result == [
@@ -835,11 +837,10 @@ class TestLbcTimesGenerator:
                 basetime=datetime(2022, 1, 1, 0),
                 endtime=datetime(2022, 1, 1, 6),
                 step=timedelta(hours=3),
-                mode="start",
-                is_first_cycle=False,
             )
         )
         assert result == [
+            {0: "2022-01-01T00:00:00"},
             {1: "2022-01-01T03:00:00"},
             {2: "2022-01-01T06:00:00"},
         ]
@@ -850,11 +851,10 @@ class TestLbcTimesGenerator:
                 basetime=datetime(2022, 1, 1, 0),
                 endtime=datetime(2022, 1, 1, 6),
                 step=timedelta(hours=3),
-                mode="restart",
-                is_first_cycle=True,
             )
         )
         assert result == [
+            {0: "2022-01-01T00:00:00"},
             {1: "2022-01-01T03:00:00"},
             {2: "2022-01-01T06:00:00"},
         ]
@@ -865,9 +865,6 @@ class TestLbcTimesGenerator:
                 basetime=datetime(2022, 1, 1, 0),
                 endtime=datetime(2022, 1, 1, 6),
                 step=timedelta(hours=3),
-                mode="restart",
-                is_first_cycle=True,
-                upd_sst_sic=True,
             )
         )
         assert result == [
@@ -882,8 +879,6 @@ class TestLbcTimesGenerator:
                 basetime=datetime(2022, 1, 1, 0),
                 endtime=datetime(2022, 1, 1, 9),
                 step=timedelta(hours=3),
-                mode="start",
-                is_first_cycle=True,
                 lbc_per_task=2,
             )
         )
@@ -898,8 +893,6 @@ class TestLbcTimesGenerator:
                 basetime=datetime(2022, 1, 1, 0),
                 endtime=datetime(2022, 1, 1, 0),
                 step=timedelta(hours=3),
-                mode="start",
-                is_first_cycle=True,
                 lbc_per_task=2,
             )
         )

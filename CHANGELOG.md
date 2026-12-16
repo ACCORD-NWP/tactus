@@ -15,8 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add inverted norm checker [#213](https://github.com/ACCORD-NWP/tactus/pull/213)(@uandrae)
 - Optional near-real-time CAMS aerosols in the lateral boundaries, only for CY49t2. [#292](https://github.com/ACCORD-NWP/tactus/pull/292)(@kastelecn)
 - Support for HRES boundaries with GRIB2 encoded surface fields (`HRES_GRIB2`): soil layer fields are retrieved into the SURFEX input and `lnsp` is not the first ICMSH field, as it has no `pv`. Prepared the same for the global DT (`atos_bologna_DT_GRIB2`, placeholder expver and switch date). [#PR](https://github.com/ACCORD-NWP/tactus/pull/PR)(@kastelecn)
-- Reference checker: output results to Ciboulai server [#294](
-https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
+- Reference checker: output results to Ciboulai server [#294](https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
 - Add `suite_control.do_repeat` to run the cycles of one day in a daily ecFlow YMD repeat. [#XXX](https://github.com/ACCORD-NWP/tactus/pull/XXX)(@pardallio)
 
 ### Changed
@@ -25,12 +24,16 @@ https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
 - Update PR instructions for the case of norm changes [\#319](https://github.com/ACCORD-NWP/tactus/pull/319)(@uandrae)
 - Update IAL reference to CY50T2\_T3rc.01. [#313](https://github.com/ACCORD-NWP/tactus/pull/313)(@uandrae)
 - Activate SST/SIC for HARMONIE\_AROME cy50t2. [\#137](https://github.com/ACCORD-NWP/tactus/pull/137)(@kastelecn)
-- Put the cycle families of the main suite under a `Cycles` family, pass the boundaries to the tasks as offsets to the basetime (`bd_index_offset_dict`), decide when the tasks run whether boundary index 0 is needed, and number the LBC families (`part_1`, `part_2`, ...). [#XXX](https://github.com/ACCORD-NWP/tactus/pull/XXX)(@pardallio)
-
-### Changed
+- Put the cycle families of the main suite under a `Cycles` family, pass the boundaries to the tasks as offsets to the basetime (`bd_index_offset_dict`), and number the LBC families (`part_1`, `part_2`, ...). [#XXX](https://github.com/ACCORD-NWP/tactus/pull/XXX)(@pardallio)
+- Always produce LBC for t=0 [#330](https://github.com/ACCORD-NWP/tactus/pull/330)(@uandrae)
 - Restructure csc config settings per cycle. [#229](https://github.com/ACCORD-NWP/tactus/issues/229)(@uandrae)
 
 ### Fixed
+- Prep read and use date and time from namelist. [#314](https://github.com/ACCORD-NWP/tactus/pull/314)(@kastelecn)
+- Correct climate file name convention for the non-ECOCLIMAP SG case. [#273](https://github.com/ACCORD-NWP/tactus/pull/273)(@uandrae)
+- Read all 5 IFS snow layers in c903 for CY50t2, so the total snow mass is used instead of only the top layer. [#308](https://github.com/ACCORD-NWP/tactus/pull/308)(@kastelecn)
+- Update dynamic namelist: ND4SYS=0, remove obsolete switches.[#316](https://github.com/ACCORD-NWP/tactus/pull/316)(@kastelecn)
+- Remove references to test binaries [#329](https://github.com/ACCORD-NWP/tactus/pull/329)(@uandrae)
 - Enable proper GRIB EPS encoding for files from CY50t2. [#298](https://github.com/ACCORD-NWP/tactus/pull/298)(@uandrae)
 - Fix leading zeros in c903 inputs. [#290](https://github.com/ACCORD-NWP/tactus/pull/290)(@kastelecn)
 - Change order of remove/start in test runner to avoid race condition. [#291](https://github.com/ACCORD-NWP/tactus/pull/291)(@uandrae)

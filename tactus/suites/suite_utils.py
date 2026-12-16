@@ -140,9 +140,6 @@ def lbc_times_generator(
     basetime: datetime,
     endtime: datetime,
     step: timedelta,
-    mode: str = "start",
-    is_first_cycle: bool = True,
-    upd_sst_sic: bool = False,
     lbc_per_task: int = 1,
 ) -> Generator[Dict[int, str], None, None]:
     """Generate lbc times.
@@ -153,9 +150,6 @@ def lbc_times_generator(
         basetime: The base time.
         endtime: The end time.
         step: The step size.
-        mode: The mode of tactus.
-        is_first_cycle: Whether this is the first cycle.
-        upd_sst_sic: Whether to update SST/SIC.
         lbc_per_task: Number of LBC assigned to each task. Default 1.
 
     Returns:
@@ -165,12 +159,6 @@ def lbc_times_generator(
             datetime: The time period for which the next LBC will be computed.
     """
     index = 0
-    if (
-        mode == "restart" or (mode == "start" and not is_first_cycle)
-    ) and not upd_sst_sic:
-        basetime += step
-        index = 1
-
     while basetime <= endtime:
         batch: Dict[int, datetime] = {}
 
@@ -202,38 +190,8 @@ def cycle_lbc_batches(config, cycles: Cycles) -> Generator[Dict[int, str], None,
         basetime,
         basetime + as_timedelta(config["general.times.forecast_range"]),
         as_timedelta(config["boundaries.bdint"]),
-        mode=config["suite_control.mode"],
-        is_first_cycle=cycles.current_index == 0,
-        upd_sst_sic=config["general.upd_sst_sic"],
         lbc_per_task=int(config["boundaries.lbc_per_task"]),
     )
-
-
-def interpolated_lbcs(
-    config, bd_index_time_dict: Dict[int, str], is_first_cycle: bool
-) -> Dict[int, str]:
-    """Return the LBCs of a batch that are interpolated (C903/E927).
-
-    When cycling without assimilation, LBC 0 is not interpolated. It is only in
-    the batch for the SST/SIC interpolation.
-
-    Args:
-        config (ParsedConfig): Configuration
-        bd_index_time_dict (Dict[int, str]): LBC indices and times of the batch
-        is_first_cycle (bool): Whether this is the first cycle
-
-    Returns:
-        Dict[int, str]: The LBC indices and times to interpolate
-    """
-    mode = config["suite_control.mode"]
-    has_bd_index_zero = 0 in bd_index_time_dict
-    is_restart_with_bd_zero = mode == "restart" and has_bd_index_zero
-    is_start_with_bd_zero = mode == "start" and has_bd_index_zero and not is_first_cycle
-    if not config["suite_control.do_assimilation"] and (
-        is_restart_with_bd_zero or is_start_with_bd_zero
-    ):
-        return {k: v for k, v in bd_index_time_dict.items() if k != 0}
-    return bd_index_time_dict
 
 
 def lbc_offsets(bd_index_time_dict: Dict[int, str], basetime: datetime) -> Dict[int, str]:

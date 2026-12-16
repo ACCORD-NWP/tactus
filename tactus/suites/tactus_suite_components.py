@@ -32,7 +32,6 @@ from tactus.suites.suite_utils import (
     add_lbc_limit,
     cycle_lbc_batches,
     daily_repeat,
-    interpolated_lbcs,
     lbc_offsets,
     slaf_planner,
 )
@@ -115,11 +114,10 @@ class E923MonthlyFamily(EcflowSuiteFamily):
             "Q4": "10,11,12",
         }
 
-        if config["pgd.one_decade"]:
+        if not config["general.full_year_climate"]:
             month_list = get_month_list(
                 config["general.times.start"], config["general.times.end"], extend=True
             )
-
             seasons = {}
             for mm in sorted(month_list):
                 seasons[f"m{mm:02d}"] = f"{mm:02d}"
@@ -161,7 +159,7 @@ class PgdNode(EcflowSuiteFamily, EcflowSuiteTask):
         limit=None,
     ):
         """Class initialization."""
-        if config["pgd.one_decade"]:
+        if config["pgd.one_decade"] and config["pgd.ecoclimap_sg"]:
             EcflowSuiteFamily.__init__(
                 self,
                 node_name,
@@ -826,9 +824,6 @@ class CamsAerosolsFamily(EcflowSuiteFamily):
         self.c903_tasks = {}
         basetime = as_datetime(cycles.current_cycle.basetime)
         for lbc_part, batch in enumerate(cycle_lbc_batches(config, cycles), 1):
-            bd_index_time_dict = interpolated_lbcs(
-                config, batch, cycles.current_index == 0
-            )
             batch_family = EcflowSuiteFamily(
                 f"part_{lbc_part}",
                 lbc_family,
@@ -836,7 +831,7 @@ class CamsAerosolsFamily(EcflowSuiteFamily):
                 ecf_files_remotely=ecf_files_remotely,
                 limit=limit,
             )
-            offsets = lbc_offsets(bd_index_time_dict, basetime)
+            offsets = lbc_offsets(batch, basetime)
             task = EcflowSuiteTask(
                 "C903Cams",
                 batch_family,
@@ -848,7 +843,7 @@ class CamsAerosolsFamily(EcflowSuiteFamily):
                 trigger=self.marsprep,
                 ecf_files_remotely=ecf_files_remotely,
             )
-            for bd_index in bd_index_time_dict:
+            for bd_index in batch:
                 self.c903_tasks[bd_index] = task
 
     def c903_tasks_for(self, bd_indices) -> List[EcflowSuiteTask]:
@@ -1008,7 +1003,6 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
         lbc_time_generator: Generator[Tuple[List[int], List[datetime]], None, None],
         trigger=None,
         ecf_files_remotely=None,
-        is_first_cycle: bool = True,
         limit: Optional[EcflowSuiteLimit] = None,
         member=0,
         do_slaf=False,
@@ -1023,7 +1017,6 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
         self.input_template = input_template
         self.ecf_files = ecf_files
         self.ecf_files_remotely = ecf_files_remotely
-        self.is_first_cycle = is_first_cycle
         self.limit = limit
         self.bdint = bdint
         self.member = member
@@ -1058,18 +1051,11 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
             interpolation_task_name = "GlBd"
         else:
             interpolation_task_name = "E927"
-        for lbc_part, bd_index_time_dict_sst in enumerate(self.lbc_time_generator, 1):
-            bd_index_time_dict = interpolated_lbcs(
-                self.config, bd_index_time_dict_sst, self.is_first_cycle
-            )
-
+        for lbc_part, bd_index_time_dict in enumerate(self.lbc_time_generator, 1):
             args = (
                 f"bd_index_offset_dict={lbc_offsets(bd_index_time_dict, self.basetime)};"
                 "prep_step=False"
             )
-            # With mode "start", the boundary tasks decide when they run whether
-            # index 0 is needed, as the cycle family of the start cycle may run
-            # again for later dates in a YMD repeat (see Boundary)
             variables = {"ARGS": args}
             member = self.member
 
@@ -1135,7 +1121,7 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
             if self.do_slaf:
                 addpert_args += f";doer0={doer};part0={part};me={self.member}"
             if self.config["general.upd_sst_sic"] and interpolation_task_name == "C903":
-                offsets = lbc_offsets(bd_index_time_dict_sst, self.basetime)
+                offsets = lbc_offsets(bd_index_time_dict, self.basetime)
                 args = f"bd_index_offset_dict={offsets};prep_step=False"
                 variables = {"ARGS": args}
                 EcflowSuiteTask(
@@ -1332,7 +1318,6 @@ class LBCFamily(EcflowSuiteFamily):
             cycle_lbc_batches(config, cycles),
             trigger=lbc_family_trigger,
             ecf_files_remotely=ecf_files_remotely,
-            is_first_cycle=cycles.current_index == 0,
             limit=lbc_limit,
             member=member,
             do_slaf=config["boundaries.do_slaf"],
