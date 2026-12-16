@@ -31,6 +31,7 @@
   do_slaf = false
   humi_gp = true
   max_interpolation_tasks = 10
+  n_snow_layers = 5
   slafdiff = "PT0H"
   slafk = 1.0
   slaflag = "PT0H"
@@ -118,9 +119,10 @@
   active = false
 
 [pgd]
-  npatch = 3
-  one_decade = true
+  npatch = 1
+  one_decade = false
   use_osm = false
+  ecoclimap_sg = false
 
 [suite_control]
   create_static_data = true

@@ -35,6 +35,7 @@ pgd:
 
 prep:
   - sfx_io
+  - sfx_prep_atm
   - sfx_prep_sea
   - sfx_prep_isba_@CSC@
   - ${prep_bdmodel_@BDMODEL_SFX@}

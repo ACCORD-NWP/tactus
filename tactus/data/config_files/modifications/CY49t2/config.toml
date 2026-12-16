@@ -1,5 +1,6 @@
 [boundaries]
   fix_snow_layer = true
+  n_snow_layers = 1
 
 [general]
   cycle = "CY49t2"
@@ -17,6 +18,7 @@
 
 [pgd]
   npatch = 3
+  one_decade = true
 
 [submission]
   gl_version = "gl-v1.9.2"
