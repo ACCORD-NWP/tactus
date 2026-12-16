@@ -180,10 +180,12 @@ def create_compile_exp(args, config):
         )
     )
 
+    tactus_home = Path(set_tactus_home(config, args.tactus_home))
+    modifications = tactus_home / "data/config_files/modifications"
     args.config_mods = [
-        "tactus/data/config_files/modifications/@HOST@.toml",
-        "tactus/data/config_files/modifications/compile_suite.toml",
-        "tactus/data/config_files/modifications/compile_@HOST@.toml",
+        modifications / "@HOST@.toml",
+        modifications / "compile_suite.toml",
+        modifications / "compile_@HOST@.toml",
     ]
 
     create_exp(args, config)

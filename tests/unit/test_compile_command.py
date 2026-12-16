@@ -82,6 +82,7 @@ def test_create_compile_exp_sets_ial_tag_and_forced_modifications(
         keep_def_file=False,
         expand_config=False,
         compiler=None,
+        tactus_home=None,
     )
 
     create_compile_exp(args, default_config)
@@ -89,11 +90,15 @@ def test_create_compile_exp_sets_ial_tag_and_forced_modifications(
     assert captured["args"] is args
     assert captured["config"]["compile.ial_git_version"] == "feature/test-branch"
 
+    # The modifications are found from tactus_home, not from the working directory
+    modifications = args.config_mods[1].parent
     assert args.config_mods == [
-        "tactus/data/config_files/modifications/@HOST@.toml",
-        "tactus/data/config_files/modifications/compile_suite.toml",
-        "tactus/data/config_files/modifications/compile_@HOST@.toml",
+        modifications / "@HOST@.toml",
+        modifications / "compile_suite.toml",
+        modifications / "compile_@HOST@.toml",
     ]
+    assert modifications.is_absolute()
+    assert (modifications / "compile_suite.toml").is_file()
 
 
 def test_create_compile_exp_uses_default_ial_tag_from_config(default_config, monkeypatch):
