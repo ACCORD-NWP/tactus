@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Restructure csc config settings per cycle. [#229](https://github.com/ACCORD-NWP/tactus/issues/229)(@uandrae)
 
 ### Fixed
+- Use 1 snow leyer fo cy49t2. [#337](https://github.com/ACCORD-NWP/tactus/pull/337)(@kastelecn)
 - Prep read and use date and time from namelist. [#314](https://github.com/ACCORD-NWP/tactus/pull/314)(@kastelecn)
 - Correct climate file name convention for the non-ECOCLIMAP SG case. [#273](https://github.com/ACCORD-NWP/tactus/pull/273)(@uandrae)
 - Read all 5 IFS snow layers in c903 for CY50t2, so the total snow mass is used instead of only the top layer. [#308](https://github.com/ACCORD-NWP/tactus/pull/308)(@kastelecn)
