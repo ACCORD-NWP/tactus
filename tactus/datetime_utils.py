@@ -2,7 +2,7 @@
 """Implement helper routines to deal with dates and times."""
 
 from datetime import datetime, timedelta, timezone
-from typing import List, Tuple, Union, Optional
+from typing import List, Optional, Tuple, Union
 
 import dateutil.parser
 import isodate
@@ -10,6 +10,7 @@ from dateutil.relativedelta import relativedelta
 from dateutil.utils import default_tzinfo
 
 from .aux_types import QuasiConstant
+from .logs import logger
 
 
 class DatetimeConstants(QuasiConstant):
@@ -358,7 +359,8 @@ def td2min(td):
     return str(int(td.total_seconds() / 60))
 
 
-class TimeInformation():
+class TimeInformation:
+    """Time information class to hold various time-related attributes."""
 
     def __init__(
         self,
@@ -369,6 +371,16 @@ class TimeInformation():
         basetime: Optional[datetime] = None,
         validtime: Optional[datetime] = None,
     ):
+        """Initialize TimeInformation.
+
+        Args:
+            starttime (datetime): Start time
+            endtime (datetime, optional): End time
+            forecast_range (timedelta, optional): Forecast range
+            cycle_length (timedelta, optional): Cycle length
+            basetime (datetime, optional): Base time
+            validtime (datetime, optional): Valid time
+        """
         self.starttime = starttime
         self.endtime = endtime
         self.forecast_range = forecast_range
@@ -376,64 +388,27 @@ class TimeInformation():
         self.basetime = basetime
         if basetime is None:
             self.basetime = starttime
-        self.validtime = validtime
+        self._validtime = validtime
 
+    def get_leadtime(self) -> Optional[timedelta]:
+        """Calculate lead time based on validtime and basetime."""
+        if self.validtime is not None and self.basetime is not None:
+            return self._validtime - self.basetime
+        return None
 
-class TimeInformationFromConfig(TimeInformation):
+    @property
+    def validtime(self):
+        """Get the valid time."""
+        return self._validtime
 
-    def __init__(self, config):
-        """Initialize TimeInformationFromConfig.
+    @validtime.setter
+    def validtime(self, validtime: datetime):
+        """Set the valid time."""
+        self._validtime = validtime
 
-        Args:
-            config (ParsedConfig): Configuration
-
-        """
-        start = config["general.times.start"]
-        end = config["general.times.end"]
-        basetime = config["general.times.basetime"]
-        validtime = config["general.times.validtime"]
-        forecast_range = config["general.times.forecast_range"]
-        cycle_length = config["general.times.cycle_length"]
-
-        '''
-        if "start" in times:
-            times.update({"start": evaluate_date(times["start"])})
-        if "basetime" not in times:
-            times.update({"basetime": times["start"]})
-            logger.debug("Set basetime to {}", times["basetime"])
-        if "validtime" not in times:
-            try:
-                times.update({"validtime": times["basetime"]})
-            except KeyError:
-                times.update({"validtime": times["start"]})
-            logger.debug("Set validtime to {}", times["validtime"])
-        if "start" not in times:
-            times.update({"start": times["basetime"]})
-            logger.debug("Set start to {}", times["start"])
-
-        if "end" not in times:
-            times.update({"end": times["basetime"]})
-            logger.debug("Set end to {}", times["end"])
-
-        times.update({"start": evaluate_date(times["start"])})
-        times.update({"end": evaluate_date(times["end"], reference_date=times["start"])})
-
-        if as_datetime(times["start"]) > as_datetime(times["end"]):
-            raise ValueError(
-                (
-                    f"general.times.start ({times['start']}) "
-                    + "cannot be larger than "
-                    + f"general.times.end ({times['end']})"
-                )
-            )
-        return {"general": {"times": times}}
-        '''
-
-        super().__init__(
-            start,
-            end_time=end,
-            basetime=basetime,
-            validtime=validtime,
-            forecast_range=forecast_range,
-            cycle_length=cycle_length
-        )
+    def set_validtime_from_leadtime(self, leadtime: timedelta):
+        """Set valid time based on lead time and basetime."""
+        if self.basetime is not None:
+            self._validtime = self.basetime + leadtime
+        else:
+            logger.warning("Basetime is not set. Cannot calculate validtime.")

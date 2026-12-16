@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from tactus.boundary_utils import Boundary
-from tactus.datetime_utils import as_datetime, as_timedelta
+from tactus.datetime_utils import as_timedelta
 from tactus.logs import logger
 from tactus.mars_utils import (
     add_additional_file_specific_data,
@@ -51,8 +51,8 @@ class MarsprepCams(Marsprep):
         """
         Task.__init__(self, config, __class__.__name__)
 
-        self.basetime = as_datetime(self.config["general.times.basetime"])
-        forecast_range = as_timedelta(self.config["general.times.forecast_range"])
+        self.basetime = self.timeinfo.basetime
+        forecast_range = self.timeinfo.forecast_range
 
         self.boundary = Boundary(config, self.timeinfo, cams=True)
         check_data_available(self.boundary.bd_basetime, self.mars)

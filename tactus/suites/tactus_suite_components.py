@@ -1,6 +1,6 @@
 """Module to create the different parts of the tactus ecFlow suite."""
 
-from datetime import datetime, timedelta, TimeInformationFromConfig
+from datetime import datetime, timedelta
 from itertools import tee
 from typing import Generator, List, Optional, Tuple
 
@@ -35,6 +35,7 @@ from tactus.suites.suite_utils import (
     lbc_batch_name,
     slaf_planner,
 )
+from tactus.tasks.base import TimeInformationFromConfig
 from tactus.toolbox import Platform
 
 

@@ -38,6 +38,7 @@ class Boundary:
 
         Args:
             config (ParsedConfig): Configuration
+            timeinfo (TimeInformation): Time information
             cams (bool): Use the CAMS forecast (nrt_aerosols) as host model
                 instead of boundaries.bdmodel. Defaults to False.
 
@@ -47,6 +48,8 @@ class Boundary:
         platform = Platform(config)
 
         basetime = timeinfo.basetime
+        print(type(basetime))
+        print(basetime)
         self.forecast_range = timeinfo.forecast_range
 
         try:

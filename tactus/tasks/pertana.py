@@ -42,7 +42,7 @@ class Pertana(Task):
             nl.close()
 
         """Find initial file"""
-        initfile, _, _ = InitialConditions(self.config).find_initial_files(
+        initfile, _, _ = InitialConditions(self.config, self.timeinfo).find_initial_files(
             "Pertana", types=["atm"]
         )
         self.fmanager.input(initfile, "FILE1")

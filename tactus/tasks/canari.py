@@ -107,9 +107,9 @@ class Canari(Task):
         self.fmanager.input_data_iterator(input_data)
 
         # --- first guess ---
-        fg_atm, fg_sfx, _ = InitialConditions(self.config).find_initial_files(
-            "Canari", fail=True
-        )
+        fg_atm, fg_sfx, _ = InitialConditions(
+            self.config, self.timeinfo
+        ).find_initial_files("Canari", fail=True)
         for link in [
             "ICMSHCYCLINIT",
             "ICMGGCYCLINIT",

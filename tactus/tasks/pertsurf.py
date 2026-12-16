@@ -33,9 +33,9 @@ class PertSurf(Task):
         ensmbr = self.config["general.member"]
 
         # Surface initial file
-        _, initfile_sfx, _ = InitialConditions(self.config).find_initial_files(
-            "Pertsurf", types=["surfex"]
-        )
+        _, initfile_sfx, _ = InitialConditions(
+            self.config, self.timeinfo
+        ).find_initial_files("Pertsurf", types=["surfex"])
 
         output = self.platform.substitute(
             f"{self.config['file_templates.pertsurf.archive']}"
