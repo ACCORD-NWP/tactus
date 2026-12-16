@@ -38,10 +38,13 @@ The defaults are in `include/da.toml` and `config.toml`. The parameters added fo
 | `da.upper_air.bator_redzone` | `50` | BATOR `REDZONE` (km), the zone along the domain boundary where observations are rejected, for both chains |
 | `system.dadir` | `@CASEDIR@/da/@DOMAIN@/@ARCHIVE_TIMESTAMP@/@MEMBER_STR@` | DA work and output directory, replaces `da.scratch`: `<dadir>/<surface or upper_air>/{odbmerge,canari,oopsvar}` |
 | `platform.obs_dir` | | Observation files |
-| `platform.da_const_dir` | | Constants for Canari and OopsVar: `POLYNOMES_ISBA`, error statistics, `<domain>/stabal96.*` B-matrix, `ir_atlas/` |
+| `platform.da_const_dir` | | DA constants not yet in IAL-data: the screening `errgrib.*` files and the `<domain>/stabal96.*` B-matrix |
+| `platform.ial_config_dir` | | Checkout of [IAL-config](https://github.com/ACCORD-NWP/IAL-config): `analyse.isba` (Canari) and `namelist/arpege/4dvarfr/namelistiasi314` (OopsVar `iasichannels`) |
 | `platform.varbc_init_dir` | | `VARBC.cycle_<HH>` files used by OopsVar when the previous day has no VarBC (`<dadir>/upper_air/oopsvar`) |
 | `platform.bator_dir` | `@STATIC_DATA@/BATOR` | BATOR static data, previously `platform.da_const_dir` |
-| `platform.rttov_coefdir` | | RTTOV coefficients for OopsVar |
+| `platform.rttov_coefdir` | `@STATIC_DATA@/rtcoef/rttov/` on ATOS | RTTOV coefficients for OopsVar |
+
+The other static inputs of Canari and OopsVar (RRTM files, AMV and scatterometer constants, IASI and CrIS error correlations, the monthly AMSU and the SEVIRI emissivity atlases, the infrared emissivity atlas) are read from IAL-data under `@STATIC_DATA@` (`rrtm/bin`, `observations/...`), see `tactus/data/input/CY50t2/{canari,oopsvar}.json`.
 
 The observations are set by the provider:
 

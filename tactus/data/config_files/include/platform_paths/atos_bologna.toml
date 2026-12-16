@@ -27,7 +27,7 @@
   references_folder = "@SCRATCH@/@SYS_NAME@/references"
   references_generation_folder = "@SCRATCH@/@SYS_NAME@/generated_references"
   rrtm_dir = "@STATIC_DATA@/rrtm/@CYCLE@"
-  rttov_coefdir = "@STATIC_DATA@/satellite/rtcoef_rttov13/coef/"
+  rttov_coefdir = "@STATIC_DATA@/rtcoef/rttov/"
   scratch = "/scratch/@USER@"
   soilgrid_data_path = "@PHYSIODATA@/SOILGRID"
   static_data = "/ec/project/accord/IAL-data/data/"

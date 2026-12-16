@@ -7,11 +7,16 @@
       "@PGD_MODEL@": "@PGD_ARCHIVE@"
     }
   },
-  "canari_const": {
-    "path": "@DA_CONST_DIR@",
+  "isba_oi_coefficients": {
+    "path": "@IAL_CONFIG_DIR@",
     "files": {
-      "fort.61": "POLYNOMES_ISBA",
-      "amv_p_and_tracking_error": "amv_p_and_tracking_error"
+      "fort.61": "analyse.isba"
+    }
+  },
+  "amv_error": {
+    "path": "@STATIC_DATA@/observations",
+    "files": {
+      "amv_p_and_tracking_error": "amv_error"
     }
   },
   "ecoclimap": {

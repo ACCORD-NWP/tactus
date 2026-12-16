@@ -179,11 +179,15 @@
       "default": ""
     },
     "da_const_dir": {
-      "description": "Constants for Canari and OopsVar: POLYNOMES_ISBA, error statistics, <domain>/stabal96.* B-matrix, ir_atlas/.",
+      "description": "Data assimilation constants not yet in IAL-data: the screening errgrib files and the <domain>/stabal96.* B-matrix.",
       "type": "string"
     },
     "varbc_init_dir": {
       "description": "VARBC.cycle_<HH> files used by OopsVar when the previous day has no VarBC.",
+      "type": "string"
+    },
+    "ial_config_dir": {
+      "description": "Checkout of the IAL-config repository, used by the data assimilation for analyse.isba and the IASI channel selection.",
       "type": "string"
     }
   }

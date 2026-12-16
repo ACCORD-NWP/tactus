@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add `suite_control.do_repeat` to run the cycles of one day in a daily ecFlow YMD repeat. [#XXX](https://github.com/ACCORD-NWP/tactus/pull/XXX)(@pardallio)
 
 ### Changed
+- Read the static data of the data assimilation from IAL-data and IAL-config (`platform.ial_config_dir`) instead of `platform.da_const_dir`, which only keeps the screening `errgrib` files and the B-matrix. Link the AMSU emissivity atlases of the current month. [#279](https://github.com/ACCORD-NWP/tactus/pull/279)(@pardallio)
 - Rename `platform.climdata` (`@CLIMDATA@`) to `platform.physiodata` (`@PHYSIODATA@`). [#279](https://github.com/ACCORD-NWP/tactus/pull/279)(@pardallio)
 - Use single ecf_host on atos_bologna [#327](https://github.com/ACCORD-NWP/tactus/pull/327)(@uandrae)
 - Update gl package reference and the reference checker xtool signal handling [#317](https://github.com/ACCORD-NWP/tactus/pull/317)(@uandrae)
