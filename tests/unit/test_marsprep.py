@@ -262,14 +262,11 @@ def test_selection_by_date_grib2(base_parsed_config, tmp_directory, selection_na
         assert marsprep.exist_soil_layer == soil_layer
 
 
-@pytest.mark.parametrize(
-    ("basetime", "start_cycle_boundary"),
-    [("2025-02-09T00:00:00Z", True), ("2025-02-10T00:00:00Z", False)],
-)
-def test_start_cycle_boundary_decided_at_run_time(
-    parsed_config_and_selection, monkeypatch, basetime, start_cycle_boundary
+@pytest.mark.parametrize("basetime", ["2025-02-09T00:00:00Z", "2025-02-10T00:00:00Z"])
+def test_start_cycle_boundary_always_retrieved(
+    parsed_config_and_selection, monkeypatch, basetime
 ):
-    """Only the start cycle downloads the first step and the Prep data."""
+    """Every cycle downloads the first step and the Prep data (#330)."""
     _, config = parsed_config_and_selection
     config_patch = tomlkit.parse(
         f"""
@@ -298,10 +295,5 @@ def test_start_cycle_boundary_decided_at_run_time(
     all_steps = list(marsprep.steps)
     marsprep.execute()
 
-    assert marsprep.start_cycle_boundary == start_cycle_boundary
-    if start_cycle_boundary:
-        assert marsprep.steps == all_steps
-        assert "get_sfx_data" in called
-    else:
-        assert marsprep.steps == all_steps[1:]
-        assert "get_sfx_data" not in called
+    assert marsprep.steps == all_steps
+    assert "get_sfx_data" in called

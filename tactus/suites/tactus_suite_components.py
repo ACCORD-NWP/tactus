@@ -530,7 +530,7 @@ class MirrorFamily(EcflowSuiteFamily):
                 remote_host, object_=SelectHost
             )
 
-            bd_basetime = Boundary(config, start_only_bd0=False).bd_basetime
+            bd_basetime = Boundary(config).bd_basetime
             mirror_config["remote_path"] = platform.substitute(
                 mirror_config["remote_path"],
                 basetime=bd_basetime,
@@ -1059,8 +1059,8 @@ class LBCSubFamilyGenerator(EcflowSuiteFamily):
             variables = {"ARGS": args}
             member = self.member
 
-            # Numbered, as the boundaries of a batch may be decided when the
-            # tasks run (e.g. index 0 with mode "start")
+            # Numbered, as the family names must not depend on the date in a
+            # YMD repeat
             lbc_family_name = f"part_{lbc_part}"
 
             super().__init__(

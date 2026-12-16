@@ -597,10 +597,16 @@ class TestSuite:
         expected = ["/test_cycles/Cycles:YMD > 20220502"] if do_repeat else []
         assert prep.completes == expected
 
-        # The boundary tasks of the start cycle have index 0, which they skip
-        # when they run for a later date (see test_boundary_utils)
-        c903 = [n for n in nodes if n.name == "C903" and f"/Cycles/{first}/" in n.path]
-        assert c903[0].variables["ARGS"].startswith("bd_index_offset_dict={0: 'P0D', 1:")
+        # LBC0 is always produced (#330): the first boundary task of every cycle
+        # has index 0, also after the start cycle
+        first_parts = [n for n in nodes if n.name == "C903" and "/part_1/" in n.path]
+        assert {n.path.split("/Cycles/")[1].split("/")[0] for n in first_parts} == (
+            {"0000", "1200"}
+            if do_repeat
+            else {"20220502_0000", "20220502_1200", "20220503_0000", "20220503_1200"}
+        )
+        for node in first_parts:
+            assert node.variables["ARGS"].startswith("bd_index_offset_dict={0: 'P0D'")
 
     @pytest.mark.parametrize("do_repeat", [False, True])
     def test_repeated_first_cycle_has_cycle_cleaning(

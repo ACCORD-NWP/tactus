@@ -4,7 +4,6 @@ import os
 
 from tactus.boundary_utils import Boundary
 from tactus.datetime_utils import as_datetime, as_timedelta, cycle_offset
-from tactus.logs import logger
 from tactus.tasks.base import Task
 from tactus.tasks.batch import BatchJob
 
@@ -38,10 +37,6 @@ class Addpert(Task):
         Define run sequence.
 
         """
-        if not self.boundary.bd_index_time_dict:
-            logger.info("No boundaries to process for this cycle")
-            return
-
         # Which member am I?
         me = int(self.config.get("task.args.me", "0"))
 

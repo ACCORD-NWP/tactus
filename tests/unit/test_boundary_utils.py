@@ -42,7 +42,7 @@ def boundary(default_config, basetime, args, mode="start", control=None, **kwarg
     ],
 )
 def test_boundary_times_from_offsets(default_config, args, expected):
-    bd = boundary(default_config, "2025-02-09T12:00:00Z", args, start_only_bd0=False)
+    bd = boundary(default_config, "2025-02-09T12:00:00Z", args)
     assert bd.bd_index_time_dict == expected
     assert bd.min_index == min(expected)
     assert bd.max_index == max(expected)
@@ -53,30 +53,20 @@ SST_DA = {"upd_sst_sic": True, "do_assimilation": True}
 
 
 @pytest.mark.parametrize(
-    ("basetime", "mode", "control", "kwargs", "indices"),
+    ("basetime", "mode", "control"),
     [
-        # the start cycle keeps index 0
-        (START, "start", None, {}, [0, 1, 2]),
-        # a later cycle (e.g. the next date of a YMD repeat) skips it
-        (LATER, "start", None, {}, [1, 2]),
-        # ... but not with mode cold_start
-        (LATER, "cold_start", None, {}, [0, 1, 2]),
-        # ... nor when the assimilation uses it with the SST/SIC interpolation
-        (LATER, "start", SST_DA, {}, [0, 1, 2]),
-        (LATER, "start", {"upd_sst_sic": True}, {}, [1, 2]),
-        # ... nor for the SST/SIC interpolation itself
-        (LATER, "start", None, {"start_only_bd0": False}, [0, 1, 2]),
+        (START, "start", None),
+        # a later cycle (e.g. the next date of a YMD repeat) also keeps index 0
+        (LATER, "start", None),
+        (LATER, "restart", None),
+        (LATER, "cold_start", None),
+        (LATER, "start", SST_DA),
+        (LATER, "start", {"upd_sst_sic": True}),
     ],
 )
-def test_start_only_bd0(default_config, basetime, mode, control, kwargs, indices):
+def test_index_zero_always_kept(default_config, basetime, mode, control):
+    """LBC0 is always produced (#330), whatever the cycle and mode."""
     args = {"bd_index_offset_dict": "{0: 'P0D', 1: 'PT6H', 2: 'PT12H'}"}
-    bd = boundary(default_config, basetime, args, mode=mode, control=control, **kwargs)
-    assert list(bd.bd_index_time_dict) == indices
-
-
-def test_no_boundary_left(default_config):
-    args = {"bd_index_offset_dict": "{0: 'P0D'}"}
-    bd = boundary(default_config, LATER, args)
-    assert bd.bd_index_time_dict == {}
-    assert bd.min_index is None
-    assert bd.max_index is None
+    bd = boundary(default_config, basetime, args, mode=mode, control=control)
+    assert list(bd.bd_index_time_dict) == [0, 1, 2]
+    assert bd.min_index == 0

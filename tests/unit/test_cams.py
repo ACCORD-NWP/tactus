@@ -161,8 +161,8 @@ class TestMarsprepCams:
         )
         return requests
 
-    def test_start_cycle_boundary_decided_at_run_time(self, recent_config):
-        """With mode "start", only the start cycle retrieves the first step."""
+    def test_start_cycle_boundary_always_retrieved(self, recent_config):
+        """With mode "start", later cycles also retrieve the first step (#330)."""
         start = as_datetime(recent_config["general.times.start"])
         later = recent_config.copy(
             update={
@@ -172,7 +172,7 @@ class TestMarsprepCams:
         )
         first = recent_config.copy(update={"suite_control": {"mode": "start"}})
         steps = MarsprepCams(first).steps
-        assert MarsprepCams(later).steps == steps[1:]
+        assert MarsprepCams(later).steps == steps
 
     def test_requests_and_assembly(self, recent_config, monkeypatch, tmp_path):
         monkeypatch.chdir(tmp_path)
