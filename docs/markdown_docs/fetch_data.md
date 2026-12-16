@@ -23,7 +23,7 @@ This will:
 3. Generate a case named `IAL_data_fetch`
 4. Start the suite (`FetchDataSuiteDefinition`), unless `-d` (equivalent to `--dry-run`) is given
 
-The data then end up under `/path/to/IAL-data/data`, with the same layout as `@STATIC_DATA@` (`climate`, `ncdir`, `rrtm/@CYCLE@`, `satellite`, ...).
+The data then end up under `/path/to/IAL-data/data`, with the IAL-data layout (`rrtm/bin`, `rrtm/nc`, `rtcoef/rttov`, `sun_moon`, `surfex`, `observations`, ...).
 
 ### Command line arguments
 
@@ -54,7 +54,19 @@ or set `suite_control.fetch_data = true` in your config. The `FetchData` family 
 
 `fetch_data.toml` also sets `platform.static_data = "@IAL_DATA_DIR@/data"`, where the `@IAL_DATA_DIR@` macro is `fetch_data.ial_data_dir`. The run hence reads its static data from what it fetched, i.e. by default from `@CASEDIR@/IAL-data/data`. Setting `suite_control.fetch_data = true` alone fetches the data without changing `platform.static_data`.
 
-Note that IAL-data does not (yet) contain all the data under the host static data directories. On ATOS, `BATOR` (data assimilation), `WFP_input_files` (wind farms), `climate_fields_mir` and `climate/OSM_SFX8_1_EU` (`pgd.use_osm`) are missing, so configurations needing them cannot use `fetch_data.toml` yet.
+On ATOS, `platform.static_data` is the shared IAL-data copy (`/ec/project/accord/IAL-data/data`), and the platform paths follow the IAL-data layout:
+
+| Platform path | IAL-data location |
+| --- | --- |
+| `rrtm_dir` | `@STATIC_DATA@/rrtm/bin` |
+| `ncdir` | `@STATIC_DATA@/rrtm/nc` |
+| `rttov_coefdir` | `@STATIC_DATA@/rtcoef/rttov/` |
+| `eclipse_data_dir` | `@STATIC_DATA@/sun_moon` |
+| `ecoclimap_bin_dir` | `@STATIC_DATA@/surfex/ecoclimap_covers` |
+
+The data not (yet) in IAL-data are still read from `/ec/project/accord/tactus`: `BATOR` (`bator_dir`), `WFP_input_files` (`windfarm_path`), `climate_fields_mir` (`climate_fields_mir`, used by `global_sfcdir` and the MARS `gg_oro_source`), `climate/ecoclimap` (`ecoclim_data_path`) and `climate/OSM_SFX8_1_EU` (`osm_data_eu`). The physiographic data are read from `platform.physiodata`.
+
+The other hosts still use the previous static data layout, so they cannot use `fetch_data.toml` yet.
 
 ## Configuration
 

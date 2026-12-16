@@ -9,7 +9,7 @@ import pytest
 
 from tactus.argparse_wrapper import get_args_parser
 from tactus.commands_functions import create_fetch_data_exp
-from tactus.config_parser import ParsedConfig
+from tactus.config_parser import ConfigParserDefaults, ParsedConfig
 from tactus.tasks.fetch_data import IALDataFetch
 from tactus.toolbox import Platform
 
@@ -262,3 +262,52 @@ def test_fetch_data_modification_sets_static_data(default_config):
 
     assert config["suite_control.fetch_data"] is True
     assert Platform(config).substitute("@STATIC_DATA@") == "/some/IAL-data/data"
+
+
+def test_atos_static_data_follows_ial_data_layout():
+    """Check the ATOS static data paths point to the IAL-data layout.
+
+    Data not yet in IAL-data stay on the tactus static data, also when
+    static_data points to a fetched clone.
+    """
+    config = ParsedConfig.from_file(
+        ConfigParserDefaults.PACKAGE_CONFIG_PATH,
+        json_schema=ConfigParserDefaults.MAIN_CONFIG_JSON_SCHEMA,
+        host="atos_bologna",
+    )
+    config = config.copy(
+        update={
+            "platform": {"static_data": "@IAL_DATA_DIR@/data"},
+            "fetch_data": {"ial_data_dir": "/some/IAL-data"},
+        }
+    )
+    platform = Platform(config)
+
+    ial_data = "/some/IAL-data/data"
+    assert platform.substitute("@RRTM_DIR@") == f"{ial_data}/rrtm/bin"
+    assert platform.substitute("@NCDIR@") == f"{ial_data}/rrtm/nc"
+    assert platform.substitute("@RTTOV_COEFDIR@") == f"{ial_data}/rtcoef/rttov/"
+    assert platform.substitute("@ECLIPSE_DATA_DIR@") == f"{ial_data}/sun_moon"
+    assert (
+        platform.substitute("@ECOCLIMAP_BIN_DIR@")
+        == f"{ial_data}/surfex/ecoclimap_covers"
+    )
+    for macro in ["@BATOR_DIR@", "@CLIMATE_FIELDS_MIR@", "@WINDFARM_PATH@"]:
+        assert platform.substitute(macro).startswith("/ec/project/accord/tactus/")
+
+
+def test_climate_fields_mir_defaults_to_static_data():
+    """Check climate_fields_mir defaults to the static data of the host."""
+    config = ParsedConfig.from_file(
+        ConfigParserDefaults.PACKAGE_CONFIG_PATH,
+        json_schema=ConfigParserDefaults.MAIN_CONFIG_JSON_SCHEMA,
+        host="lumi",
+    )
+    platform = Platform(config)
+
+    assert platform.substitute("@CLIMATE_FIELDS_MIR@") == platform.substitute(
+        "@STATIC_DATA@/climate_fields_mir"
+    )
+    assert platform.substitute(config["mars.i7u4.gg_oro_source"]).startswith(
+        platform.substitute("@CLIMATE_FIELDS_MIR@/")
+    )
