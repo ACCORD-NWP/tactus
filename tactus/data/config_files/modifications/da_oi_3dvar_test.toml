@@ -18,6 +18,21 @@
 [da.upper_air]
   active = true
 
+[observations.upper_air]
+  obs_types = [
+    "synop",
+    "gpssol",
+    "amdar",
+    "geowind",
+    "temp",
+    "wp",
+    "seviri",
+    "amsua",
+    "amsub",
+    "iasi",
+    "ascat",
+  ]
+
 [submission]
   precision = "R64"
 
@@ -32,4 +47,5 @@
 
 [suite_control]
   do_assimilation = true
+  do_odb = true
   mode = "start"

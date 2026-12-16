@@ -5,17 +5,6 @@
   "type": "object",
   "additionalProperties": true,
   "properties": {
-    "obs_provider": {
-      "description": "Data provider schema.",
-      "type": "string",
-      "enum": [
-        "LACE",
-        "MARS",
-        "MF",
-        "RMI",
-        "UWC"
-      ]
-    },
     "bgcycle": {
       "description": "Cold-start cycle, given as a date-time string 'YYYY-MM-DDTHH:mm:ssZ'. The Assimilation family is skipped for it and OopsVar may run without VarBC.",
       "type": "string",
@@ -29,14 +18,9 @@
       "type": "object",
       "properties": {
         "active": {
-          "description": "If true (default), Run surface OI chain.",
+          "description": "If true, run the surface OI chain.",
           "type": "boolean",
-          "default": true
-        },
-        "odbconverter": {
-          "description": "Binary used by ObsIngestion to convert the observations to ODB: Obsconvert or Bator.",
-          "type": "string",
-          "default": "Odbconverter"
+          "default": false
         },
         "method": {
           "description": "Surface assimilation method.",
@@ -45,21 +29,6 @@
           "enum": [
             "CANARI"
           ]
-        },
-        "obs_types": {
-          "description": "Observation types of the chain, one ObsIngestion task each.",
-          "type": "array",
-          "default": [
-            "synop"
-          ],
-          "items": {
-            "type": "string",
-            "enum": [
-              "synop"
-            ],
-            "uniqueItems": false,
-            "minItems": 1
-          }
         },
         "canari_halo": {
           "description": "If true, BATOR also selects observations up to bator_canzone km outside the domain for CANARI (LVAR=.F.). Keep false: CANARI aborts on them ('IWRONG1 NE 0' in MKGLOBSTAB_MODEL).",
@@ -107,12 +76,7 @@
         "active": {
           "description": "If true, the upper-air 3D-Var chain (UpperAir family with OopsVar) is added after the surface OI chain. Set to false to run surface DA only (CANARI chain without 3D-Var), which is useful for refining the surface analysis independently or for surface-only experiments.",
           "type": "boolean",
-          "default": true
-        },
-        "odbconverter": {
-          "description": "Binary used by ObsIngestion to convert the observations to ODB: Obsconvert or Bator.",
-          "type": "string",
-          "default": "Odbconverter"
+          "default": false
         },
         "method": {
           "description": "Upper air assimilation method.",
@@ -121,41 +85,6 @@
           "enum": [
             "3DVAR"
           ]
-        },
-        "obs_types": {
-          "description": "Observation types of the chain, one ObsIngestion task each.",
-          "type": "array",
-          "default": [
-            "synop",
-            "gpssol",
-            "amdar",
-            "geowind",
-            "temp",
-            "wp",
-            "seviri",
-            "amsua",
-            "amsub",
-            "iasi",
-            "ascat"
-          ],
-          "items": {
-            "type": "string",
-            "enum": [
-              "synop",
-              "gpssol",
-              "amdar",
-              "geowind",
-              "temp",
-              "wp",
-              "seviri",
-              "amsua",
-              "amsub",
-              "iasi",
-              "ascat"
-            ]
-          },
-          "uniqueItems": false,
-          "minItems": 1
         },
         "bator_redzone": {
           "description": "BATOR REDZONE (km): zone along the domain boundary where observations are rejected. Used by both the surface and upper-air chains.",
@@ -189,53 +118,6 @@
           "description": "Number of ODB pools written by OdbMerge, and the default ODB_IO_GRPSIZE.",
           "type": "integer",
           "default": 128
-        }
-      }
-    },
-    "providers": {
-      "type": "object",
-      "properties": {
-        "example_institute": {
-          "type": "object",
-          "properties": {
-            "obs_step": {
-              "description": "Observation input file template time resolution.",
-              "type": "string",
-              "default": "PT1H",
-              "format": "duration"
-            },
-            "obstypes": {
-              "type": "object",
-              "properties": {
-                "example_observation_type": {
-                  "type": "object",
-                  "properties": {
-                    "obs_step": {
-                      "description": "Type specific input file template time resolution.",
-                      "type": "string",
-                      "format": "duration"
-                    },
-                    "format": {
-                      "description": "Observation format identifier.",
-                      "type": "string",
-                      "enum": [
-                        "OBSOUL",
-                        "BUFR",
-                        "NETCDF"
-                      ]
-                    },
-                    "candidates": {
-                      "description": "List of file templates.",
-                      "type": "array",
-                      "items": {
-                        "type": "string"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
         }
       }
     }

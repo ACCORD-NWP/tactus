@@ -40,7 +40,9 @@ class OdbIngestionTask(Task):
         self.bator_dir = self.platform.get_platform_value("bator_dir")
         self.domain = config["domain.name"]
         self.stream = config.get("task.args.da_stream", "")
-        self.obsconverter = config.get(f"da.{self.stream}.odbconverter", "Obsconvert")
+        self.obsconverter = config.get(
+            f"observations.{self.stream}.odbconverter", "Obsconvert"
+        )
         self.obstype = config.get("task.args.obstype", "")
         if not self.obstype:
             raise RuntimeError(

@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reference checker: output results to Ciboulai server [#294](https://github.com/ACCORD-NWP/tactus/pull/294/) (@dhaumont)
 
 ### Changed
+- Move the observation settings from the `da` section to their own `observations` section, and run the obsproc suite without DA, with the ODB conversion set by `suite_control.do_odb`. [#332](https://github.com/ACCORD-NWP/tactus/pull/332)(@pardallio)
 - Use single ecf_host on atos_bologna [#327](https://github.com/ACCORD-NWP/tactus/pull/327)(@uandrae)
 - Update gl package reference and the reference checker xtool signal handling [#317](https://github.com/ACCORD-NWP/tactus/pull/317)(@uandrae)
 - Update PR instructions for the case of norm changes [\#319](https://github.com/ACCORD-NWP/tactus/pull/319)(@uandrae)

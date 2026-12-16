@@ -22,15 +22,15 @@ Assimilation              skipped on da.bgcycle
 - `da.bgcycle` is the cold-start cycle, e.g. `"2025-02-09T00:00:00Z"`. The `Assimilation` family is skipped for it, so the forecast starts from the first guess, and `OopsVar` may run without VarBC.
 - With `da.use_analysis = false`, the forecast starts from the first guess even when the assimilation runs.
 
-The observations alone can be processed with the `ObsprocSuiteDefinition` suite, see `modifications/obsproc.toml`.
+The observations alone can be processed with the `ObsprocSuiteDefinition` suite, see `modifications/obsproc.toml`. It runs ObsPrep for each stream with `observations.<stream>.obs_types`, and converts them to ODB if `suite_control.do_odb = true`.
 
 ## Configuration
-The defaults are in `include/da.toml` and `config.toml`. The parameters added for the assimilation are:
+The defaults are in `include/da.toml`, `include/observations.toml` and `config.toml`. The parameters added for the assimilation are:
 
 | Parameter | Default | Description |
 |---|---|---|
 | `suite_control.do_assimilation` | `false` | Adds the `Assimilation` family to each cycle |
-| `da.surface.active`, `da.upper_air.active` | `true`, `false` | Run the surface OI (Canari, BlendSur) and the 3D-Var (OopsVar) |
+| `da.surface.active`, `da.upper_air.active` | `false`, `false` | Run the surface OI (Canari, BlendSur) and the 3D-Var (OopsVar) |
 | `da.bgcycle` | | Cold-start cycle, e.g. `"2025-02-09T00:00:00Z"`: the `Assimilation` family is skipped, and OopsVar may run without VarBC |
 | `da.use_analysis` | `true` | The forecast starts from the analysis of the cycle; with `false`, from the first guess |
 | `da.surface.canari_halo` | `false` | Lets BATOR also select observations outside the domain for CANARI (`LVAR=.F.`). Keep `false`: CANARI aborts on them (`IWRONG1 NE 0` in `MKGLOBSTAB_MODEL`) |
@@ -47,15 +47,16 @@ The observations are set by the provider:
 
 | Parameter | Description |
 |---|---|
-| `da.obs_provider` | `LACE`, `UWC`, `RMI`, `MF` or `MARS` |
-| `da.providers.<provider>.obstypes.<obs type>` | File names (`candidates`) and `format` of each observation type |
+| `observations.provider` | `LACE`, `UWC`, `RMI`, `MF` or `MARS` |
+| `observations.surface.obs_types` | Observation types of the surface stream, one ObsIngestion task each, default `["synop"]` |
+| `observations.upper_air.obs_types` | Observation types of the upper-air stream, default `["temp"]`, all upper-air types in `modifications/da_oi_3dvar_test.toml` |
+| `observations.<stream>.odbconverter` | Binary used by ObsIngestion to convert the observations to ODB: `Obsconvert` (default) or `Bator` (`<name>.x`) |
+| `observations.providers.<provider>.obstypes.<obs type>` | File names (`candidates`) and `format` of each observation type |
 
 Each chain, `da.surface` and `da.upper_air`, has its own observation settings:
 
 | Parameter | Default (surface, upper air) | Description |
 |---|---|---|
-| `odbconverter` | `"Obsconvert"` | Binary used by ObsIngestion to convert the observations to ODB: `Obsconvert` or `Bator` (`<name>.x`) |
-| `obs_types` | `["synop"]`, all upper-air types | Observation types of the chain, one ObsIngestion task each |
 | `bator_window_len` | `"PT3H"` | Length of the observation window |
 | `bator_window_shift` | `"-PT90M"` | Start of the window relative to the basetime: the window is `[basetime + shift, basetime + shift + len]`, used by ObsPrep to select the files and by OdbMerge (`ficdate`) |
 | `bator_slot_len` | `"PT0H"` | Length of the time slots in the window (`BATOR_SLOT_LEN`), `PT0H` for a single slot |
@@ -68,8 +69,8 @@ The ODB I/O can also be set with `da.odb_io_method` (default `4`), `da.odb_io_fi
 `modifications/da_oi_3dvar_test.toml` runs a cold start and one cycle with surface OI and 3D-Var:
 
 ```bash
-tactus case ?tactus/data/config_files/configurations/cy50t2_arome \
-            ?tactus/data/config_files/modifications/da_oi_3dvar_test.toml \
+tactus case ?tactus/data/config_files/configurations/CY50t2/arome \
+            tactus/data/config_files/modifications/da_oi_3dvar_test.toml \
             --case-name da_test --start-suite
 ```
 

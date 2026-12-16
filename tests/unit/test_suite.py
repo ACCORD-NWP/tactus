@@ -20,6 +20,7 @@ from tactus.suites.base import (
 )
 from tactus.suites.compilation import CompilationSuiteDefinition
 from tactus.suites.discover_suite import get_suite
+from tactus.suites.obsproc import ObsprocSuiteDefinition
 from tactus.suites.suite_utils import (
     Cycles,
     combine_triggers,
@@ -275,12 +276,16 @@ class TestSuite:
                     },
                 },
             },
-            # Data assimilation: surface OI chain only (da.upper_air.active defaults False).
-            {"suite_control": {"do_assimilation": True}},
+            # Data assimilation: surface OI chain only.
+            {
+                "suite_control": {"do_assimilation": True},
+                "da": {"surface": {"active": True}},
+            },
             # Data assimilation: surface OI chain + 3D-Var upper-air chain.
             {
                 "suite_control": {"do_assimilation": True},
                 "da": {
+                    "surface": {"active": True},
                     "upper_air": {"active": True},
                 },
             },
@@ -288,7 +293,6 @@ class TestSuite:
             {
                 "suite_control": {"do_assimilation": True},
                 "da": {
-                    "surface": {"active": True},
                     "upper_air": {"active": True},
                 },
             },
@@ -848,6 +852,38 @@ class TestSuiteWithEcflowNode:
 
         def_file = f"{tmp_directory}/{suite_name}_fake.def"
         defs.save_as_defs(def_file)
+
+    @pytest.mark.parametrize("do_odb", [False, True])
+    def test_obsproc_odb_only_with_do_odb(
+        self, default_config, tmp_directory, fake_ecflow, do_odb
+    ):
+        assert fake_ecflow is not None
+        config = default_config.copy(
+            update={
+                "general": {"case": "test_obsproc"},
+                "scheduler": {
+                    "ecfvars": {
+                        "ecf_files": f"{tmp_directory}/ecf_files_obsproc",
+                        "ecf_jobout": f"{tmp_directory}/jobout_obsproc",
+                    }
+                },
+                "platform": {"unix_group": ""},
+                "suite_control": {"do_odb": do_odb},
+            }
+        )
+        config = config.copy(update=set_times(config))
+
+        defs = ObsprocSuiteDefinition(config, dry_run=False)
+
+        families = {
+            family.name: [child.name for child in family.children]
+            for family in defs.suite.ecf_node.children
+            if family.node_type == "family"
+        }
+        # ObsPrep runs for both streams, the ODB conversion only with do_odb
+        expected = ["ObsPrep", "Odb"] if do_odb else ["ObsPrep"]
+        assert families["Surface"] == expected
+        assert families["Upper_air"] == expected
 
     def test_mirror_globaldt_and_offline(
         self, default_config, tmp_directory, fake_ecflow

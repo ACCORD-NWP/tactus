@@ -4,7 +4,7 @@ from pathlib import Path
 
 from tactus.os_utils import tactusmakedirs
 from tactus.suites.base import EcflowSuiteTask, SuiteDefinition
-from tactus.suites.da_components import ObservationFamily
+from tactus.suites.obs_components import ObservationFamily
 
 
 class ObsprocSuiteDefinition(SuiteDefinition):
@@ -48,8 +48,11 @@ class ObsprocSuiteDefinition(SuiteDefinition):
         )
 
         obs_trigger = []
+        # ObsPrep for every stream with observations, then the ODB conversion
+        # if do_odb is set
         for da_stream in ("surface", "upper_air"):
-            if config.get(f"da.{da_stream}.active", False):
+            obs_types = config.get(f"observations.{da_stream}.obs_types")
+            if obs_types:
                 obs_family = ObservationFamily(
                     self.suite,
                     config,
@@ -58,7 +61,9 @@ class ObsprocSuiteDefinition(SuiteDefinition):
                     self.ecf_files,
                     trigger=prep_run,
                     da_stream=da_stream,
+                    obs_types=obs_types,
                     ecf_files_remotely=self.ecf_files_remotely,
+                    odb=config.get("suite_control.do_odb", False),
                 )
                 obs_trigger.append(obs_family)
 
