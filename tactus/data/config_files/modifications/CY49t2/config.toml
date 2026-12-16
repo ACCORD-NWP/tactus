@@ -1,5 +1,6 @@
 [boundaries]
   fix_snow_layer = true
+  n_snow_layers = 1
 
 [general]
   cycle = "CY49t2"
