@@ -292,6 +292,7 @@ def test_atos_static_data_follows_ial_data_layout():
         platform.substitute("@ECOCLIMAP_BIN_DIR@")
         == f"{ial_data}/surfex/ecoclimap_covers"
     )
+    assert platform.substitute("@PHYSIODATA@") == "/ec/project/accord/IAL-physiodata/data"
     for macro in ["@BATOR_DIR@", "@CLIMATE_FIELDS_MIR@", "@WINDFARM_PATH@"]:
         assert platform.substitute(macro).startswith("/ec/project/accord/tactus/")
 
