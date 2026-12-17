@@ -93,8 +93,26 @@ def _get_name(cname, cls, suffix, attrname="__plugin_name__"):
     return name
 
 
-class Task(object):
+class TactusTask(object):
     """Base Task class."""
+
+    def __init__(self, config, name):
+        """Construct base task.
+
+        Args:
+            config (ParsedConfig): Configuration
+            name (str): Task name
+
+        """
+        self.config = config
+        self.name = name
+
+    def execute(self):
+        raise NotImplementedError("Execute method must be implemented in subclass")
+
+
+class Task(TactusTask):
+    """Tactus base Task class."""
 
     def __init__(self, config, name):
         """Construct base task.
@@ -107,10 +125,9 @@ class Task(object):
             ValueError: "You must set wrk"
 
         """
-        self.config = config
         if "." in name:
             name = name.split(".")[-1]
-        self.name = name
+        TactusTask.__init__(self, config, name)
         self.timeinfo = TimeInformationFromConfig(self.config)
         self.fmanager = FileManager(self.config)
         self.platform = self.fmanager.platform
