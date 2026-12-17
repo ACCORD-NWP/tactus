@@ -1400,7 +1400,7 @@ class TestPublishToCiboulai:
         assert xpinfo["comment"] == self.GIT_INFO["log"]
         assert xpinfo["ial_git_ref"] == "feature/davai_summary"
         assert xpinfo["ref_xpid"] == "v1.5.0"
-        assert xpinfo["references_folder"] == "/refs/v1.5.0"
+        assert xpinfo["ref_xpid_path"] == "/refs/v1.5.0"
         assert xpinfo["usecase"] == "atos_bologna_CY50t2"
         assert xpinfo["tactus_version"] == "v1.5.0-12-g61556a0"
         assert xpinfo["target_host"] == publisher.machine
@@ -1438,6 +1438,7 @@ class TestPublishToCiboulai:
         )
         xpinfo, _ = self._posted_xpinfo(ciboulai_server, platform, tmp_path)
         assert xpinfo["ref_xpid"] is None
+        assert xpinfo["ref_xpid_path"] is None
         assert xpinfo["ref_vconf"] is None
         assert xpinfo["ignore_reference"] is True
 

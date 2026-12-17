@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add `suite_control.do_repeat` to run the cycles of one day in a daily ecFlow YMD repeat. [#XXX](https://github.com/ACCORD-NWP/tactus/pull/XXX)(@pardallio)
 
 ### Changed
+- Reference checker: publish to the Ciboulai server v2 [#331](https://github.com/ACCORD-NWP/tactus/pull/331)(@dhaumont)
 - Use single ecf_host on atos_bologna [#327](https://github.com/ACCORD-NWP/tactus/pull/327)(@uandrae)
 - Update gl package reference and the reference checker xtool signal handling [#317](https://github.com/ACCORD-NWP/tactus/pull/317)(@uandrae)
 - Update PR instructions for the case of norm changes [\#319](https://github.com/ACCORD-NWP/tactus/pull/319)(@uandrae)

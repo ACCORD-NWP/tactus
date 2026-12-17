@@ -186,7 +186,7 @@
         "server": {
           "type": "string",
           "description": "Url of the Ciboulai server, its api/ endpoint is used",
-          "default": "https://www.umr-cnrm.fr/davai/"
+          "default": "https://www.umr-cnrm.fr/davaidev/"
         },
         "token_file": {
           "type": "string",

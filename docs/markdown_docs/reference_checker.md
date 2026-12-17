@@ -206,7 +206,7 @@ analysis, the analysis is removed until the `analyze_summary` task runs again.
 ### Publishing the summaries to the Ciboulai server
 
 The files of the stack can also be published to the
-[Ciboulai](https://www.umr-cnrm.fr/davai) server, so that the
+[Ciboulai](https://www.umr-cnrm.fr/davaidev/) server, so that the
 experiment can be followed on its dashboards. Publication is disabled by
 default: the files are then only written on disk. It is activated with
 `enabled = true` in the `[reference_checker.ciboulai]` section, which also
@@ -215,7 +215,7 @@ configures the connection:
 ```toml
 [reference_checker.ciboulai]
   enabled = true
-  server = "https://www.umr-cnrm.fr/davai/"
+  server = "https://www.umr-cnrm.fr/davaidev/"
   token_file = "/path/to/ciboulai/token"
   experiment_name = "ttr-{counter}-{machine}@{user}"
   xpinfo_file = "@CASEDIR@/checks/xpinfo.json"
@@ -272,7 +272,10 @@ header of the experiment page, as `against <ref_xpid>` and `<comment> (<usecase>
 - `ref_xpid`: the platform value `reference_tag` (e.g. `v1.5.0`), or the
   references folder when there is no tag; none when no check is performed
 - `usecase`: see above
-- `references_folder`, `tactus_version` (`git describe`), `target_host`,
+- `ref_xpid_path`: the references folder, none when no check is performed.
+  Ciboulai shows it in place of the reference when `ref_xpid` is not one of
+  its experiments, which is always the case for tactus
+- `tactus_version` (`git describe`), `target_host`,
   `initial_time_of_launch`, `user`
 
 The other Davai keys are filled with their tactus equivalent:
@@ -328,4 +331,4 @@ error is logged as a warning, and never changes the result of the reference
 check. When the server cannot be reached after all the tries, the publication
 is skipped for the rest of the task, so that an unreachable server does not
 delay the following sends. The experiment can be opened on the server with
-`https://www.umr-cnrm.fr/davai/lightView/<id>`.
+`<server>/lightView/<id>`.
