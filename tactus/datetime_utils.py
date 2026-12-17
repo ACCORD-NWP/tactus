@@ -2,7 +2,7 @@
 """Implement helper routines to deal with dates and times."""
 
 from datetime import datetime, timedelta, timezone
-from typing import List, Tuple, Union
+from typing import List, Optional, Tuple, Union
 
 import dateutil.parser
 import isodate
@@ -10,6 +10,7 @@ from dateutil.relativedelta import relativedelta
 from dateutil.utils import default_tzinfo
 
 from .aux_types import QuasiConstant
+from .logs import logger
 
 
 class DatetimeConstants(QuasiConstant):
@@ -356,3 +357,58 @@ def td2min(td):
 
     """
     return str(int(td.total_seconds() / 60))
+
+
+class TimeInformation:
+    """Time information class to hold various time-related attributes."""
+
+    def __init__(
+        self,
+        starttime: datetime,
+        endtime: Optional[datetime] = None,
+        forecast_range: Optional[timedelta] = None,
+        cycle_length: Optional[timedelta] = None,
+        basetime: Optional[datetime] = None,
+        validtime: Optional[datetime] = None,
+    ):
+        """Initialize TimeInformation.
+
+        Args:
+            starttime (datetime): Start time
+            endtime (datetime, optional): End time
+            forecast_range (timedelta, optional): Forecast range
+            cycle_length (timedelta, optional): Cycle length
+            basetime (datetime, optional): Base time
+            validtime (datetime, optional): Valid time
+        """
+        self.starttime = starttime
+        self.endtime = endtime
+        self.forecast_range = forecast_range
+        self.cycle_length = cycle_length
+        self.basetime = basetime
+        if basetime is None:
+            self.basetime = starttime
+        self._validtime = validtime
+
+    def get_leadtime(self) -> Optional[timedelta]:
+        """Calculate lead time based on validtime and basetime."""
+        if self.validtime is not None and self.basetime is not None:
+            return self._validtime - self.basetime
+        return None
+
+    @property
+    def validtime(self):
+        """Get the valid time."""
+        return self._validtime
+
+    @validtime.setter
+    def validtime(self, validtime: datetime):
+        """Set the valid time."""
+        self._validtime = validtime
+
+    def set_validtime_from_leadtime(self, leadtime: timedelta):
+        """Set valid time based on lead time and basetime."""
+        if self.basetime is not None:
+            self._validtime = self.basetime + leadtime
+        else:
+            logger.warning("Basetime is not set. Cannot calculate validtime.")

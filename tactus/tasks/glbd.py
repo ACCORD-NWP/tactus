@@ -21,7 +21,7 @@ class GlBd(Task):
         """
         Task.__init__(self, config, __class__.__name__)
 
-        self.boundary = Boundary(config)
+        self.boundary = Boundary(config, self.timeinfo)
 
         self.basetime = as_datetime(self.config["general.times.basetime"])
 

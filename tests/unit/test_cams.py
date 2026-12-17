@@ -12,6 +12,7 @@ from tactus.derived_variables import derived_variables, set_times
 from tactus.mars_utils import previous_archived_step
 from tactus.namelist import NamelistGenerator
 from tactus.tasks import marsprep_cams
+from tactus.tasks.base import TimeInformationFromConfig
 from tactus.tasks.boundaries import C903Cams, MergeCamsLbc
 from tactus.tasks.marsprep_cams import MarsprepCams
 
@@ -76,7 +77,9 @@ class TestCamsBoundary:
     """Test the boundary times for CAMS."""
 
     def test_uses_cams_cycle(self, cams_config):
-        boundary = Boundary(cams_config, cams=True)
+        boundary = Boundary(
+            cams_config, TimeInformationFromConfig(cams_config), cams=True
+        )
         assert boundary.method == "c903"
         assert boundary.bdmodel == "cams"
         # CAMS runs at 00 and 12 UTC, so 06 UTC uses the 00 UTC forecast
@@ -91,7 +94,7 @@ class TestCamsBoundary:
             "2026-08-28T06:00:00Z",
             cams='bdshift = "PT12H"',
         )
-        boundary = Boundary(config, cams=True)
+        boundary = Boundary(config, TimeInformationFromConfig(config), cams=True)
         assert boundary.bd_basetime == datetime(2026, 8, 27, 12, tzinfo=timezone.utc)
 
     def test_invalid_bdshift(self, default_config, tmp_directory):
@@ -102,10 +105,10 @@ class TestCamsBoundary:
             cams='bdshift = "PT6H"',
         )
         with pytest.raises(ValueError, match="multiple of bdcycle"):
-            Boundary(config, cams=True)
+            Boundary(config, TimeInformationFromConfig(config), cams=True)
 
     def test_regular_boundary_unchanged(self, cams_config):
-        boundary = Boundary(cams_config)
+        boundary = Boundary(cams_config, TimeInformationFromConfig(cams_config))
         assert boundary.bdmodel == "ifs"
         assert not boundary.cams
 

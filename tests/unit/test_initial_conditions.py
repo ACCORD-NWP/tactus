@@ -10,6 +10,7 @@ import tomlkit
 from tactus import GeneralConstants
 from tactus.derived_variables import set_times
 from tactus.initial_conditions import InitialConditions
+from tactus.tasks.base import TimeInformationFromConfig
 from tactus.toolbox import Platform
 
 CNMEXP = "TEST"
@@ -54,9 +55,9 @@ def parsed_config(tmp_directory, default_config):
 def test_not_implemented_tasks(parsed_config):
 
     with pytest.raises(NotImplementedError, match="NonExistingTask"):
-        _, _, _ = InitialConditions(parsed_config).find_initial_files(
-            "NonExistingTask", False
-        )
+        _, _, _ = InitialConditions(
+            parsed_config, TimeInformationFromConfig(parsed_config)
+        ).find_initial_files("NonExistingTask", False)
 
 
 @pytest.fixture(params=["start", "cold_start", "restart"])
@@ -110,9 +111,9 @@ def test_find_initial_files_pertana(
     config = parsed_config
     config = config.copy(update=set_mode)
     config = config.copy(update=truth_from_set_mode[2])
-    initfile, _, status = InitialConditions(config).find_initial_files(
-        "Pertana", fail=False, types=["atm"]
-    )
+    initfile, _, status = InitialConditions(
+        config, TimeInformationFromConfig(config)
+    ).find_initial_files("Pertana", fail=False, types=["atm"])
     assert initfile == truth
 
 
@@ -131,9 +132,9 @@ def test_find_initial_files_pertsurf(
     config = parsed_config
     config = config.copy(update=set_mode)
     config = config.copy(update=truth_from_set_mode[2])
-    _, initfile_sfx, status = InitialConditions(config).find_initial_files(
-        "Pertsurf", fail=False, types=["surfex"]
-    )
+    _, initfile_sfx, status = InitialConditions(
+        config, TimeInformationFromConfig(config)
+    ).find_initial_files("Pertsurf", fail=False, types=["surfex"])
     assert initfile_sfx == truth_sfx
 
 
@@ -179,9 +180,9 @@ def test_find_initial_files_forecast(
             )
 
     config = config.copy(update=truth_from_set_mode[2])
-    initfile, initfile_sfx, status = InitialConditions(config).find_initial_files(
-        "Forecast", fail=False
-    )
+    initfile, initfile_sfx, status = InitialConditions(
+        config, TimeInformationFromConfig(config)
+    ).find_initial_files("Forecast", fail=False)
     assert initfile == truth
     assert initfile_sfx == truth_sfx
     assert status

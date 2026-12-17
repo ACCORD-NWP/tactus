@@ -7,10 +7,67 @@ import shutil
 import socket
 
 from ..config_parser import ConfigParserDefaults
+from ..datetime_utils import TimeInformation, as_datetime, as_timedelta
 from ..logs import logger
 from ..os_utils import tactusmakedirs
 from ..reference_checker import ReferenceCheckManager
 from ..toolbox import FileManager
+
+
+class TimeInformationFromConfig(TimeInformation):
+    """Set TimeInformation from a tactus config object."""
+
+    def __init__(self, config):
+        """Initialize TimeInformationFromConfig.
+
+        Args:
+            config (ParsedConfig): Configuration
+
+        """
+        start = as_datetime(config["general.times.start"])
+        try:
+            end = config["general.times.end"]
+            if end is not None:
+                end = as_datetime(end)
+        except KeyError:
+            end = start
+        # Basetime
+        try:
+            basetime = config["general.times.basetime"]
+            if basetime is not None:
+                basetime = as_datetime(basetime)
+            else:
+                basetime = start
+                logger.debug("Set basetime to {}", start)
+        except KeyError:
+            basetime = start
+            logger.debug("Set basetime to {}", start)
+        # Validtime
+        try:
+            validtime = config["general.times.validtime"]
+            if validtime is not None:
+                validtime = as_datetime(validtime)
+            else:
+                validtime = basetime
+                logger.debug("Set validtime to {}", basetime)
+        except KeyError:
+            validtime = basetime
+        forecast_range = as_timedelta(config["general.times.forecast_range"])
+        cycle_length = as_timedelta(config["general.times.cycle_length"])
+
+        if start > end:
+            raise ValueError(
+                (f"start ({start}) " + "cannot be larger than " + f"end ({end})")
+            )
+
+        super().__init__(
+            start,
+            endtime=end,
+            basetime=basetime,
+            validtime=validtime,
+            forecast_range=forecast_range,
+            cycle_length=cycle_length,
+        )
 
 
 def _get_name(cname, cls, suffix, attrname="__plugin_name__"):
@@ -36,8 +93,27 @@ def _get_name(cname, cls, suffix, attrname="__plugin_name__"):
     return name
 
 
-class Task(object):
+class TactusTask(object):
     """Base Task class."""
+
+    def __init__(self, config, name):
+        """Construct base task.
+
+        Args:
+            config (ParsedConfig): Configuration
+            name (str): Task name
+
+        """
+        self.config = config
+        self.name = name
+
+    def execute(self):
+        """Abstract method to be implemented in subclasses."""
+        raise NotImplementedError("Execute method must be implemented in subclass")
+
+
+class Task(TactusTask):
+    """Tactus base Task class."""
 
     def __init__(self, config, name):
         """Construct base task.
@@ -50,10 +126,10 @@ class Task(object):
             ValueError: "You must set wrk"
 
         """
-        self.config = config
         if "." in name:
             name = name.split(".")[-1]
-        self.name = name
+        TactusTask.__init__(self, config, name)
+        self.timeinfo = TimeInformationFromConfig(self.config)
         self.fmanager = FileManager(self.config)
         self.platform = self.fmanager.platform
         self.wrapper = self.config["submission.task.wrapper"]

@@ -94,7 +94,7 @@ class Marsprep(Task):
             self.bdmember = [None]
 
         # Get boundary informations
-        self.boundary = Boundary(config)
+        self.boundary = Boundary(config, self.timeinfo)
 
         # path to sfcdata on disk
         resolution = self.mars["resolution"]

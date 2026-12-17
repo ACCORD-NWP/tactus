@@ -2,7 +2,7 @@
 
 import ast
 
-from tactus.datetime_utils import as_datetime, as_timedelta, cycle_offset
+from tactus.datetime_utils import as_timedelta, cycle_offset
 from tactus.mars_utils import mars_selection
 from tactus.toolbox import Platform
 
@@ -33,11 +33,12 @@ def use_cams_aerosols(config) -> bool:
 class Boundary:
     """Boundary class."""
 
-    def __init__(self, config, cams: bool = False):
+    def __init__(self, config, timeinfo, cams: bool = False):
         """Construct object.
 
         Args:
             config (ParsedConfig): Configuration
+            timeinfo (TimeInformation): Time information
             cams (bool): Use the CAMS forecast (nrt_aerosols) as host model
                 instead of boundaries.bdmodel. Defaults to False.
 
@@ -46,8 +47,10 @@ class Boundary:
         """
         platform = Platform(config)
 
-        basetime = as_datetime(config["general.times.basetime"])
-        self.forecast_range = as_timedelta(config["general.times.forecast_range"])
+        basetime = timeinfo.basetime
+        print(type(basetime))
+        print(basetime)
+        self.forecast_range = timeinfo.forecast_range
 
         # The boundaries are given as offsets to the basetime, so the task
         # arguments do not depend on the date (e.g. in a YMD repeat)

@@ -238,7 +238,7 @@ class Forecast(PySurfexBaseTask):
 
         # Initial files
         initfile, initfile_sfx, status = InitialConditions(
-            self.config
+            self.config, self.timeinfo
         ).find_initial_files("Forecast")
         self.fmanager.input(initfile, f"ICMSH{self.cnmexp}INIT")
         if not self.surfex:
@@ -350,6 +350,6 @@ class FirstGuess(Task):
 
     def execute(self):
         """Find initial file."""
-        initfile, initfile_sfx, _ = InitialConditions(self.config).find_initial_files(
-            "Forecast"
-        )
+        initfile, initfile_sfx, _ = InitialConditions(
+            self.config, self.timeinfo
+        ).find_initial_files("Forecast")

@@ -36,6 +36,7 @@ from tactus.suites.suite_utils import (
     lbc_offsets,
     slaf_planner,
 )
+from tactus.tasks.base import TimeInformationFromConfig
 from tactus.toolbox import Platform
 
 
@@ -531,7 +532,8 @@ class MirrorFamily(EcflowSuiteFamily):
                 remote_host, object_=SelectHost
             )
 
-            bd_basetime = Boundary(config).bd_basetime
+            timeinfo = TimeInformationFromConfig(config)
+            bd_basetime = Boundary(config, timeinfo).bd_basetime
             mirror_config["remote_path"] = platform.substitute(
                 mirror_config["remote_path"],
                 basetime=bd_basetime,

@@ -11,7 +11,7 @@ from tactus.config_parser import ConfigPaths
 from tactus.datetime_utils import as_datetime
 from tactus.logs import logger
 from tactus.namelist import NamelistGenerator
-from tactus.tasks.base import Task
+from tactus.tasks.base import Task, TimeInformationFromConfig
 from tactus.tasks.batch import BatchJob
 
 
@@ -26,7 +26,8 @@ class InterpolateBoundaries(Task):
             cams (bool): Interpolate the CAMS aerosols instead of the full
                 host model state. Defaults to False.
         """
-        self.boundary = Boundary(config, cams=cams)
+        timeinfo = TimeInformationFromConfig(config)
+        self.boundary = Boundary(config, timeinfo, cams=cams)
         label = "c903_cams" if cams else self.boundary.method
         name = f"{label}_{self.boundary.min_index}-{self.boundary.max_index}".upper()
         Task.__init__(self, config, name)
@@ -221,7 +222,8 @@ class MergeCamsLbc(Task):
         Args:
             config (ParsedConfig): Configuration
         """
-        self.boundary = Boundary(config)
+        timeinfo = TimeInformationFromConfig(config)
+        self.boundary = Boundary(config, timeinfo)
         name = f"{__class__.__name__}_{self.boundary.min_index}-{self.boundary.max_index}"
         Task.__init__(self, config, name)
 
