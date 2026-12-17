@@ -108,6 +108,7 @@ class TactusTask(object):
         self.name = name
 
     def execute(self):
+        """Abstract method to be implemented in subclasses."""
         raise NotImplementedError("Execute method must be implemented in subclass")
 
 
