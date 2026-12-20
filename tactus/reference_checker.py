@@ -797,7 +797,7 @@ class CheckSummaryAnalysis:
 
     @staticmethod
     def colored_result_message(
-        summary, verbose, case_name, filename, width, datetime, now
+        summary, verbose, case_name, filename, width, datetime, now, only_bad_news=False
     ):
         """Return a colored message summarizing the result of the analysis.
 
@@ -809,6 +809,7 @@ class CheckSummaryAnalysis:
             width: the width to be used for the case name in the message
             datetime: the datetime of the summary file being analyzed
             now: the current datetime
+            only_bad_news: Only return missing, errors and failures
 
         Returns:
             A colored message summarizing the result of the analysis
@@ -851,6 +852,11 @@ class CheckSummaryAnalysis:
                         if test_type == "Create":
                             continue
                         try:
+                            if (
+                                only_bad_news
+                                and "SUCCESS" in result["items"][0]["result"]
+                            ):
+                                continue
                             label = f"{task_name}.{test_type}"
                             result_message = (
                                 f"{label:>30} | {result['items'][0]['result']}"
@@ -863,6 +869,9 @@ class CheckSummaryAnalysis:
                                 "FAILURE", "<red>FAILURE</red>"
                             )
 
+                            result_message = result_message.replace(
+                                "ERROR", "<red>ERROR</red>"
+                            )
                             message = f"{message}{result_message}\n"
                         except KeyError:
                             message += f"{test_type:>10} |\
