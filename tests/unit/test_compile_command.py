@@ -116,6 +116,37 @@ def test_create_compile_exp_uses_default_ial_tag_from_config(default_config, mon
     assert captured["config"]["compile.ial_git_version"] == "foo"
 
 
+def test_create_compile_exp_runs_create_exp_without_plugin_args(
+    default_config, monkeypatch
+):
+    """Check the compile command reaches case_setup without the plugin arguments.
+
+    The compile parser does not define --plugin-path/--plugin-name, so create_exp
+    must not require them.
+    """
+    captured = {}
+
+    def fake_case_setup(config, output_file, mod_files, **kwargs):
+        captured.update(kwargs)
+        return output_file
+
+    monkeypatch.setattr("tactus.commands_functions.case_setup", fake_case_setup)
+    monkeypatch.setattr(
+        "tactus.commands_functions.TactusHost.detect_tactus_host",
+        lambda _self: "atos_bologna",
+    )
+
+    parser = get_args_parser()
+    args = parser.parse_args(["compile", "--dry-run"])
+    assert not hasattr(args, "plugin_path")
+    assert not hasattr(args, "plugin_name")
+
+    create_compile_exp(args, default_config)
+
+    assert captured["plugin_path"] is None
+    assert captured["plugin_name"] is None
+
+
 def _make_bundle_build_task(bundle_dir, arch, compiler="intel"):
     """Build a TactusBundleBuild instance without running its __init__."""
     task = TactusBundleBuild.__new__(TactusBundleBuild)

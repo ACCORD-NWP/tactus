@@ -47,6 +47,7 @@ def parse_ecflow_vars():
         "ECF_TRYNO": os.environ["ECF_TRYNO"],
         "ECF_RID": os.environ["ECF_RID"],
         "ECF_TIMEOUT": os.environ["ECF_TIMEOUT"],
+        "YMD": os.environ.get("YMD", ""),
         "BASETIME": os.environ["BASETIME"],
         "VALIDTIME": os.environ["VALIDTIME"],
         "LOGLEVEL": os.environ["LOGLEVEL"],
@@ -92,6 +93,21 @@ def default_main(kwargs: dict):
             else:
                 logger.debug("Could not convert ARGS:{} to dict, skip it", arg)
 
+    joboutdir = config["collectlogs.hourlogs.joboutdir"]
+    validtime = kwargs.get("VALIDTIME")
+    basetime = kwargs.get("BASETIME")
+
+    # In a family with a YMD repeat, ecflow sets the date of BASETIME and
+    # VALIDTIME from YMD, and the boundaries are offsets to BASETIME.
+    # The cycle families are under Cycles, named by time only when repeated.
+    if kwargs.get("YMD"):
+        joboutdir = os.path.join(joboutdir, "Cycles", "@HH@@mm@")
+        logger.info(
+            "YMD={}: basetime {}, validtime {}", kwargs.get("YMD"), basetime, validtime
+        )
+    else:
+        joboutdir = os.path.join(joboutdir, "Cycles", "@YYYY@@MM@@DD@_@HH@@mm@")
+
     # Update config based on ecflow settings
     config = config.copy(
         update={
@@ -99,13 +115,14 @@ def default_main(kwargs: dict):
             "task": {"args": args_dict},
             "general": {
                 "times": {
-                    "validtime": kwargs.get("VALIDTIME"),
-                    "basetime": kwargs.get("BASETIME"),
+                    "validtime": validtime,
+                    "basetime": basetime,
                 },
                 "keep_workdirs": bool(int(kwargs.get("KEEP_WORKDIRS"))),
                 "loglevel": loglevel,
             },
             "platform": {"tactus_home": kwargs.get("TACTUS_HOME")},
+            "collectlogs": {"hourlogs": {"joboutdir": joboutdir}},
         }
     )
 
