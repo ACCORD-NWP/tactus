@@ -2,10 +2,13 @@
 
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Dict, Generator, Iterator, List
+from typing import Dict, Generator, Iterator, List, Optional
+
+from isodate import duration_isoformat
 
 from ..datetime_utils import as_datetime, as_timedelta
 from ..logs import logger
+from .base import EcflowSuiteFamily, EcflowSuiteLimit, EcflowSuiteRepeatDate
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -137,9 +140,6 @@ def lbc_times_generator(
     basetime: datetime,
     endtime: datetime,
     step: timedelta,
-    mode: str = "start",
-    is_first_cycle: bool = True,
-    do_interpolsstsic: bool = False,
     lbc_per_task: int = 1,
 ) -> Generator[Dict[int, str], None, None]:
     """Generate lbc times.
@@ -150,9 +150,6 @@ def lbc_times_generator(
         basetime: The base time.
         endtime: The end time.
         step: The step size.
-        mode: The mode of tactus.
-        is_first_cycle: Whether this is the first cycle.
-        do_interpolsstsic: Whether to do SST/SIC interpolation.
         lbc_per_task: Number of LBC assigned to each task. Default 1.
 
     Returns:
@@ -162,12 +159,6 @@ def lbc_times_generator(
             datetime: The time period for which the next LBC will be computed.
     """
     index = 0
-    if (
-        mode == "restart" or (mode == "start" and not is_first_cycle)
-    ) and not do_interpolsstsic:
-        basetime += step
-        index = 1
-
     while basetime <= endtime:
         batch: Dict[int, datetime] = {}
 
@@ -182,6 +173,77 @@ def lbc_times_generator(
             yield batch
     # Return the last basetime
     return basetime
+
+
+def cycle_lbc_batches(config, cycles: Cycles) -> Generator[Dict[int, str], None, None]:
+    """Generate the LBC batches of the current cycle.
+
+    Args:
+        config (ParsedConfig): Configuration
+        cycles (Cycles): Cycles, at the current cycle
+
+    Returns:
+        Generator[Dict[int, str], None, None]: The batches, see lbc_times_generator
+    """
+    basetime = as_datetime(cycles.current_cycle.basetime)
+    return lbc_times_generator(
+        basetime,
+        basetime + as_timedelta(config["general.times.forecast_range"]),
+        as_timedelta(config["boundaries.bdint"]),
+        lbc_per_task=int(config["boundaries.lbc_per_task"]),
+    )
+
+
+def lbc_offsets(bd_index_time_dict: Dict[int, str], basetime: datetime) -> Dict[int, str]:
+    """Return the boundary times as offsets to the cycle basetime.
+
+    Args:
+        bd_index_time_dict (Dict[int, str]): Boundary times by index
+        basetime (datetime): Cycle basetime
+
+    Returns:
+        Dict[int, str]: ISO 8601 durations by index
+    """
+    return {
+        bd_index: duration_isoformat(as_datetime(bd_time) - basetime)
+        for bd_index, bd_time in bd_index_time_dict.items()
+    }
+
+
+def lbc_batch_name(bd_index_time_dict: Dict[int, str]) -> str:
+    """Return the family name of an LBC batch, from its first and last index.
+
+    The indices do not depend on the date, so the name holds in a YMD repeat.
+
+    Args:
+        bd_index_time_dict (Dict[int, str]): LBC indices and times of the batch
+
+    Returns:
+        str: Family name, e.g. LBC_0_to_2
+    """
+    return f"LBC_{min(bd_index_time_dict)}_to_{max(bd_index_time_dict)}"
+
+
+def add_lbc_limit(
+    family: EcflowSuiteFamily, name: str, config, dry_run: bool
+) -> Optional[EcflowSuiteLimit]:
+    """Add a limit on the number of interpolation tasks to a family.
+
+    Args:
+        family (EcflowSuiteFamily): Family to add the limit to
+        name (str): Limit name
+        config (ParsedConfig): Configuration
+        dry_run (bool): No limit for a dry run
+
+    Returns:
+        Optional[EcflowSuiteLimit]: The limit, None if there is no limit
+    """
+    bdmax = config["boundaries.max_interpolation_tasks"]
+    if dry_run or bdmax <= 0:
+        return None
+    limit = EcflowSuiteLimit(name, bdmax)
+    family.ecf_node.add_limit(limit.limit_name, limit.max_jobs)
+    return limit
 
 
 def combine_triggers(triggers):
@@ -314,3 +376,43 @@ def slaf_planner(config, lbc_time_generator, me) -> dict:
     )
 
     return doer
+
+
+def daily_repeat(cycles, cycle_length):
+    """Return a daily YMD repeat and the cycles of its first day.
+
+    The first day spans 24 hours from the first cycle, so it may cross
+    midnight. Its cycle families are repeated for every date from the first
+    to the last cycle.
+
+    Args:
+        cycles (list): Cycle objects
+        cycle_length (timedelta): Cycle length
+
+    Returns:
+        tuple: EcflowSuiteRepeatDate and the cycles of the first day
+
+    Raises:
+        ValueError: The cycle length does not divide a day
+    """
+    if cycle_length > timedelta(days=1) or timedelta(days=1) % cycle_length:
+        raise ValueError(
+            f"A daily repeat needs a cycle length that divides a day, got {cycle_length}"
+        )
+    first = as_datetime(cycles[0].basetime)
+    last = as_datetime(cycles[-1].basetime)
+    day_cycles = [
+        c for c in cycles if as_datetime(c.basetime) < first + timedelta(days=1)
+    ]
+    span = as_datetime(day_cycles[-1].basetime) - first
+
+    # Number of days after the first one, so that the last day contains `last`
+    offset = last - span - first
+    ndays = -(-offset // timedelta(days=1)) if offset > timedelta(0) else 0
+    if offset % timedelta(days=1):
+        logger.warning(
+            "Repeat runs whole days: the last day ends at {}, not at {}",
+            first + ndays * timedelta(days=1) + span,
+            last,
+        )
+    return EcflowSuiteRepeatDate(first, first + ndays * timedelta(days=1)), day_cycles

@@ -7,7 +7,7 @@
   famodel = "@CYCLE@-@CSC@-oper"
   keep_workdirs = true
   surfex = true
-  upd_sst_sic = true
+  upd_sst_sic = false
 
 [general.namelist]
   nrazts = "PT1H"
@@ -31,6 +31,7 @@
   do_slaf = false
   humi_gp = true
   max_interpolation_tasks = 10
+  n_snow_layers = 5
   slafdiff = "PT0H"
   slafk = 1.0
   slaflag = "PT0H"
@@ -44,7 +45,9 @@
 [boundaries.lam]
 
 [collectlogs.hourlogs]
-  joboutdir = "@ECF_OUT@/@CASE@/@YYYY@@MM@@DD@/@HH@@mm@"
+  # The ecflow template adds the cycle family: Cycles/@YYYY@@MM@@DD@_@HH@@mm@,
+  # or Cycles/@HH@@mm@ in a YMD repeat
+  joboutdir = "@ECF_OUT@/@CASE@"
   tarname = "@YYYY@@MM@@DD@_@HH@@mm@"
   task_logs = "@WRK@"
 
@@ -88,7 +91,7 @@
 
 [compile]
   ial_git_repo = "git@github.com:ACCORD-NWP/IAL"
-  ial_git_version = "5c30c3d"
+  ial_git_version = "CY50T3"
 
 [include]
   archiving = "include/archiving/@HOST@.toml"
@@ -96,13 +99,14 @@
   creategrib = "include/creategrib.toml"
   da = "include/da.toml"
   domain = "include/domains/DEMO_60x80_2500m.toml"
-  eps = "include/eps/eps_default.toml"
+  eps = "include/eps_default.toml"
   extractsqlite = "include/sqlite.toml"
   fdb = "include/fdb.toml"
   file_templates = "include/file_templates.toml"
   json2tab = "include/json2tab.toml"
   macros = "include/macros.toml"
   mars = "include/mars_settings.toml"
+  nrt_aerosols = "include/nrt_aerosols.toml"
   platform = "include/platform_paths/@HOST@.toml"
   reference_checker = "include/reference_checker.toml"
   remove = "include/remove.toml"
@@ -117,9 +121,10 @@
   active = false
 
 [pgd]
-  npatch = 3
-  one_decade = true
+  npatch = 1
+  one_decade = false
   use_osm = false
+  ecoclimap_sg = false
 
 [suite_control]
   create_static_data = true
@@ -129,10 +134,10 @@
   do_addcalculatedfields = true
   do_cleaning = true
   do_extractsqlite = true
-  do_interpolsstsic = true
   do_marsprep = true
   do_mergesqlite = true
   do_pgd = true
+  do_repeat = false
   do_soil = true
   interpolate_boundaries = true
   mirror_host_case = false
@@ -148,5 +153,6 @@
   bddir_sst = "@BDDIR@"
   casedir = "@SCRATCH@/@SYS_NAME@/@CASE@"
   climdir = "@CASEDIR@/climate/@DOMAIN@"
+  dadir = "@CASEDIR@/da/@DOMAIN@/@ARCHIVE_TIMESTAMP@/@MEMBER_STR@"
   logs = "@ARCHIVE_ROOT@/logs"
   prev_case = "@CASE@"

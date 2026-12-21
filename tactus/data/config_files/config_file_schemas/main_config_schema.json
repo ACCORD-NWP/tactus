@@ -159,6 +159,12 @@
           "description": "Whether to fix snow layer in marsprep",
           "default": true
         },
+        "n_snow_layers": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Number of IFS snow layers in the input. Sets NAMDPHY:NCSNEC in the CY50t2 c903 namelist and the number of layers fix_snow_layer writes the snow albedo on. Use 5 when the IFS input has multi-layer snow (paramId 228141 on snowLayer 1-5), otherwise 1.",
+          "default": 1
+        },
         "lam": {
           "title": "LAM related boundary settings",
           "description": "LAM related boundary settings",
@@ -188,9 +194,12 @@
               "description": "Selection",
               "enum": [
                 "atos_bologna_DT",
+                "atos_bologna_DT_GRIB2",
                 "lumi_DT",
                 "ATOS_DT",
                 "HRES",
+                "HRES_GRIB2",
+                "HRES_GRIB2_TEST",
                 "@HOST@_DT",
                 "DT12",
                 "i5qp",
@@ -274,7 +283,7 @@
           "type": "object",
           "properties": {
             "joboutdir": {
-              "description": "Top output dir to collect logs from ",
+              "description": "Job output dir of the suite. The ecflow template adds the cycle family: Cycles/@YYYY@@MM@@DD@_@HH@@mm@, or Cycles/@HH@@mm@ in a YMD repeat.",
               "type": "string"
             },
             "tarname": {
@@ -329,7 +338,7 @@
       "type": "object",
       "properties": {
         "ecoclimap_sg": {
-          "description": "Switch for ecoclimap 2nd gen",
+          "description": "Switch for ECOCLIMAP-SG. When false only a single pgd file is produced, regardless of general.times.start and general.times.end.",
           "default": true,
           "type": "boolean"
         },
@@ -341,7 +350,7 @@
         "one_decade": {
           "title": "Option for using one decade",
           "type": "boolean",
-          "default": true
+          "default": false
         },
         "use_osm": {
           "title": "Option to use Open Street map input data",
@@ -430,10 +439,6 @@
           "description": "Activates the boundary interpolation",
           "type": "boolean"
         },
-        "do_interpolsstsic": {
-          "description": "Activates the SST & SIC boundary interpolation",
-          "type": "boolean"
-        },
         "do_marsprep": {
           "description": "Run marsprep or skip extraction",
           "type": "boolean"
@@ -448,6 +453,10 @@
         },
         "do_mergesqlite": {
           "description": "Activates merging of extracted sqlite files. Requires do_extractsqlite to be true, and number of ensemble members to be greater than 1, to have an effect.",
+          "type": "boolean"
+        },
+        "do_repeat": {
+          "description": "Define the cycles of one day in the Cycles family and repeat it over the dates (ecflow RepeatDate YMD), instead of one family per cycle. BASETIME and VALIDTIME take their date from YMD, so the cycles of a day must start at 00 UTC, and the cycle length must divide a day. Not supported with mirror families.",
           "type": "boolean"
         },
         "create_static_data": {
@@ -585,6 +594,11 @@
         "bdclimdir": {
           "type": "string",
           "description": "Location of host model climate files used for e927/c903"
+        },
+        "dadir": {
+          "description": "Data assimilation specific work area.",
+          "type": "string",
+          "default": "@CASEDIR@/da/@ARCHIVE_TIMESTAMP@/@MEMBER_STR@"
         },
         "wrk": {
           "type": "string",
@@ -733,6 +747,11 @@
           "type": "boolean",
           "description": "Do not compile assimilation related binaries",
           "default": false
+        },
+        "relative_rpaths": {
+          "type": "boolean",
+          "description": "Link executables with relative RPATHs (ENABLE_RELATIVE_RPATHS=ON)",
+          "default": true
         }
       }
     },
@@ -1171,13 +1190,18 @@
           "type": "boolean",
           "default": false
         },
+        "full_year_climate": {
+          "description": "When true the E923Monthly tasks use the season settings Q1-Q4 covering the full year. When false a task is created for each month between general.times.start and general.times.end.",
+          "type": "boolean",
+          "default": false
+        },
         "fullpos_windpower": {
           "description": "Switch for enabeling wind power production in fullpos output. Normally no need to provide but wind power output via full pos is not supported in CY48.",
           "type": "boolean",
           "default": true
         },
         "upd_sst_sic": {
-          "description": "Switch to update SST/SIC during forecast",
+          "description": "Activates the SST & SIC boundary interpolation and update during forecast",
           "type": "boolean",
           "default": false
         },

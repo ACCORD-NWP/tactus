@@ -10,7 +10,7 @@
   ]
   create_summary = ["PrepRun"]
   analyze_summary = ["ReferenceCheck"]
-  summary_active = ["txt", "json"]
+  summary_active = ["txt", "ciboulai"]
   suppress_exception = false
   label_suffix = "@MEMBER_STR@"
 
@@ -25,6 +25,13 @@
   tolerance = "0"
   tool = "norms_checker"
   which = "first_and_last_spectral"
+
+[reference_checker.methods.ForecastNorms_inverted]
+  mode = "get_worst"
+  tolerance = "0"
+  tool = "norms_checker"
+  which = "first_and_last_spectral"
+  inverted_comparison = true
 
 [reference_checker.methods.FullPosFields]
   args_template = "-f1 {test_file} -f2 {reference_file} {file_format} -s -of SCREEN -de -to {tolerance}"
@@ -47,13 +54,26 @@
   tolerance = "-10"
   tool = "xtool"
 
-[reference_checker.summary.json]
-  file = "@CASEDIR@/checks/summary.json"
-  format = "json"
-
 [reference_checker.summary.txt]
   file = "@CASEDIR@/checks/summary.txt"
   format = "txt"
+
+[reference_checker.summary.ciboulai]
+  file = "@CASEDIR@/checks/summaries_stack"
+  format = "ciboulai"
+  analysis_file = "@CASEDIR@/checks/summary.json"
+
+[reference_checker.ciboulai]
+  enabled = false
+  server = "https://www.umr-cnrm.fr/davai/"
+  experiment_name = "ttr-{counter}-{machine}@{user}"
+  xpinfo_file = "@CASEDIR@/checks/xpinfo.json"
+  manage_experiment = true
+  task_prefix = "@CASE@"
+  counter_file = "@PERM@/tactus_ciboulai/counter"
+  tries = 3
+  sleep = 3
+  timeout = 60
 
 [reference_checker.task.PgdUpdate.default]
   inpath = "@CLIMDIR@"

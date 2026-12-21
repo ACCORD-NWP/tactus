@@ -4,7 +4,7 @@
   ecf_files = "@HOME@/@SYS_NAME@_ecflow/ecf_files"
   ecf_files_remotely = "@HOME@/@SYS_NAME@_ecflow/ecf_files"
   ecf_home = "@HOME@/@SYS_NAME@_ecflow/jobout"
-  ecf_host = "_select_host_from_list(['ecfg-@USER@-1', 'ecflow-gen-@USER@-001'],)"
+  ecf_host = "ecfg-@USER@-1"
   ecf_jobout = "@HOME@/@SYS_NAME@_ecflow/jobout"
   ecf_out = "@HOME@/@SYS_NAME@_ecflow/jobout"
   ecf_port = 3141
@@ -17,8 +17,8 @@
   check_var = ""
   mirror_name = "host_case"
   remote_auth = ""
-  remote_host = "_select_host_from_list(['ecfg-@USER@-1', 'ecflow-gen-@USER@-001'],)"
-  remote_path = "/@HOST_CASE@/@YYYY@@MM@@DD@/@HH@@mm@/mbr000/Cycle/Forecasting"
+  remote_host = "ecfg-@USER@-1"
+  remote_path = "/@HOST_CASE@/Cycles/@YYYY@@MM@@DD@_@HH@@mm@/mbr000/Cycle/Forecasting"
   remote_polling = "300"
   remote_port = "3141"
   remote_ssl = false

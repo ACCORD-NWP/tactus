@@ -38,6 +38,7 @@ class InitialConditions(object):
             "Forecast": self.forecast,
             "Pertana": self.pertana,
             "Pertsurf": self.pertsurf,
+            "Canari": self.canari,
         }
 
     def success(self, task, types):
@@ -119,6 +120,7 @@ class InitialConditions(object):
 
     def forecast(self):
         """Find initial files for the Forecast task."""
+        self.analysis()
         if self.config["perturbations.pertana.active"]:
             self.source = self.platform.substitute(
                 f"@ARCHIVE@/{self.config['file_templates.pertana.archive']}"
@@ -127,6 +129,55 @@ class InitialConditions(object):
             self.source_sfx = self.platform.substitute(
                 f"@ARCHIVE@/{self.config['file_templates.pertsurf.archive']}"
             )
+        return self.source, self.source_sfx
+
+    def analysis(self):
+        """Use this cycle's analysis instead of the first guess, when there is one.
+
+        The upper-air file is the last one the assimilation chain produced:
+        OopsVar, else BlendSur, else Canari. The surface file comes from Canari.
+        Each is a complete model state, as the analyses are written into copies
+        of the first guess. Without an analysis (e.g. the bgcycle) the first
+        guess is kept.
+        """
+        if not self.config["suite_control.do_assimilation"]:
+            return
+        if not self.config.get("da.use_analysis", True):
+            return
+
+        da_dir = self.platform.get_system_value("dadir")
+        candidates = []
+        if self.config.get("da.upper_air.active", False):
+            candidates.append(f"{da_dir}/upper_air/oopsvar/ICMSHOOPS+0000")
+        candidates += [
+            f"{da_dir}/surface/blendsur/ICMSHANAL+0000_updated_surface",
+            f"{da_dir}/surface/canari/ICMSHANAL+0000",
+        ]
+        for candidate in candidates:
+            if os.path.isfile(candidate):
+                logger.info("Using analysis {}", candidate)
+                self.source = candidate
+                break
+        else:
+            logger.warning("No analysis found, using the first guess {}", self.source)
+
+        sfx_analysis = f"{da_dir}/surface/canari/ICMSHANAL+0000.sfx"
+        if os.path.isfile(sfx_analysis):
+            logger.info("Using surface analysis {}", sfx_analysis)
+            self.source_sfx = sfx_analysis
+        else:
+            logger.warning(
+                "No surface analysis found, using the first guess {}", self.source_sfx
+            )
+
+    def canari(self):
+        """Find initial files for the Canari task.
+
+        The surface analysis background is the plain first guess (previous
+        cycle forecast, or the interpolated boundaries on a cold start).  The
+        perturbed files used by Forecast are deliberately not applied here:
+        they are analysis-time perturbations, not a background.
+        """
         return self.source, self.source_sfx
 
     def pertana(self):
