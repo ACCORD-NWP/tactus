@@ -11,11 +11,11 @@ from tactus.config_parser import ConfigPaths
 from ..logs import logger
 from ..namelist import NamelistGenerator
 from ..os_utils import tactusmakedirs
-from .base import Task
+from .base import TactusTask
 from .batch import BatchJob
 
 
-class E923(Task):
+class E923(TactusTask):
     """Methods for the e923 work."""
 
     def __init__(self, config, taskname=None):
@@ -26,7 +26,7 @@ class E923(Task):
             taskname (str): Enforced task name
         """
         name = __class__.__name__ if taskname is None else taskname
-        Task.__init__(self, config, name)
+        TactusTask.__init__(self, config, name)
 
         self.climdir = self.platform.get_system_value("climdir")
         self.constant_file = f"{self.climdir}/Const.Clim.const"
@@ -36,7 +36,7 @@ class E923(Task):
 
         self.master = self.get_binary("MASTERODB")
 
-        self.nlgen = NamelistGenerator(self.config, "master")
+        self.nlgen = NamelistGenerator(self.config, "master", self.timeinfo)
 
         input_definition = ConfigPaths.path_from_subpath(
             self.platform.get_system_value("e923_input_definition")
@@ -231,7 +231,7 @@ class E923(Task):
         return remove_link_files
 
 
-class PgdUpdate(Task):
+class PgdUpdate(TactusTask):
     """PgdUpdate.
 
     Ensure consistency in orography between the atmosphere and surfex
@@ -246,7 +246,7 @@ class PgdUpdate(Task):
             config (ParsedConfig): Configuration
 
         """
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
 
         self.climdir = self.platform.get_system_value("climdir")
 

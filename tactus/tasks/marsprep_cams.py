@@ -20,7 +20,7 @@ from tactus.mars_utils import (
     relabel_step,
 )
 from tactus.os_utils import tactusmakedirs
-from tactus.tasks.base import Task
+from tactus.tasks.base import TactusTask
 from tactus.tasks.marsprep import Marsprep
 
 
@@ -49,7 +49,7 @@ class MarsprepCams(Marsprep):
         Args:
             config (ParsedConfig): Configuration
         """
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
 
         self.basetime = self.timeinfo.basetime
         forecast_range = self.timeinfo.forecast_range

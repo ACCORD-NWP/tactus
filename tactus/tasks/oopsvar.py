@@ -13,7 +13,7 @@ from ..logs import logger
 from ..namelist import NamelistGenerator
 from ..obs_utils import Observations, odb_io_env
 from ..os_utils import tactusmakedirs
-from .base import Task
+from .base import TactusTask
 from .batch import BatchJob
 
 # OOVAR namelist targets and the files they are written to
@@ -33,7 +33,7 @@ OOVAR_NAMELISTS = {
 }
 
 
-class OopsVar(Task):
+class OopsVar(TactusTask):
     """Run the OOPS 3D-Var on the merged upper-air ECMA ODB.
 
     The background is the BlendSur output. The analysis ``ICMSHOOPS+0000`` and
@@ -47,15 +47,15 @@ class OopsVar(Task):
             config (ParsedConfig): Configuration
 
         """
-        Task.__init__(self, config, __class__.__name__)
-        self.basetime = as_datetime(config["general.times.basetime"])
+        TactusTask.__init__(self, config, __class__.__name__)
+        self.basetime = self.timeinfo.basetime
         self.da_dir = self.platform.get_system_value("dadir")
         self.varbc_init_dir = config.get("platform.varbc_init_dir", "")
         self.rttov_coef_dir = config["platform.rttov_coefdir"]
         bgcycle = config.get("da.bgcycle", "")
         self.bgcycle = as_datetime(bgcycle) if bgcycle else None
         self.obs = Observations(config, da_stream="upper_air")
-        self.nlgen = NamelistGenerator(config, "oovar")
+        self.nlgen = NamelistGenerator(config, "oovar", self.timeinfo)
         logger.debug("Constructed OopsVar task")
 
     def execute(self):

@@ -16,6 +16,7 @@ from tactus.namelist import (
     NamelistIntegrator,
     _resolve_namelist_path,
 )
+from tactus.tasks.base import TimeInformationFromConfig
 
 
 @pytest.fixture
@@ -33,9 +34,11 @@ def config_platform():
             cycle = "CY46h1"
             accept_static_namelists = false
         [general.times]
+            start = "2000-01-01T00:00:00Z"
+            forecast_range = "PT6H"
             basetime = "2000-01-01T00:00:00Z"
             validtime = "2000-01-02T00:00:00Z"
-            list = ["2000-01-01T00:00:00Z"]
+            #list = ["2000-01-01T00:00:00Z"]
         [platform]
             foo = "bar"
         [system]
@@ -67,7 +70,9 @@ def parsed_config(config_platform):
 def _nlgen_surfex(parsed_config, tmp_directory, request):
     """Test namelist generation for surfex."""
     nam_type = request.param
-    nlgen = NamelistGenerator(parsed_config, "surfex")
+    nlgen = NamelistGenerator(
+        parsed_config, "surfex", TimeInformationFromConfig(parsed_config)
+    )
     output_file = f"{tmp_directory}/EXSEG1.nam"
     if os.path.exists(output_file):
         os.remove(output_file)
@@ -92,7 +97,7 @@ class TestNamelistGenerator:
         """
         )
         config = parsed_config.copy(update=config_patch)
-        nlgen = NamelistGenerator(config, "master")
+        nlgen = NamelistGenerator(config, "master", TimeInformationFromConfig(config))
         output_file = f"{tmp_directory}/fort.4"
         nlgen.generate_namelist("forecast", output_file)
         assert os.path.exists(output_file)
@@ -112,7 +117,7 @@ class TestNamelistGenerator:
         """
         )
         config = parsed_config.copy(update=config_patch)
-        nlgen = NamelistGenerator(config, "master")
+        nlgen = NamelistGenerator(config, "master", TimeInformationFromConfig(config))
         output_file = f"{tmp_directory}/namelist_master_forecast"
         nlgen.generate_namelist("forecast", output_file)
 
@@ -129,7 +134,7 @@ class TestNamelistGenerator:
         """
         )
         config = parsed_config.copy(update=config_patch)
-        nlgen = NamelistGenerator(config, "master")
+        nlgen = NamelistGenerator(config, "master", TimeInformationFromConfig(config))
         output_file = f"{tmp_directory}/output_from_static_namelist"
         nlgen.generate_namelist("forecast", output_file)
         nl = NamelistIntegrator(config).ftn2dict(output_file)
@@ -141,7 +146,9 @@ class TestNamelistGenerator:
 
     def test_nlgen_invalid_target(self, parsed_config, tmp_directory):
         """Test namelist generation for non-existing target."""
-        nlgen = NamelistGenerator(parsed_config, "master")
+        nlgen = NamelistGenerator(
+            parsed_config, "master", TimeInformationFromConfig(parsed_config)
+        )
         output_file = f"{tmp_directory}/fort.4"
         with pytest.raises(InvalidNamelistTargetError):
             nlgen.generate_namelist("analysis", output_file)
@@ -161,7 +168,9 @@ class TestNamelistGenerator:
         task_config = task_config.copy(update=config_patch)
 
         # generate and write namelist
-        nlgen = NamelistGenerator(task_config, "master")
+        nlgen = NamelistGenerator(
+            task_config, "master", TimeInformationFromConfig(task_config)
+        )
         output_file = f"{tmp_directory}/fort.4"
         if os.path.exists(output_file):
             os.remove(output_file)

@@ -3,13 +3,13 @@
 import contextlib
 import os
 
-from ..datetime_utils import as_datetime, oi2dt_list
+from ..datetime_utils import oi2dt_list
 from ..logs import logger
-from .base import Task
+from .base import TactusTask
 from .batch import BatchJob
 
 
-class GlGrib(Task):
+class GlGrib(TactusTask):
     """Create grib files."""
 
     def __init__(self, config, name=""):
@@ -17,9 +17,9 @@ class GlGrib(Task):
 
         Args:
             config (ParsedConfig): Configuration
-            name (str): Task name
+            name (str): TactusTask name
         """
-        Task.__init__(self, config, name)
+        TactusTask.__init__(self, config, name)
 
         self.tasknr = int(config.get("task.args.tasknr", "0"))
         self.ntasks = int(config.get("task.args.ntasks", "1"))
@@ -27,7 +27,7 @@ class GlGrib(Task):
         self.file_templates = self.config["file_templates"]
         self.csc = self.config["general.csc"]
         self.gl = self.get_binary("gl")
-        self.basetime = as_datetime(self.config["general.times.basetime"])
+        self.basetime = self.timeinfo.basetime
 
         if self.name == "CreateGribStatic":
             self.rules = self.config.get(f"creategrib.{self.name}", {})
@@ -41,8 +41,8 @@ class GlGrib(Task):
                 for filetype in self.conversions
             }
             self.output_settings = self.config["general.output_settings"]
-            self.forecast_range = self.config["general.times.forecast_range"]
-            self.basetime = as_datetime(self.config["general.times.basetime"])
+            self.forecast_range = self.timeinfo.forecast_range
+            self.basetime = self.timeinfo.basetime
 
             self.name = f"{self.name}_{self.tasknr:02}"
 

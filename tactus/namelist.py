@@ -17,7 +17,7 @@ from omegaconf.listconfig import ListConfig
 
 from .config_parser import ConfigPaths
 from .csc_actions import SelectTstep
-from .datetime_utils import as_timedelta, oi2dt_list
+from .datetime_utils import TimeInformation, as_timedelta, oi2dt_list
 from .logs import logger
 from .toolbox import Platform
 
@@ -336,7 +336,14 @@ class NamelistComparator:
 class NamelistGenerator:
     """Fortran namelist generator based on hierarchical merging of (yaml) dicts."""
 
-    def __init__(self, config, kind, substitute=True, abort_gracefully=False):
+    def __init__(
+        self,
+        config,
+        kind,
+        timeinfo: TimeInformation,
+        substitute=True,
+        abort_gracefully=False,
+    ):
         """Construct the generator.
 
         Args:
@@ -346,12 +353,14 @@ class NamelistGenerator:
                 ``<cycle>/assemble_<kind>.yml`` and
                 ``<cycle>/<kind>_namelists.yml`` must exist under the
                 namelist generation input path.
+            timeinfo (TimeInformation): Time information
             substitute (boolean): flag for substitution
             abort_gracefully (boolean): flag for exception handling
 
         """
         self.config = config
         self.platform = Platform(config)
+        self.timeinfo = timeinfo
         self.kind = kind
         self.substitute = substitute
         self.nlcomp = NamelistComparator(config)
@@ -451,7 +460,7 @@ class NamelistGenerator:
 
     def fn_steplist(self, time_intervals):
         """Resolve namelist function steplist."""
-        forecast_range = self.config["general.times.forecast_range"]
+        forecast_range = self.timeinfo.forecast_range
         tstep = self.platform.substitute(self.config["domain.tstep"])
         try:
             tstep = int(tstep)

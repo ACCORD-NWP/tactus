@@ -8,6 +8,7 @@ from tactus.eps.eps_setup import get_member_config
 from tactus.host_actions import TactusHost
 from tactus.logs import logger  # Use tactus's own configs for logger
 from tactus.submission import ProcessorLayout, TaskSettings
+from tactus.tasks.base import TimeInformationFromConfig
 from tactus.tasks.discover_task import get_task
 
 logger.enable("tactus")
@@ -46,7 +47,8 @@ def default_main(task: str, config_file: str, tactus_home: str):
 
     task_settings = TaskSettings(config).get_task_settings(task)
     processor_layout = ProcessorLayout(task_settings)
-    update = derived_variables(config, processor_layout=processor_layout)
+    timeinfo = TimeInformationFromConfig(config)
+    update = derived_variables(config, timeinfo, processor_layout=processor_layout)
     config = config.copy(update=update)
 
     logger.info("Running {}{}", task, member_info)

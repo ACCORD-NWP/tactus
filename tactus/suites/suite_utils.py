@@ -6,6 +6,7 @@ from typing import Dict, Generator, Iterator, List, Optional
 
 from ..datetime_utils import as_datetime, as_timedelta
 from ..logs import logger
+from ..tasks.base import TimeInformationFromConfig
 from .base import EcflowSuiteFamily, EcflowSuiteLimit
 
 
@@ -196,9 +197,10 @@ def cycle_lbc_batches(config, cycles: Cycles) -> Generator[Dict[int, str], None,
         Generator[Dict[int, str], None, None]: The batches, see lbc_times_generator
     """
     basetime = as_datetime(cycles.current_cycle.basetime)
+    timeinfo = TimeInformationFromConfig(config)
     return lbc_times_generator(
         basetime,
-        basetime + as_timedelta(config["general.times.forecast_range"]),
+        basetime + timeinfo.forecast_range,
         as_timedelta(config["boundaries.bdint"]),
         mode=config["suite_control.mode"],
         is_first_cycle=cycles.current_index == 0,

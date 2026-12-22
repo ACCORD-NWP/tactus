@@ -8,11 +8,11 @@ import os
 import shlex
 import shutil
 
-from ..datetime_utils import as_datetime, split_date
+from ..datetime_utils import split_date
 from ..logs import logger
 from ..obs_utils import Observations, odb_io_env
 from ..os_utils import tactusmakedirs
-from .base import Task
+from .base import TactusTask
 from .batch import BatchJob
 
 
@@ -40,7 +40,7 @@ def _has_observations(ecma_dir):
     return False
 
 
-class OdbMerge(Task):
+class OdbMerge(TactusTask):
     """Merge all successfully completed BATOR subbases into one ECMA ODB.
 
     The merged ECMA database is archived to the DA scratch directory so that
@@ -53,8 +53,8 @@ class OdbMerge(Task):
         Args:
             config (tactus.ParsedConfig): Experiment configuration.
         """
-        Task.__init__(self, config, __class__.__name__)
-        self.basetime = as_datetime(config["general.times.basetime"])
+        TactusTask.__init__(self, config, __class__.__name__)
+        self.basetime = self.timeinfo.basetime
         self.da_dir = self.platform.get_system_value("dadir")
 
         self.obs = Observations(config)

@@ -4,11 +4,11 @@ import contextlib
 import os
 
 from ..datetime_utils import get_month_list
-from .base import Task
+from .base import TactusTask
 from .batch import BatchJob
 
 
-class E923Update(Task):
+class E923Update(TactusTask):
     """Methods for updating climfile for ALARO.
 
     For more information see doc/markdown/e923_update.md.
@@ -21,9 +21,9 @@ class E923Update(Task):
         Args:
             config (ParsedConfig): Configuration
         """
-        Task.__init__(self, config, __class__.__name__)
-        start = config["general.times.start"]
-        end = config.get("general.times.end", start)
+        TactusTask.__init__(self, config, __class__.__name__)
+        start = self.timeinfo.starttime
+        end = self.timeinfo.endtime
         self.months = [f"{mm:02d}" for mm in get_month_list(start, end, extend=True)]
 
         self.climdir = self.platform.get_system_value("climdir")

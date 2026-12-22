@@ -52,7 +52,8 @@ def make_config(default_config, tmp_directory, start, cams=""):
         )
     )
     config = config.copy(update=set_times(config))
-    return config.copy(update=derived_variables(config))
+    timeinfo = TimeInformationFromConfig(config)
+    return config.copy(update=derived_variables(config, timeinfo))
 
 
 @pytest.fixture(name="cams_config")
@@ -282,7 +283,7 @@ class TestCamsNamelists:
     """Test the CAMS namelist sections (as in the Deode test_lgp_lpc)."""
 
     def generate(self, config, target):
-        nlgen = NamelistGenerator(config, "master")
+        nlgen = NamelistGenerator(config, "master", TimeInformationFromConfig(config))
         nlgen.load(target)
         return nlgen.assemble_namelist(target)
 
@@ -346,7 +347,7 @@ class TestCamsAvailable:
         with pytest.raises(ValueError, match="not available"):
             use_cams_aerosols(config)
         with pytest.raises(ValueError, match="not available"):
-            derived_variables(config)
+            derived_variables(config, TimeInformationFromConfig(config))
 
     def test_inactive_not_available(self, cams_config):
         config = cams_config.copy(

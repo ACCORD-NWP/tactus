@@ -3,11 +3,11 @@
 import os
 
 from tactus.initial_conditions import InitialConditions
-from tactus.tasks.base import Task
+from tactus.tasks.base import TactusTask
 from tactus.tasks.batch import BatchJob
 
 
-class Pertana(Task):
+class Pertana(TactusTask):
     """Pertana, add perturbations from the nesting file to the initial file."""
 
     """pert(mbr) = inifile(mbr) + Z_mult(bd1(mbr) - bd1(ensctl)),
@@ -19,7 +19,7 @@ class Pertana(Task):
         Args:
             config (tactus.ParsedConfig): Configuration
         """
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
 
         self.binary = self.get_binary("ADDPERT")
         self.z_mult = self.config["perturbations.pertana.z_mult"]

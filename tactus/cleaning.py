@@ -5,7 +5,7 @@ import re
 import shutil
 import subprocess
 
-from .datetime_utils import as_datetime, as_timedelta
+from .datetime_utils import TimeInformation, as_timedelta
 from .general_utils import recursive_unfreeze
 from .logs import logger
 from .os_utils import Search, remove_empty_dirs
@@ -30,13 +30,13 @@ def wipe_ecfs(ecfs_path):
 class CleanTactus:
     """Clean data."""
 
-    def __init__(self, config, defaults=None, basetime=None):
+    def __init__(self, config, timeinfo: TimeInformation, defaults=None):
         """Construct object.
 
         Args:
             config (ParsedConfig): Configuration
+            timeinfo (TimeInformation): Time information
             defaults (dict): Default cleaning settings
-            basetime (dateTime object): Reference time
 
         Raises:
             RuntimeError: If erroneous defaults
@@ -50,12 +50,8 @@ class CleanTactus:
         else:
             self.defaults = defaults
 
-        self.basetime = (
-            as_datetime(config["general.times.basetime"])
-            if basetime is None
-            else basetime
-        )
-        self.cycle_length = as_timedelta(config["general.times.cycle_length"])
+        self.basetime = timeinfo.basetime
+        self.cycle_length = timeinfo.cycle_length
         self.platform = Platform(config)
         self._check_choice(self.defaults, "defaults")
         archiving = config.get_as_dict("archiving")

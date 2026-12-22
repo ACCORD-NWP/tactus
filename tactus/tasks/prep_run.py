@@ -11,10 +11,10 @@ from tactus.logs import logger
 from tactus.os_utils import tactusmakedirs
 from tactus.toolbox import Platform
 
-from .base import Task
+from .base import TactusTask
 
 
-class PrepRun(Task):
+class PrepRun(TactusTask):
     """Preparatory run/cleaning task."""
 
     def __init__(self, config):
@@ -24,11 +24,11 @@ class PrepRun(Task):
             config (ParsedConfig): Configuration
         """
         self.name = "PrepRun"
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
         # Initialize cleaining functionality if needed
         if config["suite_control.do_cleaning"]:
             defaults = self.config.get("cleaning.defaults")
-            self.cleaner = CleanTactus(self.config, defaults)
+            self.cleaner = CleanTactus(self.config, self.timeinfo, defaults)
             choices = self.config.get("cleaning.PrepRun").dict()
             self.cleaner.prep_cleaning(choices)
 

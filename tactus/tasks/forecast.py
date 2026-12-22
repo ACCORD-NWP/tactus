@@ -9,13 +9,13 @@ from pysurfex.namelist import InputDataFromNamelist
 from pysurfex.platform_deps import SystemFilePathsFromFile
 
 from ..config_parser import ConfigPaths
-from ..datetime_utils import as_datetime, as_timedelta, oi2dt_list
+from ..datetime_utils import as_timedelta, oi2dt_list
 from ..derived_variables import check_fullpos_namelist
 from ..initial_conditions import InitialConditions
 from ..logs import logger
 from ..namelist import NamelistGenerator
 from ..os_utils import tactusmakedirs
-from .base import Task
+from .base import TactusTask
 from .batch import BatchJob
 from .iomerge import IOMERGE_FILETYPES
 from .sfx import PySurfexBaseTask
@@ -38,11 +38,11 @@ class Forecast(PySurfexBaseTask):
         self.windfarm = self.config.get("general.windfarm", False)
         self.forecast_dir_link = self.config["system.forecast_dir_link"]
 
-        self.basetime = as_datetime(self.config["general.times.basetime"])
-        self.cycle_length = as_timedelta(self.config["general.times.cycle_length"])
+        self.basetime = self.timeinfo.basetime
+        self.cycle_length = self.timeinfo.cycle_length
         self.bdint = as_timedelta(self.config["boundaries.bdint"])
         self.intp_bddir = self.config["system.intp_bddir"]
-        self.forecast_range = self.config["general.times.forecast_range"]
+        self.forecast_range = self.timeinfo.forecast_range
 
         self.archive = self.platform.get_system_value("archive")
         self.tactus_home = self.config["platform.tactus_home"]
@@ -57,8 +57,8 @@ class Forecast(PySurfexBaseTask):
         )
 
         # Update namelist settings
-        self.nlgen_master = NamelistGenerator(self.config, "master")
-        self.nlgen_surfex = NamelistGenerator(self.config, "surfex")
+        self.nlgen_master = NamelistGenerator(self.config, "master", self.timeinfo)
+        self.nlgen_surfex = NamelistGenerator(self.config, "surfex", self.timeinfo)
 
         self.master = self.get_binary("MASTERODB")
 
@@ -318,8 +318,8 @@ class Forecast(PySurfexBaseTask):
         self.archive_logs(["fort.4", "EXSEG1.nam", "NODE.001_01"])
 
 
-class PrepareCycle(Task):
-    """Task."""
+class PrepareCycle(TactusTask):
+    """TactusTask."""
 
     def __init__(self, config):
         """Construct object.
@@ -328,7 +328,7 @@ class PrepareCycle(Task):
             config (ParsedConfig): Configuration
 
         """
-        Task.__init__(self, config, self.__class__.__name__)
+        TactusTask.__init__(self, config, self.__class__.__name__)
 
         self.archive = self.platform.get_system_value("archive")
         tactusmakedirs(
@@ -336,7 +336,7 @@ class PrepareCycle(Task):
         )
 
 
-class FirstGuess(Task):
+class FirstGuess(TactusTask):
     """FirstGuess."""
 
     def __init__(self, config):
@@ -346,7 +346,7 @@ class FirstGuess(Task):
             config (ParsedConfig): Configuration
 
         """
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
 
     def execute(self):
         """Find initial file."""

@@ -10,14 +10,14 @@ import pandas as pd
 from grib2sqlite import logger as sqlite_logger
 from grib2sqlite import parse_grib_file
 
-from tactus.datetime_utils import as_datetime, oi2dt_list
+from tactus.datetime_utils import oi2dt_list
 from tactus.eps.eps_setup import get_member_config
 from tactus.logs import LogDefaults, logger
-from tactus.tasks.base import Task
+from tactus.tasks.base import TactusTask
 from tactus.toolbox import Platform
 
 
-class ExtractSQLite(Task):
+class ExtractSQLite(TactusTask):
     """Extract sqlite point files."""
 
     def __init__(self, config):
@@ -29,11 +29,11 @@ class ExtractSQLite(Task):
         Raises:
             FileNotFoundError: Required file not fount
         """
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
 
         self.archive = self.platform.get_system_value("archive")
-        self.basetime = as_datetime(self.config["general.times.basetime"])
-        self.forecast_range = self.config["general.times.forecast_range"]
+        self.basetime = self.timeinfo.basetime
+        self.forecast_range = self.timeinfo.forecast_range
         try:
             self.infile_dt = self.config["extractsqlite.selection"]
         except KeyError:
@@ -113,7 +113,7 @@ class ExtractSQLite(Task):
                 )
 
 
-class MergeSQLites(Task):
+class MergeSQLites(TactusTask):
     """Extract sqlite point files."""
 
     def __init__(self, config):
@@ -125,7 +125,7 @@ class MergeSQLites(Task):
         Raises:
             FileNotFoundError: Required file not found
         """
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
 
     def execute(self):
         """Execute MergeSQLite on all member FC files."""

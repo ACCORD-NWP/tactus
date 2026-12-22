@@ -34,11 +34,11 @@ from tactus.mars_utils import (
     write_write_mars_req,
 )
 from tactus.os_utils import join_files, list_files_join, tactusmakedirs
-from tactus.tasks.base import Task
+from tactus.tasks.base import TactusTask
 from tactus.tasks.batch import BatchJob
 
 
-class Marsprep(Task):
+class Marsprep(TactusTask):
     """Marsprep task."""
 
     def __init__(self, config):
@@ -50,7 +50,7 @@ class Marsprep(Task):
         Raises:
             ValueError: No data for this date.
         """
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
 
         self.type = config.get("task.args.type", "all")
 
@@ -108,11 +108,11 @@ class Marsprep(Task):
         logger.info(f"sfc dir: {self.sfcdir}")
 
         # Get the times from config.toml
-        self.basetime = as_datetime(self.config["general.times.basetime"])
+        self.basetime = self.timeinfo.basetime
         try:
             forecast_range = as_timedelta(self.config["task.args.forecast_range"])
         except KeyError:
-            forecast_range = as_timedelta(self.config["general.times.forecast_range"])
+            forecast_range = self.timeinfo.forecast_range
 
         # Check if there are data for specific date in mars
         check_data_available(self.boundary.bd_basetime, self.mars)

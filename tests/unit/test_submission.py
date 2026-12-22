@@ -10,6 +10,7 @@ import tomlkit
 from tactus.config_parser import ConfigParserDefaults, ParsedConfig
 from tactus.derived_variables import derived_variables, set_times
 from tactus.submission import NoSchedulerSubmission, ProcessorLayout, TaskSettings
+from tactus.tasks.base import TimeInformationFromConfig
 
 
 @pytest.fixture
@@ -187,7 +188,9 @@ class TestSubmission:
         task = TaskSettings(config)
         settings = task.get_task_settings("unittest")
         processor_layout = ProcessorLayout(settings)
-        update = derived_variables(config, processor_layout=processor_layout)
+        update = derived_variables(
+            config, TimeInformationFromConfig(config), processor_layout=processor_layout
+        )
         assert update["submission"]["task"]["wrapper"] == "2"
         assert update["namelist"]["nproc"] == 2
         assert update["namelist"]["nprocx"] == 1
@@ -214,7 +217,9 @@ class TestSubmission:
         task = TaskSettings(config)
         settings = task.get_task_settings("unittest")
         processor_layout = ProcessorLayout(settings)
-        update = derived_variables(config, processor_layout=processor_layout)
+        update = derived_variables(
+            config, TimeInformationFromConfig(config), processor_layout=processor_layout
+        )
         config = config.copy(update=update)
         with pytest.raises(KeyError, match="'wrapper'"):
             config["submission.task.wrapper"]

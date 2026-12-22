@@ -5,13 +5,13 @@ import os
 import shutil
 
 from ..config_parser import ConfigPaths
-from ..datetime_utils import as_datetime, split_date
+from ..datetime_utils import split_date
 from ..initial_conditions import InitialConditions
 from ..logs import logger
 from ..namelist import NamelistGenerator, write_namelist
 from ..obs_utils import Observations, odb_io_env
 from ..os_utils import tactusmakedirs
-from .base import Task
+from .base import TactusTask
 from .batch import BatchJob
 
 # CANARI predictors, NAMPRE IPRSA(NVNUMAX, JPANAL) (canami.F90, varno_module.F90).
@@ -42,14 +42,15 @@ def canari_iprsa():
     return iprsa
 
 
-def canari_namelists(config):
+def canari_namelists(config, timeinfo):
     """Write the CANARI namelists fort.4 and EXSEG1.nam to the current directory.
 
     Args:
         config (ParsedConfig): Configuration
+        timeinfo (TimeInformation): Time information
 
     """
-    nlgen = NamelistGenerator(config, "canari")
+    nlgen = NamelistGenerator(config, "canari", timeinfo)
     nlgen.load("canari")
     nml = nlgen.assemble_namelist("canari")
     if "NAMPRE" not in nml:
@@ -59,13 +60,13 @@ def canari_namelists(config):
     write_namelist(nml, "fort.4")
 
     # SURFEX OI: the forecast's SURFEX configuration plus NAM_NACVEG/NAM_ASSIM
-    nlgen_surfex = NamelistGenerator(config, "surfex")
+    nlgen_surfex = NamelistGenerator(config, "surfex", timeinfo)
     nlgen_surfex.load("canari")
     settings = nlgen_surfex.assemble_namelist("canari")
     nlgen_surfex.write_namelist(settings, "EXSEG1.nam")
 
 
-class Canari(Task):
+class Canari(TactusTask):
     """Run the CANARI surface OI analysis on the merged surface ECMA ODB.
 
     The analysis is archived to ``<dadir>/surface/canari``.
@@ -78,8 +79,8 @@ class Canari(Task):
             config (ParsedConfig): Configuration
 
         """
-        Task.__init__(self, config, __class__.__name__)
-        self.basetime = as_datetime(config["general.times.basetime"])
+        TactusTask.__init__(self, config, __class__.__name__)
+        self.basetime = self.timeinfo.basetime
         self.da_dir = self.platform.get_system_value("dadir")
         self.obs = Observations(config)
         self.masterodb = self.get_binary("MASTERODB")
@@ -91,7 +92,7 @@ class Canari(Task):
         odb_dir = os.path.join(self.da_dir, self.obs.family, "odbmerge")
 
         # --- namelists ---
-        canari_namelists(self.config)
+        canari_namelists(self.config, self.timeinfo)
 
         # --- static input data and climate files ---
         # The climate file of the neighbouring month in time is read as well

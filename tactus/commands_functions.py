@@ -33,6 +33,7 @@ from .namelist import (
 from .scheduler import EcflowServer
 from .submission import NoSchedulerSubmission, TaskSettings
 from .suites.discover_suite import get_suite
+from .tasks.base import TimeInformationFromConfig
 from .tasks.discover_task import create_task_index
 from .toolbox import Platform
 
@@ -510,7 +511,9 @@ def remove_cases(args, config):  # ARG001
                 with contextlib.suppress(KeyError):
                     settings.pop(key)
 
-            cleaner = CleanTactus(case_config, defaults)
+            cleaner = CleanTactus(
+                case_config, TimeInformationFromConfig(case_config), defaults
+            )
             dry_run = not args.execute_removal
             cleaner.prep_cleaning(settings, dry_run=dry_run)
             cleaner.clean()
@@ -554,11 +557,16 @@ def show_namelist(args, config):
     tactus_home = set_tactus_home(config, args.tactus_home)
     config = config.copy(update={"platform": {"tactus_home": tactus_home}})
     config = config.copy(update=set_times(config))
-    config = config.copy(update=derived_variables(config))
+    timeinfo = TimeInformationFromConfig(config)
+    config = config.copy(update=derived_variables(config, timeinfo))
     config = get_member_config(config, member=args.member)
 
     nlgen = NamelistGenerator(
-        config, args.namelist_type, substitute=args.substitute, abort_gracefully=True
+        config,
+        args.namelist_type,
+        timeinfo,
+        substitute=args.substitute,
+        abort_gracefully=True,
     )
     nlgen.load(args.namelist)
 

@@ -12,7 +12,7 @@ import yaml
 
 from tactus.config_parser import ConfigParserDefaults
 from tactus.derived_variables import set_times
-from tactus.tasks.base import Task
+from tactus.tasks.base import TactusTask
 
 WORKING_DIR = Path.cwd()
 TACTUS_DEFS = ConfigParserDefaults.DATA_DIRECTORY / "eccodes/definitions"
@@ -35,7 +35,7 @@ def task(tmp_directory, default_config):
     )
 
     config = config.copy(update=config_patch)
-    return Task(config, "test")
+    return TactusTask(config, "test")
 
 
 @pytest.fixture

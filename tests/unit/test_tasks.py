@@ -13,7 +13,7 @@ from tactus import GeneralConstants
 from tactus.derived_variables import derived_variables, set_times
 from tactus.plugin import TactusPluginRegistry
 from tactus.tasks.archive import ArchiveHour, ArchiveStatic
-from tactus.tasks.base import Task
+from tactus.tasks.base import TactusTask, TimeInformationFromConfig
 from tactus.tasks.batch import BatchJob
 from tactus.tasks.blendsur import BlendSur
 from tactus.tasks.boundaries import MergeCamsLbc
@@ -53,7 +53,9 @@ def task_name_and_configs(request, default_config, tmp_directory):
     task_name = request.param
     task_config = default_config
     task_config = task_config.copy(update=set_times(task_config))
-    task_config = task_config.copy(update=derived_variables(task_config))
+    task_config = task_config.copy(
+        update=derived_variables(task_config, TimeInformationFromConfig(task_config))
+    )
 
     basetime = task_config["general.times.basetime"]
     config_patch = tomlkit.parse(
@@ -413,7 +415,7 @@ class TestTasks:
     @pytest.mark.usefixtures("_mockers_for_task_run_tests")
     def test_task_can_be_instantiated(self, task_name_and_configs):
         class_name, task_config = task_name_and_configs
-        assert isinstance(get_task(class_name, task_config), Task)
+        assert isinstance(get_task(class_name, task_config), TactusTask)
 
     @pytest.mark.usefixtures("_mockers_for_task_run_tests")
     def test_task_can_be_run(self, task_name_and_configs):

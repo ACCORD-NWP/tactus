@@ -6,10 +6,10 @@ import tarfile
 from tactus.archive import Archive
 from tactus.logs import logger
 from tactus.os_utils import Search, tactusmakedirs
-from tactus.tasks.base import Task
+from tactus.tasks.base import TactusTask
 
 
-class CollectLogs(Task):
+class CollectLogs(TactusTask):
     """Collect task and scheduler logfiles and store them as tarfiles."""
 
     def __init__(self, config, config_label="staticlogs"):
@@ -19,7 +19,7 @@ class CollectLogs(Task):
             config (ParsedConfig): Configuration
             config_label (str,optional): Which data to search for
         """
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
 
         self.config_label = config_label
         collectlogs = {
@@ -84,7 +84,7 @@ class CollectLogs(Task):
             pattern=r"(.*)\.(\d){1,}",
             exclude="CollectLogs",
         )
-        # Task logs
+        # TactusTask logs
         task_logs = f"{self.task_logs}/logs"
         try:
             self.scan_logs(tarlog, task_logs, ".")

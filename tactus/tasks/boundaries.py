@@ -11,11 +11,11 @@ from tactus.config_parser import ConfigPaths
 from tactus.datetime_utils import as_datetime
 from tactus.logs import logger
 from tactus.namelist import NamelistGenerator
-from tactus.tasks.base import Task, TimeInformationFromConfig
+from tactus.tasks.base import TactusTask, TimeInformationFromConfig
 from tactus.tasks.batch import BatchJob
 
 
-class InterpolateBoundaries(Task):
+class InterpolateBoundaries(TactusTask):
     """Boundary interpolation task."""
 
     def __init__(self, config, cams: bool = False):
@@ -30,7 +30,7 @@ class InterpolateBoundaries(Task):
         self.boundary = Boundary(config, timeinfo, cams=cams)
         label = "c903_cams" if cams else self.boundary.method
         name = f"{label}_{self.boundary.min_index}-{self.boundary.max_index}".upper()
-        Task.__init__(self, config, name)
+        TactusTask.__init__(self, config, name)
 
         if self.boundary.method == "e927":
             self.namelists = {self.boundary.method: "fort.4"}
@@ -56,7 +56,7 @@ class InterpolateBoundaries(Task):
         )
 
         self.input_definition = f"{self.boundary.method}_input_definition"
-        self.nlgen = NamelistGenerator(self.config, "master")
+        self.nlgen = NamelistGenerator(self.config, "master", self.timeinfo)
         self.master = self.get_binary("MASTERODB", task_name=self.boundary.method.upper())
 
     def host_model_file(self, src: str) -> str:
@@ -205,7 +205,7 @@ class C903Cams(InterpolateBoundaries):
         InterpolateBoundaries.__init__(self, config, cams=True)
 
 
-class MergeCamsLbc(Task):
+class MergeCamsLbc(TactusTask):
     """Add the CAMS aerosols from C903Cams to the boundary files from C903.
 
     The fields are merged with lfitools. lfi_alt_merge keeps the first copy of a
@@ -225,7 +225,7 @@ class MergeCamsLbc(Task):
         timeinfo = TimeInformationFromConfig(config)
         self.boundary = Boundary(config, timeinfo)
         name = f"{__class__.__name__}_{self.boundary.min_index}-{self.boundary.max_index}"
-        Task.__init__(self, config, name)
+        TactusTask.__init__(self, config, name)
 
         self.lbc_dir = self.platform.get_system_value("intp_bddir")
         self.aerosol_dir = self.platform.get_value("nrt_aerosols.intp_bddir")

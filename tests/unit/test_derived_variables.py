@@ -6,6 +6,7 @@ import re
 import pytest
 
 from tactus.derived_variables import derived_variables, set_times
+from tactus.tasks.base import TimeInformationFromConfig
 
 
 @pytest.fixture(params=["2026-06-11T00:00:00Z", "-P1D", "PT1H"])
@@ -101,7 +102,7 @@ def test_truncation_settings(test_config, set_trunc, set_trunc_oro, smoothing_me
         }
     )
 
-    update = derived_variables(config)
+    update = derived_variables(config, TimeInformationFromConfig(config))
 
     subset = {
         "lspsmoro": update["domain"]["lspsmoro"],

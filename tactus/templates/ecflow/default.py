@@ -14,6 +14,7 @@ from tactus.host_actions import TactusHost
 from tactus.logs import LogDefaults, LoggerHandlers, logger
 from tactus.scheduler import EcflowClient, EcflowServer, EcflowTask
 from tactus.submission import ProcessorLayout
+from tactus.tasks.base import TimeInformationFromConfig
 from tactus.tasks.discover_task import get_task
 
 logger.enable(GeneralConstants.PACKAGE_NAME)
@@ -151,7 +152,8 @@ def default_main(kwargs: dict):
     # This will also handle call to sys.exit(), i.e. Client.__exit__ will still be called.
     with EcflowClient(server, task):
         processor_layout = ProcessorLayout(kwargs)
-        update = derived_variables(config, processor_layout=processor_layout)
+        timeinfo = TimeInformationFromConfig(config)
+        update = derived_variables(config, timeinfo, processor_layout=processor_layout)
         config = config.copy(update=update)
 
         # TODO Add wrapper to config

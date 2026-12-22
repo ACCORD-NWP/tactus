@@ -9,16 +9,15 @@ The result is the background for OopsVar and the initial file of the Forecast.
 
 import os
 
-from ..datetime_utils import as_datetime
 from ..logs import logger
 from ..namelist import NamelistGenerator
 from ..obs_utils import Observations
 from ..os_utils import tactusmakedirs
-from .base import Task
+from .base import TactusTask
 from .batch import BatchJob
 
 
-class BlendSur(Task):
+class BlendSur(TactusTask):
     """Blend the CANARI surface analysis with the LBC SST using BLENDSUR.
 
     The result is archived to ``<dadir>/surface/blendsur``.
@@ -31,13 +30,13 @@ class BlendSur(Task):
             config (ParsedConfig): Configuration
 
         """
-        Task.__init__(self, config, __class__.__name__)
-        self.basetime = as_datetime(config["general.times.basetime"])
+        TactusTask.__init__(self, config, __class__.__name__)
+        self.basetime = self.timeinfo.basetime
         self.da_dir = self.platform.get_system_value("dadir")
         self.intp_bddir = config["system.intp_bddir"]
         self.lbc_template = config["file_templates.interpolated_boundaries.archive"]
         self.obs = Observations(config)
-        self.nlgen = NamelistGenerator(config, "blendsur")
+        self.nlgen = NamelistGenerator(config, "blendsur", self.timeinfo)
         self.binary = self.get_binary("BLENDSUR")
         logger.debug("Constructed BlendSur task")
 

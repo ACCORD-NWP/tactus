@@ -3,10 +3,10 @@
 from tactus.boundary_utils import Boundary
 from tactus.datetime_utils import as_datetime
 from tactus.logs import logger
-from tactus.tasks.base import Task
+from tactus.tasks.base import TactusTask
 
 
-class C903Light(Task):
+class C903Light(TactusTask):
     """C903Light, just symlink the target file to one produced elsewhere."""
 
     def __init__(self, config):
@@ -15,9 +15,9 @@ class C903Light(Task):
         Args:
             config (ParsedConfig): Configuration
         """
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
 
-        self.basetime = as_datetime(self.config["general.times.basetime"])
+        self.basetime = self.timeinfo.basetime
         self.boundary = Boundary(config, self.timeinfo)
         self.target = (
             f"{self.platform.get_system_value('intp_bddir')}"

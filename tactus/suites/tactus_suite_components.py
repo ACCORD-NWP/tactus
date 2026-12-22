@@ -116,9 +116,8 @@ class E923MonthlyFamily(EcflowSuiteFamily):
         }
 
         if config["pgd.one_decade"]:
-            month_list = get_month_list(
-                config["general.times.start"], config["general.times.end"], extend=True
-            )
+            timeinfo = TimeInformationFromConfig(config)
+            month_list = get_month_list(timeinfo.starttime, timeinfo.endtime, extend=True)
 
             seasons = {}
             for mm in sorted(month_list):
@@ -170,10 +169,8 @@ class PgdNode(EcflowSuiteFamily, EcflowSuiteTask):
                 trigger=trigger,
                 ecf_files_remotely=ecf_files_remotely,
             )
-            decade_dates = get_decadal_list(
-                as_datetime(config["general.times.start"]),
-                as_datetime(config["general.times.end"]),
-            )
+            timeinfo = TimeInformationFromConfig(config)
+            decade_dates = get_decadal_list(timeinfo.starttime, timeinfo.endtime)
 
             for dec_date in decade_dates:
                 decade_pgd_family = EcflowSuiteFamily(
@@ -196,7 +193,7 @@ class PgdNode(EcflowSuiteFamily, EcflowSuiteTask):
                 )
 
         else:
-            basetime = as_datetime(config["general.times.basetime"])
+            basetime = TimeInformationFromConfig(config).basetime
             EcflowSuiteTask.__init__(
                 self,
                 node_name,
@@ -1829,10 +1826,11 @@ class TimeDependentFamily(EcflowSuiteFamily):
         dry_run: bool = False,
     ):
         """Class initialization."""
+        timeinfo = TimeInformationFromConfig(config)
         cycles = Cycles(
-            first_cycle=config["general.times.start"],
-            last_cycle=config["general.times.end"],
-            cycle_length=config["general.times.cycle_length"],
+            first_cycle=timeinfo.starttime,
+            last_cycle=timeinfo.endtime,
+            cycle_length=timeinfo.cycle_length,
         )
 
         prev_cycle_triggers = {}

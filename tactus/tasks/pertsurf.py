@@ -2,15 +2,14 @@
 
 import os
 
-from tactus.datetime_utils import as_datetime
 from tactus.initial_conditions import InitialConditions
 from tactus.logs import logger
 from tactus.namelist import NamelistGenerator
-from tactus.tasks.base import Task
+from tactus.tasks.base import TactusTask
 from tactus.tasks.batch import BatchJob
 
 
-class PertSurf(Task):
+class PertSurf(TactusTask):
     """Perturb surface parameters in SURFEX initial file."""
 
     def __init__(self, config):
@@ -19,11 +18,11 @@ class PertSurf(Task):
         Args:
             config (tactus.ParseConfig): Configuration object.
         """
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
 
         self.archive = self.platform.get_system_value("archive")
-        self.basetime = as_datetime(self.config["general.times.basetime"])
-        self.nlgen = NamelistGenerator(self.config, "pertsurf")
+        self.basetime = self.timeinfo.basetime
+        self.nlgen = NamelistGenerator(self.config, "pertsurf", self.timeinfo)
         self.file_templates = self.config.get_as_dict("file_templates")
 
         self.binary = self.get_binary("PERTSURF")

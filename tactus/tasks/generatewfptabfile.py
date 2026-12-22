@@ -5,13 +5,12 @@ import os
 from json2tab import json2tab
 from json2tab.logs import logger as json2tab_logger
 
-from tactus.datetime_utils import as_datetime
 from tactus.logs import LogDefaults, logger
 
-from .base import Task
+from .base import TactusTask
 
 
-class GenerateWfpTabFile(Task):
+class GenerateWfpTabFile(TactusTask):
     """Generates TAB-file for WFP."""
 
     def __init__(self, config):
@@ -20,7 +19,7 @@ class GenerateWfpTabFile(Task):
         Args:
             config (ParsedConfig): Configuration
         """
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
 
     def execute(self):
         """Run task.
@@ -74,7 +73,7 @@ class GenerateWfpTabFile(Task):
 
                 domain = self.config.get_as_dict("domain")
 
-                situation_date = as_datetime(self.config["general.times.start"]).date()
+                situation_date = self.timeinfo.starttime.date()
 
                 logger.info(f"Config file = '{config_file}'")
                 logger.info(f"Turbinetype database file = '{turbine_databases}'")

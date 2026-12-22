@@ -14,7 +14,7 @@ from ..logs import LoggerHandlers, logger
 from ..os_utils import tactusmakedirs
 from ..plugin import TactusPluginRegistry, TactusPluginRegistryFromConfig
 from ..toolbox import Platform
-from .base import TactusTask, _get_name
+from .base import Task, _get_name
 
 
 def discover_modules(package, what="plugin"):
@@ -128,7 +128,7 @@ def add_plugins_to_sys_path(reg: TactusPluginRegistry) -> None:
                 sys.path.insert(0, plugin_path)
 
 
-def get_task(name, config) -> TactusTask:
+def get_task(name, config) -> Task:
     """Create a `tactus.tasks.Task` object from configuration.
 
     Args:
@@ -178,13 +178,13 @@ def available_tasks(reg: TactusPluginRegistry):
 
     """
     known_types = {}
-    abstract_classes = ["pysurfexbase"]
+    abstract_classes = ["pysurfexbase", "tactus"]
     add_plugins_to_sys_path(reg)
     for plugin in reg.plugins:
         if os.path.exists(plugin.tasks_path):
             tasks = types.ModuleType(plugin.name)
             tasks.__path__ = [str(plugin.tasks_path)]
-            found_types = discover(tasks, TactusTask)
+            found_types = discover(tasks, Task)
             for ftype, cls in found_types.items():
                 if ftype not in abstract_classes:
                     if ftype in known_types:

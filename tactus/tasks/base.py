@@ -55,11 +55,6 @@ class TimeInformationFromConfig(TimeInformation):
         forecast_range = as_timedelta(config["general.times.forecast_range"])
         cycle_length = as_timedelta(config["general.times.cycle_length"])
 
-        if start > end:
-            raise ValueError(
-                (f"start ({start}) " + "cannot be larger than " + f"end ({end})")
-            )
-
         super().__init__(
             start,
             endtime=end,
@@ -93,7 +88,7 @@ def _get_name(cname, cls, suffix, attrname="__plugin_name__"):
     return name
 
 
-class TactusTask(object):
+class Task(object):
     """Base Task class."""
 
     def __init__(self, config, name):
@@ -112,7 +107,7 @@ class TactusTask(object):
         raise NotImplementedError("Execute method must be implemented in subclass")
 
 
-class Task(TactusTask):
+class TactusTask(Task):
     """Tactus base Task class."""
 
     def __init__(self, config, name):
@@ -128,7 +123,7 @@ class Task(TactusTask):
         """
         if "." in name:
             name = name.split(".")[-1]
-        TactusTask.__init__(self, config, name)
+        Task.__init__(self, config, name)
         self.timeinfo = TimeInformationFromConfig(self.config)
         self.fmanager = FileManager(self.config)
         self.platform = self.fmanager.platform
@@ -396,7 +391,7 @@ class Task(TactusTask):
         return value
 
 
-class UnitTest(Task):
+class UnitTest(TactusTask):
     """Base Task class."""
 
     def __init__(self, config):
@@ -405,10 +400,10 @@ class UnitTest(Task):
         Args:
             config (ParsedConfig): Configuration
         """
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
 
 
-class ReferenceCheck(Task):
+class ReferenceCheck(TactusTask):
     """ReferenceCheck class."""
 
     def __init__(self, config):
@@ -417,4 +412,4 @@ class ReferenceCheck(Task):
         Args:
             config (ParsedConfig): Configuration
         """
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)

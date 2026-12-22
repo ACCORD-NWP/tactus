@@ -1,4 +1,4 @@
-"""Module with tests for the base Task class."""
+"""Module with tests for the base TactusTask class."""
 
 import os
 from pathlib import Path
@@ -7,7 +7,7 @@ import pytest
 
 from tactus.config_parser import ParsedConfig
 from tactus.derived_variables import set_times
-from tactus.tasks.base import Task
+from tactus.tasks.base import TactusTask
 from tactus.toolbox import Platform
 
 
@@ -45,13 +45,13 @@ def basic_config(tmp_directory: str, default_config: ParsedConfig):
     )
 
 
-class TestBaseTask:
-    """Unit tests for the base Task class."""
+class TestBaseTactusTask:
+    """Unit tests for the base TactusTask class."""
 
     def test_prep(self, tmp_path: Path, basic_config: ParsedConfig):
-        """Test the prep method of the Task class."""
+        """Test the prep method of the TactusTask class."""
         with open(tmp_path / "config.toml", "w", encoding="utf8"):
-            task = Task(basic_config, "TestPrep")
+            task = TactusTask(basic_config, "TestPrep")
             task.prep()
 
             # Check that the working directory was created
@@ -66,10 +66,10 @@ class TestBaseTask:
 
 
 class TestGetBinary:
-    """Unit tests for Task.get_binary."""
+    """Unit tests for TactusTask.get_binary."""
 
     def test_task_specific_bindir(self, task_bindir: Path, basic_config: ParsedConfig):
-        """Task-specific bindir from task_exceptions is returned."""
+        """TactusTask-specific bindir from task_exceptions is returned."""
         task_config = basic_config.copy(
             update={
                 "submission": {
@@ -77,7 +77,7 @@ class TestGetBinary:
                 },
             }
         )
-        task = Task(task_config, "GetBinaryTest")
+        task = TactusTask(task_config, "GetBinaryTest")
         assert task.get_binary("MASTERODB") == f"{task_bindir}/MASTERODB"
 
     def test_general_bindir(self, gen_bindir: str, basic_config: ParsedConfig):
@@ -87,7 +87,7 @@ class TestGetBinary:
                 "submission": {"bindir": gen_bindir},
             }
         )
-        task = Task(task_config, "GetBinaryTest")
+        task = TactusTask(task_config, "GetBinaryTest")
         assert task.get_binary("MASTERODB") == f"{gen_bindir}/MASTERODB"
 
     def test_binary_name_override(self, task_bindir: Path, basic_config: ParsedConfig):
@@ -104,7 +104,7 @@ class TestGetBinary:
                 },
             }
         )
-        task = Task(task_config, "GetBinaryTest")
+        task = TactusTask(task_config, "GetBinaryTest")
         assert task.get_binary("MASTERODB") == f"{task_bindir}/ALTERNATE_BIN"
 
     def test_binaries_section_binary_name_and_bindir(
@@ -133,7 +133,7 @@ class TestGetBinary:
                 },
             }
         )
-        task = Task(task_config, "GetBinaryTest")
+        task = TactusTask(task_config, "GetBinaryTest")
         assert task.get_binary("MASTERODB") == f"{binaries_bindir}/MASTERODB_DBG"
 
     def test_binaries_section_bindir_only(
@@ -151,7 +151,7 @@ class TestGetBinary:
                 },
             }
         )
-        task = Task(task_config, "GetBinaryTest")
+        task = TactusTask(task_config, "GetBinaryTest")
         assert task.get_binary("MASTERODB") == f"{binaries_bindir}/MASTERODB"
 
     def test_binaries_section_binary_name_only(self, basic_config: ParsedConfig):
@@ -167,7 +167,7 @@ class TestGetBinary:
                 },
             }
         )
-        task = Task(task_config, "GetBinaryTest")
+        task = TactusTask(task_config, "GetBinaryTest")
         default_bindir = Platform(basic_config).substitute(
             basic_config.get("submission.bindir")
         )
@@ -197,7 +197,7 @@ class TestGetBinary:
                 },
             }
         )
-        task = Task(task_config, "GetBinaryTest")
+        task = TactusTask(task_config, "GetBinaryTest")
         assert task.get_binary("MASTERODB") == f"{task_bindir}/MASTERODB_DBG"
 
     def test_binaries_section_binary_name_and_gen_bindir(
@@ -220,6 +220,6 @@ class TestGetBinary:
                 },
             }
         )
-        task = Task(task_config, "GetBinaryTest")
+        task = TactusTask(task_config, "GetBinaryTest")
         print(task.get_binary("MASTERODB"))
         assert task.get_binary("MASTERODB") == f"{gen_bindir}/MASTERODB_DBG"

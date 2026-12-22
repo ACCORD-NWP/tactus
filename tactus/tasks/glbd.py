@@ -6,11 +6,11 @@ from tactus.boundary_utils import Boundary
 from tactus.datetime_utils import as_datetime, as_timedelta
 from tactus.logs import logger
 from tactus.namelist import NamelistGenerator
-from tactus.tasks.base import Task
+from tactus.tasks.base import TactusTask
 from tactus.tasks.batch import BatchJob
 
 
-class GlBd(Task):
+class GlBd(TactusTask):
     """Interpolate boundary files with GL."""
 
     def __init__(self, config):
@@ -19,11 +19,11 @@ class GlBd(Task):
         Args:
             config (ParsedConfig): Configuration
         """
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
 
         self.boundary = Boundary(config, self.timeinfo)
 
-        self.basetime = as_datetime(self.config["general.times.basetime"])
+        self.basetime = self.timeinfo.basetime
 
         self.target = (
             f"{self.platform.get_system_value('intp_bddir')}"
@@ -36,7 +36,7 @@ class GlBd(Task):
         self.bdfile_template = self.config.get("file_templates.bdfile.archive")
         self.bdtype = self.config.get("system.bdtype", "HRES")
 
-        self.nlgen = NamelistGenerator(self.config, "gl")
+        self.nlgen = NamelistGenerator(self.config, "gl", self.timeinfo)
         self.binary = self.get_binary("gl")
 
         self.name = (

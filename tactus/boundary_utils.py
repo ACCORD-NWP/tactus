@@ -48,8 +48,6 @@ class Boundary:
         platform = Platform(config)
 
         basetime = timeinfo.basetime
-        print(type(basetime))
-        print(basetime)
         self.forecast_range = timeinfo.forecast_range
 
         try:

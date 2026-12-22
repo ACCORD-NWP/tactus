@@ -1,10 +1,10 @@
 """Serial task."""
 
 from ..logs import logger
-from .base import Task
+from .base import TactusTask
 
 
-class Serial(Task):
+class Serial(TactusTask):
     """Serial task."""
 
     def __init__(self, config):
@@ -14,7 +14,7 @@ class Serial(Task):
             config (ParsedConfig): Configuration
         """
         logger.info("Construct serial task")
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
 
     def execute(self):
         """Execute task."""

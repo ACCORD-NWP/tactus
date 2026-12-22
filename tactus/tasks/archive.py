@@ -1,15 +1,15 @@
 """ARCHIVEHOUR // ARCHIVESTATIC."""
 
 from tactus.archive import Archive
-from tactus.tasks.base import Task
+from tactus.tasks.base import TactusTask
 
 
-class ArchiveTask(Task):
+class ArchiveTactusTask(TactusTask):
     """Archving data."""
 
     def __init__(self, config, datatype=None, include=None, exclude=None):
         """Construct the archive object."""
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
         self.da = Archive(config, datatype, include=include, exclude=exclude)
 
     def execute(self):
@@ -17,7 +17,7 @@ class ArchiveTask(Task):
         self.da.execute()
 
 
-class ArchiveStaticMember(ArchiveTask):
+class ArchiveStaticMember(ArchiveTactusTask):
     """Archving task for static data."""
 
     def __init__(self, config):
@@ -26,10 +26,10 @@ class ArchiveStaticMember(ArchiveTask):
         Args:
             config (ParsedConfig): Configuration
         """
-        ArchiveTask.__init__(self, config, "staticmember")
+        ArchiveTactusTask.__init__(self, config, "staticmember")
 
 
-class ArchiveStatic(ArchiveTask):
+class ArchiveStatic(ArchiveTactusTask):
     """Archving task for static data."""
 
     def __init__(self, config):
@@ -38,10 +38,10 @@ class ArchiveStatic(ArchiveTask):
         Args:
             config (ParsedConfig): Configuration
         """
-        ArchiveTask.__init__(self, config, "static")
+        ArchiveTactusTask.__init__(self, config, "static")
 
 
-class ArchiveHour(ArchiveTask):
+class ArchiveHour(ArchiveTactusTask):
     """Archving task for time dependent data."""
 
     def __init__(self, config):
@@ -50,10 +50,10 @@ class ArchiveHour(ArchiveTask):
         Args:
             config (ParsedConfig): Configuration
         """
-        ArchiveTask.__init__(self, config, "hour", exclude=["fdb"])
+        ArchiveTactusTask.__init__(self, config, "hour", exclude=["fdb"])
 
 
-class ArchiveFDB(ArchiveTask):
+class ArchiveFDB(ArchiveTactusTask):
     """Archving task for time dependent data dedicated for FDB."""
 
     def __init__(self, config):
@@ -62,10 +62,10 @@ class ArchiveFDB(ArchiveTask):
         Args:
             config (ParsedConfig): Configuration
         """
-        ArchiveTask.__init__(self, config, "FDB", include=["fdb"])
+        ArchiveTactusTask.__init__(self, config, "FDB", include=["fdb"])
 
 
-class ArchiveMergedSQLites(ArchiveTask):
+class ArchiveMergedSQLites(ArchiveTactusTask):
     """Archving task for time dependent data."""
 
     def __init__(self, config):
@@ -74,4 +74,4 @@ class ArchiveMergedSQLites(ArchiveTask):
         Args:
             config (ParsedConfig): Configuration
         """
-        ArchiveTask.__init__(self, config, "merged_sqlite", exclude=["fdb"])
+        ArchiveTactusTask.__init__(self, config, "merged_sqlite", exclude=["fdb"])

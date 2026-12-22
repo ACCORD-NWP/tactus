@@ -40,14 +40,14 @@ import tempfile
 from collections.abc import Mapping
 
 from ..config_parser import GeneralConstants
-from ..datetime_utils import as_datetime, as_timedelta, split_date
+from ..datetime_utils import as_timedelta, split_date
 from ..logs import logger
 from ..obs_utils import Observations
 from ..os_utils import tactusmakedirs
-from .base import Task
+from .base import TactusTask
 
 
-class ObsPrep(Task):
+class ObsPrep(TactusTask):
     """Observation-preparation task.
 
     Supported families as defined by da_stream:
@@ -61,8 +61,8 @@ class ObsPrep(Task):
         Args:
             config (tactus.ParsedConfig): Experiment configuration.
         """
-        Task.__init__(self, config, __class__.__name__)
-        self.basetime = as_datetime(config["general.times.basetime"])
+        TactusTask.__init__(self, config, __class__.__name__)
+        self.basetime = self.timeinfo.basetime
         self.obs_dir = config["platform.obs_dir"]
         self.da_dir = self.platform.get_system_value("dadir")
         self.obs = Observations(config)

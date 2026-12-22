@@ -11,6 +11,7 @@ from tactus.mars_utils import (
     get_value_from_dict,
     mars_selection,
 )
+from tactus.tasks.base import TimeInformationFromConfig
 from tactus.tasks.marsprep import Marsprep
 
 
@@ -18,7 +19,8 @@ from tactus.tasks.marsprep import Marsprep
 def base_parsed_config(default_config):
     """Return a parsed config common to all tasks."""
     config = default_config.copy(update=set_times(default_config))
-    return config.copy(update=derived_variables(config))
+    timeinfo = TimeInformationFromConfig(config)
+    return config.copy(update=derived_variables(config, timeinfo))
 
 
 @pytest.fixture(

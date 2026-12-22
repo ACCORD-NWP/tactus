@@ -8,7 +8,7 @@ from ..domain_utils import get_domain
 from ..geo_utils import Projection, Projstring
 from ..logs import logger
 from ..os_utils import Search, tactusmakedirs
-from .base import Task
+from .base import TactusTask
 
 
 def _import_gdal():
@@ -27,7 +27,7 @@ def _import_gdal():
         raise ImportError(msg) from error
 
 
-class Topography(Task):
+class Topography(TactusTask):
     """Topography data preparation."""
 
     def __init__(self, config):
@@ -38,7 +38,7 @@ class Topography(Task):
         """
         self.domain = get_domain(config)
 
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
 
         self.topo_source = self.fmanager.platform.get_platform_value(
             "topo_source", alt="gmted2010"
@@ -273,7 +273,7 @@ class Topography(Task):
         )
 
 
-class Soil(Task):
+class Soil(TactusTask):
     """Prepare soil data task for PGD."""
 
     def __init__(self, config):
@@ -285,7 +285,7 @@ class Soil(Task):
         """
         self.domain = get_domain(config)
 
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
         logger.debug("Constructed Soil task")
 
     @staticmethod

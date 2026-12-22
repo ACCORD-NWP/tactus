@@ -7,11 +7,11 @@ from pathlib import Path
 
 from ..logs import logger
 from ..os_utils import tactusmakedirs
-from .base import Task
+from .base import TactusTask
 from .batch import BatchJob
 
 
-class IALClone(Task):
+class IALClone(TactusTask):
     """Bundle Fetch task."""
 
     def __init__(self, config):
@@ -20,7 +20,7 @@ class IALClone(Task):
         Args:
             config (ParsedConfig): Configuration
         """
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
 
         self.git_ial_repo = self.config["compile.ial_git_repo"]
         self.git_ial_version = self.config["compile.ial_git_version"]
@@ -41,7 +41,7 @@ class IALClone(Task):
         batch_job.run(f"cd {self.ial_dir}; git checkout {self.git_ial_version}")
 
 
-class TactusBundleCreate(Task):
+class TactusBundleCreate(TactusTask):
     """tactus create bundle."""
 
     def __init__(self, config):
@@ -50,7 +50,7 @@ class TactusBundleCreate(Task):
         Args:
             config (ParsedConfig): Configuration
         """
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
 
         compile_dir = self.config["compile.dir"]
         self.compile_dir = self.platform.substitute(compile_dir)
@@ -105,7 +105,7 @@ class TactusBundleCreate(Task):
         )
 
 
-class TactusBundleBuild(Task):
+class TactusBundleBuild(TactusTask):
     """tactus bundle build."""
 
     def __init__(self, config):
@@ -114,7 +114,7 @@ class TactusBundleBuild(Task):
         Args:
             config (ParsedConfig): Configuration
         """
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
 
         bundle_dir = self.config["compile.dir"]
         self.bundle_dir = self.platform.substitute(bundle_dir)

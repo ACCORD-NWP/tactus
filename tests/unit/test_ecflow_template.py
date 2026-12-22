@@ -26,7 +26,7 @@ def ecflow_server(parsed_config):
         return EcflowServer(config, start_command)
 
 
-class FakeTask:
+class FakeTactusTask:
     def __init__(self, *_args, **_kwargs):
         self.ecf_task = "UnitTest"
         self.ecf_name = "UnitTest"
@@ -35,7 +35,7 @@ class FakeTask:
 class TestScheduler:
     @patch("tactus.templates.ecflow.default.EcflowClient")
     @patch("tactus.templates.ecflow.default.EcflowServer")
-    @patch("tactus.templates.ecflow.default.EcflowTask", FakeTask)
+    @patch("tactus.templates.ecflow.default.EcflowTask", FakeTactusTask)
     def test_ecf_port_setting(
         self, mock_client, mock_server, ecflow_server: EcflowServer, tmp_path_factory
     ):

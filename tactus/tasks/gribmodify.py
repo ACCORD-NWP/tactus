@@ -10,10 +10,10 @@ from itertools import product
 import numpy as np
 from utci import utci_function
 
-from ..datetime_utils import as_datetime, as_timedelta
+from ..datetime_utils import as_timedelta
 from ..logs import logger
 from ..toolbox import FileManager
-from .base import Task
+from .base import TactusTask
 
 # For now (on ATOS), only tasks with prgenv/gnu can import eccodes in python
 try:
@@ -22,7 +22,7 @@ except (ImportError, OSError, RuntimeError):
     logger.warning("eccodes python API could not be imported. Usually OK.")
 
 
-class AddCalculatedFields(Task):
+class AddCalculatedFields(TactusTask):
     """Create grib files."""
 
     def __init__(self, config):
@@ -31,15 +31,15 @@ class AddCalculatedFields(Task):
         Args:
             config (ParsedConfig): Configuration
         """
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
 
         self.tasknr = int(config.get("task.args.tasknr", "0"))
         self.ntasks = int(config.get("task.args.ntasks", "1"))
 
         self.archive = self.platform.get_system_value("archive")
 
-        self.basetime = as_datetime(self.config["general.times.basetime"])
-        self.forecast_range = self.config["general.times.forecast_range"]
+        self.basetime = self.timeinfo.basetime
+        self.forecast_range = self.timeinfo.forecast_range
 
         self.output_settings = self.config["general.output_settings"]
         self.file_templates = self.config["file_templates"]

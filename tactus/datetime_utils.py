@@ -113,14 +113,15 @@ def check_syntax(output_settings: Union[Tuple[str], List[str]], length: int):
 
 
 def expand_output_settings(
-    output_settings: Union[str, Tuple[str], List[str]], forecast_range: str
+    output_settings: Union[str, Tuple[str], List[str]],
+    forecast_range: Union[str, timedelta],
 ) -> List[List[timedelta]]:
     """Expand the output_settings coming from config.
 
     Args:
         output_settings (Union[str, Tuple[str], List[str]]):
             Specifies the output steps
-        forecast_range (str): Forecast range in duration syntax
+        forecast_range (Union[str, timedelta]): Forecast range in duration syntax
 
     Returns:
         sections (List[List[timedelta]]) : List of output subsections.
@@ -138,6 +139,8 @@ def expand_output_settings(
             if as_timedelta(output_settings) == zero_increment:
                 output_intervals = [":".join(["PT0H", "PT0H", "PT1H"])]
             else:
+                if isinstance(forecast_range, timedelta):
+                    forecast_range = isodate.duration_isoformat(forecast_range)
                 output_intervals = [":".join(["PT0H", forecast_range, output_settings])]
         else:
             return output_intervals
@@ -158,14 +161,15 @@ def expand_output_settings(
 
 
 def oi2dt_list(
-    output_settings: Union[str, Tuple[str], List[str]], forecast_range: str
+    output_settings: Union[str, Tuple[str], List[str]],
+    forecast_range: Union[str, timedelta],
 ) -> List[timedelta]:
     """Build list of output occurences.
 
     Args:
         output_settings (Union[str, Tuple[str], List[str]]):
             Specifies the output steps
-        forecast_range (str): Forecast range in duration syntax
+        forecast_range (Union[str, timedelta]): Forecast range in duration syntax
 
     Returns:
         dt (List[timedelta]) : Sorted list of output occurences
@@ -380,7 +384,14 @@ class TimeInformation:
             cycle_length (timedelta, optional): Cycle length
             basetime (datetime, optional): Base time
             validtime (datetime, optional): Valid time
+
+        Raises:
+            ValueError: If starttime is larger than endtime.
         """
+        if endtime is not None and starttime > endtime:
+            raise ValueError(
+                (f"start ({starttime}) " + "cannot be larger than " + f"end ({endtime})")
+            )
         self.starttime = starttime
         self.endtime = endtime
         self.forecast_range = forecast_range

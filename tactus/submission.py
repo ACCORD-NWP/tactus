@@ -11,6 +11,7 @@ from tactus.config_parser import ParsedConfig
 from tactus.derived_variables import derived_variables
 from tactus.logs import logger
 from tactus.os_utils import tactusmakedirs
+from tactus.tasks.base import TimeInformationFromConfig
 from tactus.tasks.discover_task import load_task_index
 from tactus.toolbox import FileManager, Platform
 
@@ -463,12 +464,14 @@ class NoSchedulerSubmission:
             raise NotImplementedError(f"Task {name} not implemented")
 
         troika_config = Platform(config).get_value("troika.config_file")
+        timeinfo = TimeInformationFromConfig(config)
         self.task_settings.parse_job(
             task=task,
             config=config.copy(
                 # Use derived variables (nproc etc)
                 update=derived_variables(
                     config,
+                    timeinfo,
                     processor_layout=ProcessorLayout(
                         self.task_settings.get_settings(task)
                     ),

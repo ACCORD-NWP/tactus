@@ -6,7 +6,7 @@ import shutil
 from math import atan, floor, sin
 
 from .boundary_utils import use_cams_aerosols
-from .datetime_utils import as_datetime, as_timedelta, evaluate_date
+from .datetime_utils import TimeInformation, as_datetime, as_timedelta, evaluate_date
 from .fullpos import Fullpos, flatten_list
 from .logs import logger
 from .os_utils import Search
@@ -112,11 +112,12 @@ def check_fullpos_namelist(config, nlgen):
     return nlgen
 
 
-def derived_variables(config, processor_layout=None):
+def derived_variables(config, timeinfo: TimeInformation, processor_layout=None):
     """Derive some variables required in the namelists.
 
     Args:
         config (ParsedConfig): Configuration
+        timeinfo (TimeInformation): Time information
         processor_layout (ProcessorLayout, optional): Processor layout object
 
     Returns:
@@ -209,7 +210,7 @@ def derived_variables(config, processor_layout=None):
     nrfp3s = list(range(1, int(config["vertical_levels.nlev"]) + 1))
 
     # Current time
-    basetime = as_datetime(config["general.times.basetime"])
+    basetime = timeinfo.basetime
     year = basetime.year
     month = basetime.month
     day = basetime.day
@@ -217,7 +218,7 @@ def derived_variables(config, processor_layout=None):
 
     # Time ranges
     bdint = as_timedelta(config["boundaries.bdint"])
-    forecast_range = as_timedelta(config["general.times.forecast_range"])
+    forecast_range = timeinfo.forecast_range
     cstop = int((forecast_range.days * 24 * 3600 + forecast_range.seconds) / 60)
     if cstop % 60 == 0:
         cstop = int(cstop / 60)

@@ -10,16 +10,16 @@ from pathlib import Path
 import pyproj
 
 from ..config_parser import ConfigPaths
-from ..datetime_utils import as_datetime, split_date, td2min
+from ..datetime_utils import split_date, td2min
 from ..logs import logger
 from ..namelist import NamelistGenerator
 from ..obs_utils import Observations, odb_io_env
 from ..os_utils import tactusmakedirs
-from .base import Task
+from .base import TactusTask
 from .batch import BatchJob
 
 
-class OdbIngestionTask(Task):
+class OdbIngestionTask(TactusTask):
     """Abstract base for tasks that run an ODB observation-ingestion binary.
 
     Subclasses must set the four class attributes below.
@@ -34,8 +34,8 @@ class OdbIngestionTask(Task):
         Args:
             config (ParsedConfig): Configuration
         """
-        Task.__init__(self, config, __class__.__name__)
-        self.basetime = as_datetime(config["general.times.basetime"])
+        TactusTask.__init__(self, config, __class__.__name__)
+        self.basetime = self.timeinfo.basetime
         self.da_dir = self.platform.get_system_value("dadir")
         self.bator_dir = self.platform.get_platform_value("bator_dir")
         self.domain = config["domain.name"]
@@ -49,7 +49,7 @@ class OdbIngestionTask(Task):
         self.obs = Observations(config)
 
         self.nlgen_key = self.obsconverter.lower()
-        self.nlgen = NamelistGenerator(config, self.obsconverter.lower())
+        self.nlgen = NamelistGenerator(config, self.obsconverter.lower(), self.timeinfo)
         self.paramcfg_name = f"param_{self.nlgen_key}.cfg"
         self.binary_name = f"{self.obsconverter.lower()}.x"
         self.binary = self.get_binary(self.binary_name, self.obsconverter)

@@ -11,11 +11,11 @@ from tactus.datetime_utils import as_datetime
 from tactus.logs import logger
 from tactus.namelist import NamelistGenerator
 from tactus.os_utils import tactusmakedirs
-from tactus.tasks.base import Task
+from tactus.tasks.base import TactusTask
 from tactus.tasks.batch import BatchJob
 
 
-class PySurfexBaseTask(Task):
+class PySurfexBaseTask(TactusTask):
     """Base task class for pysurfex tasks."""
 
     def __init__(self, config, name):
@@ -24,10 +24,10 @@ class PySurfexBaseTask(Task):
         Args:
         -------------------------------------------
             config (ParsedConfig): Configuration.
-            name (str): Task name.
+            name (str): TactusTask name.
 
         """
-        Task.__init__(self, config, name)
+        TactusTask.__init__(self, config, name)
 
         # Domain/geo
         conf_proj_dict = {
@@ -98,7 +98,7 @@ class PySurfexBaseTask(Task):
 
 
 class Pgd(PySurfexBaseTask):
-    """Task."""
+    """TactusTask."""
 
     def __init__(self, config):
         """Construct object.
@@ -109,7 +109,7 @@ class Pgd(PySurfexBaseTask):
         """
         PySurfexBaseTask.__init__(self, config, __class__.__name__)
         self.program = "pgd"
-        self.nlgen = NamelistGenerator(self.config, "surfex")
+        self.nlgen = NamelistGenerator(self.config, "surfex", self.timeinfo)
         self.climdir = self.platform.get_system_value("climdir")
         self.one_decade = self.config["pgd.one_decade"]
         self.basetime = config["task.args.basetime"]
@@ -171,7 +171,7 @@ class Prep(PySurfexBaseTask):
 
         """
         PySurfexBaseTask.__init__(self, config, __class__.__name__)
-        self.nlgen = NamelistGenerator(self.config, "surfex")
+        self.nlgen = NamelistGenerator(self.config, "surfex", self.timeinfo)
         self.archive = self.platform.get_system_value("archive")
         self.intp_bddir_sfx = self.platform.get_system_value("intp_bddir_sfx")
         self.force = True
@@ -193,7 +193,7 @@ class Prep(PySurfexBaseTask):
 
             # TODO this should be externalized
             # Select the correct input file
-            basetime = as_datetime(self.config["general.times.basetime"])
+            basetime = self.timeinfo.basetime
             self.boundary = Boundary(self.config, self.timeinfo)
             bddir_sfx = self.config["system.bddir_sfx"]
             bdfile_sfx_template: str = self.config["file_templates.bdfile_sfx.archive"]
@@ -264,7 +264,7 @@ class Prep(PySurfexBaseTask):
             logger.info("Output already exists: {}", output)
 
 
-class PgdFilterTownFrac(Task):
+class PgdFilterTownFrac(TactusTask):
     """PgdFilterTownFrac.
 
     Reduce Town frac in Pgd file made with eccoclimapII.
@@ -277,7 +277,7 @@ class PgdFilterTownFrac(Task):
             config (ParsedConfig): Configuration
 
         """
-        Task.__init__(self, config, __class__.__name__)
+        TactusTask.__init__(self, config, __class__.__name__)
 
         self.climdir = self.platform.get_system_value("climdir")
 
